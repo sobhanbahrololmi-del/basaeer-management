@@ -799,14 +799,20 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 #loginGate p{font-size:13px;color:var(--muted,#71817f);margin:0 0 22px}
 #loginGate input{width:100%;height:48px;border:1px solid var(--line,#dce5e4);border-radius:12px;padding:0 14px;background:var(--input,#fff);color:inherit;font:inherit;outline:none;text-align:center;direction:ltr;letter-spacing:2px}
 #loginGate input:focus{border-color:#0d9488;box-shadow:0 0 0 3px rgba(13,148,136,.12)}
+#loginGate #loginEmail{text-align:center!important;direction:ltr;letter-spacing:0}
 #loginGate button{width:100%;height:46px;margin-top:12px;border:0;border-radius:12px;background:#0d9488;color:white;font:600 14px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
 #loginGate .login-error{min-height:22px;margin-top:10px;color:#dc2626;font-size:12px}
 #loginGate .login-hint{margin-top:15px;color:var(--muted,#71817f);font-size:11px}
 body.auth-locked .app,body.auth-locked .modalbg,body.auth-locked .toast{display:none!important}
 body.auth-guest button[onclick*="openForm"],body.auth-guest button[onclick*="removeRecord"],body.auth-guest button[onclick*="createTaskFromDecision"],body.auth-guest button[onclick*="triggerUpload"],body.auth-guest button[onclick*="deleteAttach"],body.auth-guest button[onclick*="resetDB"],body.auth-guest #recordform button[type="submit"]{display:none!important}
 body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth-guest #recordform select{pointer-events:none}
-.auth-logout{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:9px;padding:5px 9px;font:inherit;font-size:11px;cursor:pointer;margin-top:10px}
-.auth-role{display:inline-block;margin-top:8px;padding:3px 9px;border-radius:20px;background:rgba(13,148,136,.10);color:#0d9488;font-size:11px}
+.brand{flex-wrap:nowrap}
+#authTools{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);margin:0 10px 8px;flex-shrink:0}
+#authTools>*{flex:1;min-width:0;height:36px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:10px;font:inherit;font-size:11px;white-space:nowrap}
+.auth-role{padding:0 8px;background:rgba(13,148,136,.14);border:1px solid rgba(13,148,136,.28);color:rgb(var(--a1));font-weight:700}
+.auth-logout{border:1px solid rgb(255 255 255/.18);background:rgb(255 255 255/.06);color:#e6f7f5;padding:0 8px;cursor:pointer;margin:0}
+.auth-logout:hover{background:rgb(255 255 255/.13);border-color:rgb(var(--a1)/.5)}
+@media(max-width:900px){#authTools{width:calc(100% - 20px)}}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -817,7 +823,7 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
     <div class="login-mark">ب</div>
     <h1>سامانه مدیریت شورای بصائر</h1>
     <p>با حساب کاربری خود وارد شوید</p>
-    <input id="loginEmail" type="email" placeholder="ایمیل" autocomplete="username" required autofocus style="margin-bottom:9px;letter-spacing:0;text-align:left">
+    <input id="loginEmail" type="email" placeholder="ایمیل" autocomplete="username" required autofocus style="margin-bottom:9px;letter-spacing:0;text-align:center">
     <input id="loginPassword" type="password" placeholder="رمز عبور" autocomplete="current-password" required>
     <button type="submit">ورود به سامانه</button>
     <div class="login-error" id="loginError" aria-live="polite"></div>
@@ -846,8 +852,8 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
     const brand=document.querySelector('.brand');
     if(brand&&!document.getElementById('authTools')){
       const tools=document.createElement('div');tools.id='authTools';
-      tools.innerHTML='<span class="auth-role">'+roleLabel+'</span><br><button type="button" class="auth-logout" onclick="authLogout()">خروج از حساب</button>';
-      brand.appendChild(tools);
+      tools.innerHTML='<span class="auth-role">'+roleLabel+'</span><button type="button" class="auth-logout" onclick="authLogout()">خروج از حساب</button>';
+      brand.insertAdjacentElement('afterend',tools);
     }
   }
   window.BASAAER_ACTIVATE=activate;
