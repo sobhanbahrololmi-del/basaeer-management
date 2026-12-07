@@ -789,10 +789,82 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 .modal{animation:none !important;transform:none !important;}
 
 </style>
+
+<style id="basaeer-auth-styles">
+/* لایه ورود دوحالته */
+#loginGate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at top right,rgba(13,148,136,.20),transparent 48%),var(--bgL,#f3f7f7);font-family:Vazirmatn,Tahoma,sans-serif;color:var(--text,#183432)}
+#loginGate .login-card{width:min(100%,420px);padding:30px;border:1px solid rgba(120,145,145,.24);border-radius:24px;background:var(--card,#fff);box-shadow:0 24px 80px rgba(15,50,48,.14);text-align:center}
+#loginGate .login-mark{width:62px;height:62px;margin:0 auto 15px;border-radius:19px;background:linear-gradient(145deg,#0d9488,#0f766e);display:grid;place-items:center;color:#fff;font-size:30px;font-weight:800}
+#loginGate h1{font-size:21px;margin:0 0 7px}
+#loginGate p{font-size:13px;color:var(--muted,#71817f);margin:0 0 22px}
+#loginGate input{width:100%;height:48px;border:1px solid var(--line,#dce5e4);border-radius:12px;padding:0 14px;background:var(--input,#fff);color:inherit;font:inherit;outline:none;text-align:center;direction:ltr;letter-spacing:2px}
+#loginGate input:focus{border-color:#0d9488;box-shadow:0 0 0 3px rgba(13,148,136,.12)}
+#loginGate button{width:100%;height:46px;margin-top:12px;border:0;border-radius:12px;background:#0d9488;color:white;font:600 14px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
+#loginGate .login-error{min-height:22px;margin-top:10px;color:#dc2626;font-size:12px}
+#loginGate .login-hint{margin-top:15px;color:var(--muted,#71817f);font-size:11px}
+body.auth-locked .app,body.auth-locked .modalbg,body.auth-locked .toast{display:none!important}
+body.auth-guest button[onclick*="openForm"],body.auth-guest button[onclick*="removeRecord"],body.auth-guest button[onclick*="createTaskFromDecision"],body.auth-guest button[onclick*="triggerUpload"],body.auth-guest button[onclick*="deleteAttach"],body.auth-guest button[onclick*="resetDB"],body.auth-guest #recordform button[type="submit"]{display:none!important}
+body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth-guest #recordform select{pointer-events:none}
+.auth-logout{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:9px;padding:5px 9px;font:inherit;font-size:11px;cursor:pointer;margin-top:10px}
+.auth-role{display:inline-block;margin-top:8px;padding:3px 9px;border-radius:20px;background:rgba(13,148,136,.10);color:#0d9488;font-size:11px}
+</style>
+
 </head>
-<body>
+<body class="auth-locked">
+<div id="loginGate">
+  <form class="login-card" id="loginForm">
+    <div class="login-mark">ب</div>
+    <h1>سامانه مدیریت شورای بصائر</h1>
+    <p>برای ورود، رمز عبور را وارد کنید</p>
+    <input id="loginPassword" type="password" placeholder="رمز عبور" autocomplete="current-password" required autofocus>
+    <button type="submit">ورود به سامانه</button>
+    <div class="login-error" id="loginError" aria-live="polite"></div>
+    <div class="login-hint">دسترسی مدیریت یا حالت مشاهده و ارائه</div>
+  </form>
+</div>
+<script>
+(function(){
+  const ADMIN_PASS='sobhan12345';
+  const GUEST_PASS='guest12345';
+  const gate=document.getElementById('loginGate');
+  const form=document.getElementById('loginForm');
+  const input=document.getElementById('loginPassword');
+  const error=document.getElementById('loginError');
+  function activate(role){
+    window.BASAAER_ROLE=role;
+    document.body.classList.remove('auth-locked','auth-guest');
+    if(role==='guest') document.body.classList.add('auth-guest');
+    gate.style.display='none';
+    const app=document.querySelector('.app'); if(app) app.style.display='';
+    const roleLabel=role==='admin'?'مدیر سامانه':'حالت ارائه';
+    const brand=document.querySelector('.brand');
+    if(brand&&!document.getElementById('authTools')){
+      const tools=document.createElement('div');tools.id='authTools';tools.innerHTML='<span class="auth-role">'+roleLabel+'</span><br><button type="button" class="auth-logout" onclick="authLogout()">خروج از حساب</button>';
+      brand.appendChild(tools);
+    }
+  }
+  window.authLogout=function(){
+    window.BASAAER_ROLE=null;document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest');
+    const app=document.querySelector('.app');if(app)app.style.display='none';
+    document.getElementById('authTools')?.remove();gate.style.display='flex';input.value='';error.textContent='';input.focus();
+  };
+  window.requireAdmin=function(){
+    if(window.BASAAER_ROLE==='admin') return true;
+    if(typeof window.toast==='function') window.toast('در حالت ارائه امکان تغییر اطلاعات وجود ندارد');
+    else error.textContent='در حالت ارائه امکان تغییر اطلاعات وجود ندارد';
+    return false;
+  };
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    const pass=input.value;
+    if(pass===ADMIN_PASS){activate('admin');return}
+    if(pass===GUEST_PASS){activate('guest');return}
+    error.textContent='رمز عبور صحیح نیست';input.select();
+  });
+})();
+</script>
 <div class="side-overlay" id="sideOverlay"></div>
-<div class="app">
+<div class="app" style="display:none">
 <aside class="side" id="side">
   <div class="brand">
     <div class="mark" role="img" aria-label="لوگوی بصائر"></div>
@@ -1207,6 +1279,7 @@ function uid(){return crypto.randomUUID?.()||('f'+Date.now()+Math.random().toStr
 
 /** آپلود فایل جدید روی رکورد — اگر replaceOf داده شود، نسخه قبلی بایگانی می‌شود */
 async function attachFile(k,recordId,file,replaceOf){
+  if(!requireAdmin()) return;
   if(!file) return;
   if(file.size>8*1024*1024){alert('حداکثر حجم هر فایل ۸ مگابایت است.');return}
   const list=records(k);
@@ -1253,6 +1326,7 @@ async function downloadAttach(fid,name){
   setTimeout(()=>URL.revokeObjectURL(u),2000);
 }
 async function deleteAttach(k,recordId,fid){
+  if(!requireAdmin()) return;
   if(!confirm('این نسخه از فایل حذف شود؟')) return;
   const list=records(k);
   const idx=list.findIndex(x=>x.id===recordId);
@@ -1334,6 +1408,7 @@ function load(){
 }
 
 function save(action,kind,item){
+  if(!requireAdmin()) return;
   db.audit.unshift({at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||''});
   db.audit=db.audit.slice(0,500);
   localStorage.setItem(DBKEY,JSON.stringify(db));
@@ -1505,6 +1580,7 @@ function detail(k,id){
 }
 
 function createTaskFromDecision(id){
+  if(!requireAdmin()) return;
   let r=records('decisions').find(x=>x.id===id);
   if(!r) return;
   openForm('tasks');
@@ -1521,6 +1597,7 @@ function createTaskFromDecision(id){
 }
 
 function openForm(k,id=null){
+  if(!requireAdmin()) return;
   current=k;editId=id;
   let m=modules[k],r=id?records(k).find(x=>x.id===id)||{}:{};
   $('#mtitle').textContent=(id?'ویرایش ':'ثبت ')+m.title;
@@ -1627,6 +1704,7 @@ function nextCode(k){
 
 function submitRecord(e){
   e.preventDefault();
+  if(!requireAdmin()) return;
   let k=current;if(!modules[k]) return;
   let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
   let old=editId?records(k).find(x=>x.id===editId):null;
@@ -1645,6 +1723,7 @@ function submitRecord(e){
 }
 
 async function removeRecord(k,id){
+  if(!requireAdmin()) return;
   if(!confirm('این رکورد و پیوست‌های آن حذف شود؟ در تاریخچه ثبت خواهد شد.')) return;
   let r=records(k).find(x=>x.id===id);
   if(r?.attachments?.length){
@@ -1887,6 +1966,7 @@ function download(blob,name){
 }
 
 $('#importfile').onchange=async e=>{
+  if(!requireAdmin()){e.target.value='';return}
   let f=e.target.files[0];if(!f) return;
   try{
     let x=JSON.parse(await f.text());
@@ -1903,6 +1983,7 @@ $('#importfile').onchange=async e=>{
 };
 
 function resetDB(){
+  if(!requireAdmin()) return;
   if(!confirm('همه اطلاعات حذف شود؟ ابتدا پشتیبان بگیرید.')) return;
   localStorage.removeItem(DBKEY);
   db={records:{},audit:[],settings:{}};
