@@ -810,6 +810,8 @@ body.auth-locked .app,body.auth-locked .modalbg,body.auth-locked .toast{display:
 body.auth-guest button[onclick*="openForm"],body.auth-guest button[onclick*="removeRecord"],body.auth-guest button[onclick*="createTaskFromDecision"],body.auth-guest button[onclick*="triggerUpload"],body.auth-guest button[onclick*="deleteAttach"],body.auth-guest button[onclick*="resetDB"],body.auth-guest #recordform button[type="submit"]{display:none!important}
 body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth-guest #recordform select{pointer-events:none}
 .brand{flex-wrap:nowrap}
+body.auth-nodel button[onclick*="removeRecord"],body.auth-nodel button[onclick*="deleteAttach"],body.auth-nodel button[onclick*="createTaskFromDecision"],body.auth-nodel button[onclick*="resetDB"]{display:none!important}
+body.sec-ro button[onclick*="openForm"],body.sec-ro button[onclick*="triggerUpload"],body.sec-ro #recordform button[type="submit"]{display:none!important}
 #authTools{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);margin:0 10px 8px;flex-shrink:0}
 #authTools>*{flex:1;min-width:0;height:36px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:10px;font:inherit;font-size:11px;white-space:nowrap}
 .auth-role{padding:0 8px;background:rgba(13,148,136,.14);border:1px solid rgba(13,148,136,.28);color:rgb(var(--a1));font-weight:700}
@@ -857,7 +859,7 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
     adminMode.classList.toggle('active',type==='admin');
     guestMode.classList.toggle('active',type==='guest');
     email.type=type==='admin'?'email':'text';
-    email.placeholder=type==='admin'?'ایمیل مدیر':'نام کاربری مهمان';
+    email.placeholder=type==='admin'?'ایمیل مدیر':'نام کاربری یا ایمیل مهمان';
     email.autocomplete='username';
     email.value='';input.value='';error.textContent='';
   }
@@ -866,11 +868,13 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
   function activate(role,user){
     window.BASAAER_ROLE=role;
     window.BASAAER_USER=user;
-    document.body.classList.remove('auth-locked','auth-guest');
-    if(role!=='admin') document.body.classList.add('auth-guest');
+    document.body.classList.remove('auth-locked','auth-guest','auth-nodel','sec-ro');
+    if(role==='guest') document.body.classList.add('auth-guest');
+    if(role!=='admin') document.body.classList.add('auth-nodel');
+    applyNav();
     gate.style.display='none';
     const app=document.querySelector('.app'); if(app) app.style.display='';
-    const roleLabel=role==='admin'?'مدیر سامانه':'حالت مشاهده';
+    const roleLabel={admin:'مدیر سامانه',guest:'حالت مشاهده',manager:'مدیر واحد',finance:'مدیر مالی'}[role]||'حالت مشاهده';
     const brand=document.querySelector('.brand');
     if(brand&&!document.getElementById('authTools')){
       const tools=document.createElement('div');tools.id='authTools';
@@ -882,20 +886,56 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
   window.authLogout=async function(){
     await sb.auth.signOut();
     window.BASAAER_ROLE=null;window.BASAAER_USER=null;
-    document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest');
+    document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
     const app=document.querySelector('.app');if(app)app.style.display='none';
     document.getElementById('authTools')?.remove();gate.style.display='flex';input.value='';error.textContent='';
   };
+  /* ===== سطوح دسترسی =====
+     admin   : همه‌چیز (مشاهده، ثبت، ویرایش، حذف)
+     guest   : مشاهده همه بخش‌ها، بدون تغییر (نقش viewer در دیتابیس)
+     manager : مدیران واحد — ثبت/ویرایش بدون حذف در ۳ بخش، مشاهده‌ی ۵ بخش دیگر، بقیه مخفی
+     finance : مدیر مالی — همه‌ی موارد مدیران واحد + امور مالی */
+  const MGR_WRITE=['reports','proposals','requests'];
+  const MGR_VIEW_ONLY=['people','decisions','structure','evaluation','disputes'];
+  function allowedWrite(){const r=window.BASAAER_ROLE;if(r==='manager')return MGR_WRITE;if(r==='finance')return MGR_WRITE.concat('finance');return []}
+  window.isLimitedRole=function(){return ['manager','finance'].includes(window.BASAAER_ROLE)};
+  window.canView=function(k){
+    const r=window.BASAAER_ROLE;
+    if(r==='admin'||r==='guest') return true;
+    if(k==='home') return true;
+    if(r==='manager'||r==='finance') return allowedWrite().concat(MGR_VIEW_ONLY).includes(k);
+    return false;
+  };
+  window.canWrite=function(k){
+    const r=window.BASAAER_ROLE;
+    if(r==='admin') return true;
+    return allowedWrite().includes(k);
+  };
+  function applyNav(){
+    document.querySelectorAll('.nav button[data-p]').forEach(b=>{b.style.display=window.canView(b.dataset.p)?'':'none'});
+    document.querySelectorAll('.navgroup').forEach(g=>{
+      g.style.display=[...g.querySelectorAll('.nav button')].some(b=>b.style.display!=='none')?'':'none';
+    });
+  }
+  function denyMsg(txt){
+    if(typeof window.toast==='function') window.toast(txt);
+    else error.textContent=txt;
+  }
+  window.requireWrite=function(k){
+    if(window.canWrite(k)) return true;
+    denyMsg(window.BASAAER_ROLE==='guest'?'در حالت مشاهده امکان تغییر اطلاعات وجود ندارد':'شما اجازه ثبت یا ویرایش در این بخش را ندارید');
+    return false;
+  };
   window.requireAdmin=function(){
     if(window.BASAAER_ROLE==='admin') return true;
-    if(typeof window.toast==='function') window.toast('در حالت مشاهده امکان تغییر اطلاعات وجود ندارد');
-    else error.textContent='در حالت مشاهده امکان تغییر اطلاعات وجود ندارد';
+    denyMsg(window.BASAAER_ROLE==='guest'?'در حالت مشاهده امکان تغییر اطلاعات وجود ندارد':'این عملیات (مثل حذف) فقط برای مدیر سامانه مجاز است');
     return false;
   };
   form.addEventListener('submit',async function(e){
     e.preventDefault();
     const entered=email.value.trim();
-    const em=loginType==='guest'?(entered.toLowerCase()==='mehman'?GUEST_EMAIL:'') : entered;
+    const gl=entered.toLowerCase();
+    const em=loginType==='guest'?((gl==='mehman'||gl===GUEST_EMAIL)?GUEST_EMAIL:'') : entered;
     if(!em){error.textContent='نام کاربری مهمان صحیح نیست.';return}
     error.textContent='در حال بررسی اطلاعات ورود…';
     const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
@@ -1336,7 +1376,7 @@ function uid(){return crypto.randomUUID?.()||('f'+Date.now()+Math.random().toStr
 
 /** آپلود فایل جدید روی رکورد — اگر replaceOf داده شود، نسخه قبلی بایگانی می‌شود */
 async function attachFile(k,recordId,file,replaceOf){
-  if(!requireAdmin()) return;
+  if(!requireWrite(k)) return;
   if(!file) return;
   if(file.size>8*1024*1024){alert('حداکثر حجم هر فایل ۸ مگابایت است.');return}
   const list=records(k);
@@ -1530,11 +1570,12 @@ async function applyCloudDb(cloud){
 window.BASAAER_START_SESSION=async function(user){
   const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role').eq('user_id',user.id).single();
   if(pe||!profile) throw new Error('پروفایل کاربری پیدا نشد. اجرای ساخت جدول کاربران و ساخت حساب را بررسی کنید.');
-  if(!['admin','viewer'].includes(profile.role)) throw new Error('نقش کاربری معتبر نیست.');
-  window.BASAAER_ROLE=profile.role==='admin'?'admin':'guest';
+  const ROLE_MAP={admin:'admin',viewer:'guest',manager:'manager',finance:'finance'};
+  if(!ROLE_MAP[profile.role]) throw new Error('نقش کاربری معتبر نیست.');
+  window.BASAAER_ROLE=ROLE_MAP[profile.role];
   window.BASAAER_USER=user;
   const cloud=await readCloudDb();
-  if(cloud.rows.length===0){
+  if(cloud.rows.length===0 && window.BASAAER_ROLE==='admin'){
     if(localRecordCount()>0){
       const ok=confirm('اطلاعات قبلی این مرورگر پیدا شد. آن‌ها را برای اولین بار به دیتابیس آنلاین منتقل کنیم؟\n\nاین کار اطلاعات محلی را حذف نمی‌کند.');
       if(!ok) throw new Error('برای جلوگیری از نمایش اطلاعات ناهماهنگ، ورود متوقف شد. ابتدا از اطلاعات قبلی پشتیبان بگیرید.');
@@ -1572,7 +1613,8 @@ async function persistCloud(action,kind,item,auditEntry){
   if(auditEntry){const {error}=await sb.from('basaeer_audit').insert({data:auditEntry});if(error) throw error;}
 }
 function save(action,kind,item){
-  if(!requireAdmin()) return;
+  if(['حذف','حذف پیوست','پاک‌سازی'].includes(action)||kind==='settings'){ if(!requireAdmin()) return; }
+  else if(!requireWrite(kind)) return;
   const auditEntry={at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||''};
   db.audit.unshift(auditEntry);
   db.audit=db.audit.slice(0,500);
@@ -1712,7 +1754,9 @@ function decisionCycle(r){
 }
 
 function detail(k,id){
+  if(!canView(k)) return;
   current=k;
+  applySecMode();
   let r=records(k).find(x=>x.id===id);
   if(!r) return;
   let fields=modules[k].fields;
@@ -1766,7 +1810,7 @@ function createTaskFromDecision(id){
 }
 
 function openForm(k,id=null){
-  if(!requireAdmin()) return;
+  if(!requireWrite(k)) return;
   current=k;editId=id;
   let m=modules[k],r=id?records(k).find(x=>x.id===id)||{}:{};
   $('#mtitle').textContent=(id?'ویرایش ':'ثبت ')+m.title;
@@ -1873,7 +1917,7 @@ function nextCode(k){
 
 function submitRecord(e){
   e.preventDefault();
-  if(!requireAdmin()) return;
+  if(!requireWrite(current)) return;
   let k=current;if(!modules[k]) return;
   let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
   let old=editId?records(k).find(x=>x.id===editId):null;
@@ -2183,13 +2227,24 @@ function toggleMenu(){
   else openMenu();
 }
 
+function applySecMode(){
+  document.body.classList.toggle('sec-ro',!canWrite(current));
+}
+function limitedHome(){
+  const keys=Object.keys(modules).filter(k=>canView(k));
+  return head('خوش آمدید','بخش‌هایی که به آن‌ها دسترسی دارید')+
+  `<div class="grid quick">${keys.map(k=>`<button onclick="go('${k}')"><i>${canWrite(k)?'✎':'◉'}</i><b>${esc(modules[k].title)}</b><small>${records(k).length} مورد · ${canWrite(k)?'مشاهده، ثبت و ویرایش':'فقط مشاهده'}</small></button>`).join('')}</div>`;
+}
+
 function go(k){
+  if(!canView(k)){toast('شما به این بخش دسترسی ندارید');k='home'}
   current=k;
+  applySecMode();
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.p===k));
   $('#crumb').textContent=labels[k]||modules[k]?.title||k;
   closeMenu();
   let html=
-    k==='home'?dashboard():
+    k==='home'?(isLimitedRole()?limitedHome():dashboard()):
     k==='units'?unitsPage():
     k==='settings'?settingsPage():
     k==='audit'?auditPage():
@@ -2252,7 +2307,7 @@ function globalHits(q){
   q=(q||'').trim().toLowerCase();
   if(q.length<2) return [];
   const out=[];
-  Object.keys(modules).forEach(k=>{
+  Object.keys(modules).filter(k=>canView(k)).forEach(k=>{
     records(k).forEach(r=>{
       if(JSON.stringify(r).toLowerCase().includes(q)) out.push({k,r});
     });
