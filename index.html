@@ -74,17 +74,19 @@ window.BAS=(function(){
   /* روشن (پیش‌فرض) */
   --bg:var(--bgL);
   --ink:#10201e; --ink-2:#39504b; --muted:#5c706b;
-  --line:rgb(var(--a2)/.16);
-  --surface:rgb(255 255 255/.74); --surface-hover:rgb(255 255 255/.92);
-  --surface-solid:#fff;
-  --surface-border:rgb(255 255 255/.85);
+  --line:rgb(var(--a2)/.18);
+  /* سطح‌ها در دسکتاپ روشن باید تقریباً مات باشند تا روی گرادیان محو نشوند */
+  --surface:#ffffff;
+  --surface-hover:#f7fbfa;
+  --surface-solid:#ffffff;
+  --surface-border:rgb(var(--a2)/.14);
   --input-bg:#fff; --input-border:rgb(var(--a2)/.22);
   --th-bg:rgb(var(--a2)/.07);
   --row-hover:rgb(var(--a2)/.07);
-  --neutral-soft:rgb(var(--a2)/.07);
+  --neutral-soft:rgb(var(--a2)/.08);
   --neutral-ink:#566a65;
-  --btn-bg:rgb(255 255 255/.92); --btn-ink:#2f423d; --btn-border:rgb(var(--a2)/.2);
-  --top-bg:rgb(255 255 255/.88);
+  --btn-bg:#ffffff; --btn-ink:#2f423d; --btn-border:rgb(var(--a2)/.2);
+  --top-bg:rgba(255,255,255,.92);
   --modal-bg:#fff;
   --overlay:rgb(6 24 22/.5);
   --primary:rgb(var(--a2));
@@ -93,31 +95,34 @@ window.BAS=(function(){
   --primary-soft:rgb(var(--a2)/.13);
   --primary-soft-2:rgb(var(--a2)/.24);
   --primary-glow:rgb(var(--a1)/.32);
-  --shadow:0 6px 22px rgb(var(--a2)/.1);
-  --shadow-lg:0 14px 36px rgb(var(--a2)/.18);
-  --side-bg:color-mix(in srgb,rgb(var(--a3)) 26%,#050f0e);
-  --toast-bg:color-mix(in srgb,rgb(var(--a3)) 45%,#05100f);
-  --glow1:.18; --glow2:.1;
+  --shadow:0 6px 22px rgb(15 40 36 /.08);
+  --shadow-lg:0 16px 40px rgb(15 40 36 /.14);
+  /* نوار کناری همیشه تیره می‌ماند (مثل اندروید) — مستقل از تم روشن/تیره */
+  --side-bg:#071210;
+  --toast-bg:#0b1a18;
+  --glow1:.14; --glow2:.08;
   color-scheme:light;
 }
 html[data-theme="dark"]{
   --bg:var(--bgD);
   --ink:#e9f2f0; --ink-2:#c6d6d2; --muted:#97aaa5;
   --line:rgb(255 255 255/.09);
-  --surface:rgb(255 255 255/.05); --surface-hover:rgb(255 255 255/.085);
-  --surface-solid:color-mix(in srgb,rgb(var(--a2)) 9%,#0d1514);
-  --surface-border:rgb(255 255 255/.09);
+  --surface:rgb(255 255 255/.06);
+  --surface-hover:rgb(255 255 255/.1);
+  /* پس‌زمینهٔ مات و مشخص برای منوی تم و مودال در حالت تیره */
+  --surface-solid:#121c1b;
+  --surface-border:rgb(255 255 255/.1);
   --input-bg:rgb(255 255 255/.06); --input-border:rgb(255 255 255/.12);
   --th-bg:rgb(255 255 255/.045);
   --row-hover:rgb(var(--a1)/.09);
   --neutral-soft:rgb(255 255 255/.08);
   --neutral-ink:#b5c7c2;
   --btn-bg:rgb(255 255 255/.06); --btn-ink:#e4efec; --btn-border:rgb(255 255 255/.12);
-  --top-bg:color-mix(in srgb,var(--bgD) 90%,transparent);
-  --modal-bg:color-mix(in srgb,rgb(var(--a2)) 9%,#0e1716);
+  --top-bg:rgba(7,18,17,.92);
+  --modal-bg:#121c1b;
   --overlay:rgb(0 0 0/.62);
   --primary:rgb(var(--a1));
-  --ptext:color-mix(in srgb,rgb(var(--a1)) 62%,#fff);
+  --ptext:#b6f0e6;
   --primary-dark:var(--ptext);
   --primary-soft:rgb(var(--a1)/.15);
   --primary-soft-2:rgb(var(--a1)/.27);
@@ -127,8 +132,8 @@ html[data-theme="dark"]{
   --green-soft:rgb(52 211 153/.15); --gold-soft:rgb(251 191 36/.15); --red-soft:rgb(248 113 113/.15);
   --green-ink:#6ee7b7; --gold-ink:#fcd34d; --red-ink:#fca5a5;
   --green:#34d399; --gold:#fbbf24; --red:#f87171;
-  --side-bg:color-mix(in srgb,rgb(var(--a3)) 13%,#040909);
-  --toast-bg:color-mix(in srgb,rgb(var(--a2)) 30%,#0b1413);
+  --side-bg:#050d0c;
+  --toast-bg:#0e1a19;
   --glow1:.15; --glow2:.08;
   color-scheme:dark;
 }
@@ -176,9 +181,14 @@ input,textarea,select{transition:border-color .25s,box-shadow .25s,background-co
 .view-anim .stat,
 .view-anim .quick button{animation:fadeUp .5s var(--ease) backwards}
 
-/* ===== SIDEBAR ===== */
+/* ===== SIDEBAR =====
+   همیشه تیره می‌ماند (هم در تم روشن و هم تیره) تا متن روشن خوانا باشد؛
+   مثل نسخه اندروید. از color-mix وابسته به تم استفاده نمی‌کنیم. */
 .side{
-  background:var(--side-bg);
+  background:var(--side-bg,#071210);
+  background-image:
+    linear-gradient(180deg,rgb(var(--a3)/.22),transparent 42%),
+    linear-gradient(180deg,#071210,#050d0c);
   color:#e6f7f5;
   padding:18px 12px 14px;
   display:flex;flex-direction:column;gap:12px;
@@ -188,8 +198,10 @@ input,textarea,select{transition:border-color .25s,box-shadow .25s,background-co
   scrollbar-width:thin;
   scrollbar-color:rgb(var(--a1)/.3) transparent;
   border-left:1px solid rgb(255 255 255/.1);
-  box-shadow:-10px 0 36px rgb(0 0 0/.14);
+  box-shadow:-10px 0 36px rgb(0 0 0/.28);
   transition:background-color .35s ease;
+  /* جلوگیری از ارث‌بری رنگ روشن تم اصلی */
+  color-scheme:dark;
 }
 .side::-webkit-scrollbar{width:4px}
 .side::-webkit-scrollbar-track{background:transparent}
@@ -227,8 +239,8 @@ input,textarea,select{transition:border-color .25s,box-shadow .25s,background-co
 .avatar::before{inset:9%}
 .brand:hover .mark{transform:scale(1.07) rotate(-4deg);box-shadow:0 0 0 2px rgb(var(--a1)/.9),0 10px 24px rgb(0 0 0/.3)}
 .avatar:hover{transform:scale(1.1)}
-.brand b{font-size:17px;font-weight:800;letter-spacing:-.3px}
-.brand small{display:block;color:rgb(var(--a1));font-size:10.5px;margin-top:2px;opacity:.9}
+.brand b{font-size:17px;font-weight:800;letter-spacing:-.3px;color:#f2fffc}
+.brand small{display:block;color:rgb(var(--a1));font-size:10.5px;margin-top:2px;opacity:.95}
 .navgroup{flex-shrink:0}
 .navgroup label{
   font-size:9.5px;color:rgb(var(--a1));padding:0 12px;
@@ -301,10 +313,20 @@ main{min-width:0}
 .thememenu{
   position:absolute;top:calc(100% + 10px);left:0;z-index:40;
   width:min(286px,88vw);padding:16px;
-  background:var(--surface-solid);color:var(--ink);
-  border:1px solid var(--line);border-radius:16px;
+  /* پس‌زمینهٔ مات و مشخص — نه شیشه‌ای شفاف */
+  background:var(--surface-solid,#fff);
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:16px;
   box-shadow:var(--shadow-lg);
   display:none;font-size:12px;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+html[data-theme="dark"] .thememenu{
+  background:#121c1b;
+  border-color:rgb(255 255 255/.12);
+  box-shadow:0 18px 44px rgb(0 0 0/.55),0 0 0 1px rgb(255 255 255/.04);
 }
 .thememenu.show{display:block;animation:popIn .2s var(--ease)}
 .thememenu h4{font-size:11.5px;font-weight:700;color:var(--muted);margin:0 0 8px}
