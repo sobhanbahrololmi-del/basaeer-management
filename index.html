@@ -800,6 +800,9 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 #loginGate input{width:100%;height:48px;border:1px solid var(--line,#dce5e4);border-radius:12px;padding:0 14px;background:var(--input,#fff);color:inherit;font:inherit;outline:none;text-align:center;direction:ltr;letter-spacing:2px}
 #loginGate input:focus{border-color:#0d9488;box-shadow:0 0 0 3px rgba(13,148,136,.12)}
 #loginGate #loginEmail{text-align:center!important;direction:ltr;letter-spacing:0}
+#loginGate .login-modes{display:flex;gap:8px;margin:0 0 14px}
+#loginGate .login-modes .login-mode{flex:1;height:40px;margin:0;border:1px solid var(--line,#dce5e4);background:transparent;color:var(--text,#183432);font-size:12px}
+#loginGate .login-modes .login-mode.active{background:#0d9488;color:#fff;border-color:#0d9488}
 #loginGate button{width:100%;height:46px;margin-top:12px;border:0;border-radius:12px;background:#0d9488;color:white;font:600 14px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
 #loginGate .login-error{min-height:22px;margin-top:10px;color:#dc2626;font-size:12px}
 #loginGate .login-hint{margin-top:15px;color:var(--muted,#71817f);font-size:11px}
@@ -822,7 +825,11 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
   <form class="login-card" id="loginForm">
     <div class="login-mark">ب</div>
     <h1>سامانه مدیریت شورای بصائر</h1>
-    <p>با حساب کاربری خود وارد شوید</p>
+    <p>روش ورود را انتخاب کنید</p>
+    <div class="login-modes" role="group" aria-label="نوع ورود">
+      <button type="button" class="login-mode active" id="adminLoginMode">ورود مدیران</button>
+      <button type="button" class="login-mode" id="guestLoginMode">ورود مهمان</button>
+    </div>
     <input id="loginEmail" type="email" placeholder="ایمیل" autocomplete="username" required autofocus style="margin-bottom:9px;letter-spacing:0;text-align:center">
     <input id="loginPassword" type="password" placeholder="رمز عبور" autocomplete="current-password" required>
     <button type="submit">ورود به سامانه</button>
@@ -841,6 +848,21 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
   const input=document.getElementById('loginPassword');
   const email=document.getElementById('loginEmail');
   const error=document.getElementById('loginError');
+  const adminMode=document.getElementById('adminLoginMode');
+  const guestMode=document.getElementById('guestLoginMode');
+  let loginType='admin';
+  const GUEST_EMAIL='mehman@basaeer.ir';
+  function setLoginType(type){
+    loginType=type;
+    adminMode.classList.toggle('active',type==='admin');
+    guestMode.classList.toggle('active',type==='guest');
+    email.type=type==='admin'?'email':'text';
+    email.placeholder=type==='admin'?'ایمیل مدیر':'نام کاربری مهمان';
+    email.autocomplete='username';
+    email.value='';input.value='';error.textContent='';
+  }
+  adminMode.addEventListener('click',()=>setLoginType('admin'));
+  guestMode.addEventListener('click',()=>setLoginType('guest'));
   function activate(role,user){
     window.BASAAER_ROLE=role;
     window.BASAAER_USER=user;
@@ -872,10 +894,12 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
   };
   form.addEventListener('submit',async function(e){
     e.preventDefault();
-    const em=email.value.trim();
+    const entered=email.value.trim();
+    const em=loginType==='guest'?(entered.toLowerCase()==='mehman'?GUEST_EMAIL:'') : entered;
+    if(!em){error.textContent='نام کاربری مهمان صحیح نیست.';return}
     error.textContent='در حال بررسی اطلاعات ورود…';
     const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
-    if(authError){error.textContent='ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';input.select();return}
+    if(authError){error.textContent=loginType==='guest'?'ورود مهمان ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';input.select();return}
     try{
       await window.BASAAER_START_SESSION(data.user);
       activate(window.BASAAER_ROLE,data.user);
