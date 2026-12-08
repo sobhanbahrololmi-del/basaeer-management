@@ -1948,55 +1948,149 @@ async function removeRecord(k,id){
   save('حذف',k,r);toast('رکورد حذف شد');go(k);
 }
 
+/* ===== خروجی چاپ / PDF — سربرگ رسمی بصائر ===== */
+let PRINT_LOGO='';
+(function buildPrintLogo(){
+  try{
+    const raw=getComputedStyle(document.documentElement).getPropertyValue('--logo');
+    const m=raw.match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+    if(!m) return;
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+      const x=c.getContext('2d');x.drawImage(img,0,0);
+      x.globalCompositeOperation='source-in';x.fillStyle='#0f766e';x.fillRect(0,0,c.width,c.height);
+      PRINT_LOGO=c.toDataURL('image/png');
+    };
+    img.src=m[1];
+  }catch(e){}
+})();
+
+const PRINT_LAYOUT={
+  decisions:{docType:'مصوبه شورا',lead:'text',leadLabel:'متن مصوبه',sign:['مسئول اجرا','دبیر شورا','مدیر شورا']},
+  meetings:{docType:'صورت‌جلسه',order:['agenda','attendees','conflicts','votes','minutes'],sign:['دبیر جلسه','رئیس جلسه']}
+};
+const PRINT_TYPE={proposals:'فرم پیشنهاد',disputes:'پرونده اختلاف و ارجاع',reports:'گزارش واحد',requests:'درخواست بین‌واحدی',people:'مشخصات فرد و جایگاه',cases:'تغییر مسئولیت',guidance:'گزارش به راهبری',evaluation:'ارزیابی عملکرد',archive:'سند بایگانی',structure:'سند ساختاری',finance:'سند مالی',incidents:'گزارش رخداد',tasks:'کار و پیگیری',calendar:'رویداد تقویم'};
+
 function printStyles(){
-  return `@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap');
+  return `@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Vazirmatn',Tahoma,sans-serif;padding:36px 44px;color:#0c2422;line-height:1.75;background:#fff;font-size:12.5px}
-.header{border-bottom:3px solid #0d9488;padding-bottom:16px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-start}
-.header h1{font-size:18px;font-weight:700}
-.header .meta{font-size:11px;color:#5a716c;text-align:left}
-.badge{display:inline-block;background:#ccfbf1;color:#0f766e;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:600;margin-top:6px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px}
-.item{border-bottom:1px solid #e4eae6;padding:9px 0}
-.item label{display:block;font-size:10.5px;color:#5a716c;font-weight:600;margin-bottom:2px}
-.item div{font-size:12.5px;white-space:pre-wrap}
-.item.full{grid-column:1/-1}
-.footer{margin-top:28px;padding-top:12px;border-top:1px solid #e4eae6;font-size:10.5px;color:#74817c;display:flex;justify-content:space-between}
-.sign{margin-top:40px;display:flex;justify-content:space-between;gap:32px}
-.sign div{text-align:center;flex:1}
-.sign .line{border-top:1px solid #94a3b8;margin-top:40px;padding-top:6px;font-size:11px;color:#64748b}
-.block{page-break-inside:avoid;margin-bottom:36px;padding-bottom:24px;border-bottom:1px dashed #d0e4df}
-.block:last-child{border-bottom:0}
-.cover{text-align:center;padding:60px 20px 40px}
-.cover h1{font-size:22px;margin-bottom:8px}
-.cover p{color:#5a716c;font-size:13px}
-.tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:11.5px}
-.tbl th,.tbl td{border:1px solid #d0e4df;padding:8px 10px;text-align:right}
-.tbl th{background:#f0f7f5;font-weight:700;color:#5a716c}
-@media print{body{padding:20px}.block{page-break-inside:avoid}}`;
+:root{--t:#0f766e;--t2:#0d9488;--gold:#c9a24a;--ink:#14302d;--mut:#5d716d;--line:#d6e3e0;--soft:#f3f9f8}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@page{size:A4;margin:14mm 13mm 17mm;@bottom-center{content:"صفحه " counter(page,persian) " از " counter(pages,persian);font-family:Vazirmatn,Tahoma,sans-serif;font-size:9px;color:#6b7f7b}}
+body{font-family:'Vazirmatn',Tahoma,sans-serif;color:var(--ink);line-height:1.85;font-size:12px;background:#fff}
+@media screen{body{max-width:210mm;margin:0 auto;padding:12mm 13mm}}
+.lh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:10px}
+.lh-id{display:flex;align-items:center;gap:12px}
+.lh-logo{width:76px;height:76px;object-fit:contain}
+.lh-org b{display:block;font-size:27px;line-height:1.2;color:var(--t);font-weight:800}
+.lh-org span{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;font-weight:500}
+.lh-meta{min-width:200px}
+.lh-type{background:var(--t);color:#fff;text-align:center;font-weight:700;font-size:12px;padding:3px 12px;border-radius:7px 7px 0 0}
+.lh-meta table{width:100%;border-collapse:collapse;font-size:10.5px;border:1px solid var(--line);border-top:0}
+.lh-meta td{padding:3px 9px;border-bottom:1px solid var(--line)}
+.lh-meta td:first-child{color:var(--mut);width:40%;background:var(--soft)}
+.lh-meta tr:last-child td{border-bottom:0}
+.rule{height:4px;border-radius:2px;background:linear-gradient(to left,var(--gold) 0 16%,var(--t) 16% 100%);margin-bottom:16px}
+.doc-title{font-size:19px;font-weight:800;line-height:1.6;margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{display:inline-block;padding:1px 11px;border-radius:99px;font-size:10.5px;font-weight:600;background:#e3f4f1;color:var(--t);border:1px solid #bfe3dd}
+.chip.st-green{background:#dcf5e6;color:#166534;border-color:#b5e3c7}
+.chip.st-red{background:#fde4e4;color:#b42318;border-color:#f5bcbc}
+.chip.st-gold{background:#fdf1d3;color:#8a5a00;border-color:#f0d9a0}
+.chip.st-gray{background:#eef1f1;color:#51635f;border-color:#d8dfde}
+table.info{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:11.5px;break-inside:avoid}
+.info th,.info td{border:1px solid var(--line);padding:6px 10px;text-align:right;vertical-align:top}
+.info th{background:var(--soft);color:var(--mut);font-weight:600;width:17%}
+.info td{width:33%;font-weight:500}
+.sec{margin:0 0 12px}
+.sec h3{font-size:12.5px;font-weight:700;color:var(--t);display:flex;align-items:center;gap:7px;margin-bottom:5px;break-after:avoid}
+.sec h3::before{content:"";width:4px;height:15px;border-radius:2px;background:var(--gold)}
+.sec .body{border:1px solid var(--line);border-radius:7px;padding:9px 13px;white-space:pre-wrap;font-size:12px;line-height:2}
+.sec.lead .body{background:var(--soft);border-color:#bfe3dd;border-right:4px solid var(--t);font-size:13.5px;font-weight:600}
+.sec ul{margin:0;padding:0 18px 0 0;font-size:11.5px;line-height:2}
+.signs{display:flex;gap:18px;margin-top:34px;break-inside:avoid}
+.signs>div{flex:1;border:1px solid var(--line);border-radius:8px;height:92px;padding:8px 12px;display:flex;flex-direction:column;justify-content:space-between}
+.signs b{font-size:11.5px;color:var(--t)}
+.signs small{font-size:9.5px;color:var(--mut)}
+.endnote{margin-top:22px;padding-top:8px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-size:9.5px;color:var(--mut)}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.sum div{flex:1;min-width:100px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 12px}
+.sum small{display:block;font-size:9.5px;color:var(--mut)}
+.sum b{font-size:14px;color:var(--t)}
+table.tbl{width:100%;border-collapse:collapse;font-size:11px}
+.tbl thead{display:table-header-group}
+.tbl th{background:var(--t);color:#fff;font-weight:700;padding:7px 9px;text-align:right;border:1px solid var(--t)}
+.tbl td{border:1px solid var(--line);padding:6px 9px;vertical-align:top}
+.tbl tbody tr:nth-child(even) td{background:#f7fbfa}
+.tbl tr{break-inside:avoid}
+.rec{margin-bottom:18px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rec-h{display:flex;align-items:center;gap:10px;background:var(--soft);border-bottom:1px solid var(--line);padding:8px 12px;break-after:avoid}
+.rec-n{width:26px;height:26px;border-radius:50%;background:var(--t);color:#fff;display:grid;place-items:center;font-weight:700;font-size:11px;flex-shrink:0}
+.rec-h b{flex:1;font-size:13px}
+.rec-b{padding:12px 12px 2px}`;
+}
+
+function printDate(){return new Date().toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'})}
+const faNum=n=>Number(n).toLocaleString('fa-IR');
+
+function printLetterhead(docType,rows){
+  return `<header class="lh">
+    <div class="lh-id">${PRINT_LOGO?`<img class="lh-logo" src="${PRINT_LOGO}" alt="">`:''}
+      <div class="lh-org"><b>بصائر</b><span>شورای مجموعه</span></div></div>
+    <div class="lh-meta"><div class="lh-type">${esc(docType)}</div>
+      <table>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></div>
+  </header><div class="rule"></div>`;
+}
+
+function printRecordBody(k,r){
+  const lay=PRINT_LAYOUT[k]||{};
+  const fields=modules[k].fields.filter(f=>f[0]!=='title'&&f[0]!=='status');
+  const val=f=>String(r[f[0]]??'').trim();
+  const isLong=f=>f[2]==='textarea'||val(f).length>70;
+  const shortF=fields.filter(f=>!isLong(f)&&f[0]!==lay.lead);
+  let longF=fields.filter(f=>isLong(f)&&f[0]!==lay.lead&&(val(f)||f[3]));
+  if(lay.order){const ix=f=>{const i=lay.order.indexOf(f[0]);return i<0?99:i};longF=longF.slice().sort((a,b)=>ix(a)-ix(b))}
+  const cells=[['آخرین به‌روزرسانی',r.updated||'—'],...shortF.map(f=>[f[1],val(f)||'—'])];
+  let rows='';
+  for(let i=0;i<cells.length;i+=2){
+    const a=cells[i],b=cells[i+1];
+    rows+=`<tr><th>${esc(a[0])}</th><td${b?'':' colspan="3"'}>${esc(a[1])}</td>${b?`<th>${esc(b[0])}</th><td>${esc(b[1])}</td>`:''}</tr>`;
+  }
+  const sec=(label,v,cls='')=>`<section class="sec ${cls}"><h3>${esc(label)}</h3><div class="body">${esc(v||'—')}</div></section>`;
+  let html=`<table class="info">${rows}</table>`;
+  const leadF=lay.lead&&modules[k].fields.find(f=>f[0]===lay.lead);
+  if(leadF) html=sec(lay.leadLabel||leadF[1],val(leadF),'lead')+html;
+  html+=longF.map(f=>sec(f[1],val(f))).join('');
+  const atts=(r.attachments||[]).filter(a=>!a.archived);
+  if(atts.length) html+=`<section class="sec"><h3>پیوست‌ها</h3><ul>${atts.map(a=>`<li>${esc(a.name)} <small>(نسخه ${faNum(a.version||1)})</small></li>`).join('')}</ul></section>`;
+  return html;
+}
+
+function openPrintWindow(titleText,bodyHtml){
+  const w=window.open('','_blank');
+  if(!w){toast('اجازه بازشدن پنجره چاپ را بدهید');return}
+  w.document.write(`<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(titleText)}</title>
+<style>${printStyles()}</style></head><body>${bodyHtml}
+<script>(function(){var done=false;function go(){if(done)return;done=true;setTimeout(function(){window.print()},200)}
+window.addEventListener('load',function(){if(document.fonts&&document.fonts.load){Promise.all([document.fonts.load('400 12px Vazirmatn'),document.fonts.load('600 12px Vazirmatn'),document.fonts.load('700 12px Vazirmatn')]).then(go,go)}else go()});
+setTimeout(go,3500)})()<\/script></body></html>`);
+  w.document.close();
 }
 
 function printRecord(k,id){
-  let r=records(k).find(x=>x.id===id);
+  const r=records(k).find(x=>x.id===id);
   if(!r) return;
-  let w=window.open('','_blank');
-  if(!w){toast('اجازه بازشدن پنجره چاپ را بدهید');return}
-  w.document.write(`<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(r.code||'')} — ${esc(r.title)}</title>
-<style>${printStyles()}</style></head><body>
-<div class="header">
-  <div><h1>${esc(r.title)}</h1><span class="badge">${esc(modules[k].title)}</span></div>
-  <div class="meta"><div>شناسه: <b>${esc(r.code||r.id)}</b></div><div>به‌روزرسانی: ${esc(r.updated||'—')}</div></div>
-</div>
-<div class="grid">
-  ${modules[k].fields.map(f=>{
-    let isLong=f[2]==='textarea'||(String(r[f[0]]||'').length>80);
-    return `<div class="item ${isLong?'full':''}"><label>${esc(f[1])}</label><div>${esc(r[f[0]]||'—')}</div></div>`;
-  }).join('')}
-</div>
-${k==='decisions'?`<div class="sign"><div><div class="line">مسئول اجرا</div></div><div><div class="line">دبیر شورا</div></div><div><div class="line">مدیر شورا</div></div></div>`:''}
-<div class="footer"><span>سامانه بصائر · شورای مجموعه</span><span>چاپ: ${new Date().toLocaleString('fa-IR')}</span></div>
-<script>window.onload=()=>window.print()<\/script></body></html>`);
-  w.document.close();
+  const lay=PRINT_LAYOUT[k]||{};
+  const docType=lay.docType||PRINT_TYPE[k]||modules[k].title;
+  const st=r.status||r.state||'';
+  const body=printLetterhead(docType,[['شناسه',r.code||r.id],['بخش',modules[k].title],['تاریخ چاپ',printDate()]])+
+    `<h1 class="doc-title">${esc(r.title||'')}</h1>
+    <div class="chips"><span class="chip">${esc(docType)}</span>${st?`<span class="chip st-${statusClass(st)}">${esc(st)}</span>`:''}</div>`+
+    printRecordBody(k,r)+
+    (lay.sign?`<div class="signs">${lay.sign.map(t=>`<div><b>${esc(t)}</b><small>نام، امضا و تاریخ</small></div>`).join('')}</div>`:'')+
+    `<div class="endnote"><span>سامانه مدیریت شورای بصائر</span><span>${esc(r.code||'')} · چاپ: ${new Date().toLocaleString('fa-IR')}</span></div>`;
+  openPrintWindow((r.code||'')+' — '+(r.title||''),body);
 }
 
 /* خروجی گروهی — همه رکوردهای یک بخش (یا فیلتر فعلی) */
@@ -2004,55 +2098,44 @@ function printAll(k,mode){
   // mode: 'full' = جزئیات کامل هر رکورد | 'list' = جدول خلاصه
   let arr=records(k);
   if(!arr.length){toast('موردی برای خروجی وجود ندارد');return}
-  // اگر فیلتر جدول فعال است همان را بگیر
   const q=$('#search')?.value.toLowerCase()||'';
   const f=$('#filter')?.value||'';
-  if(q||f){
+  const filtered=!!(q||f);
+  if(filtered){
     arr=arr.filter(r=>JSON.stringify(r).toLowerCase().includes(q)&&(!f||(r.status||r.state)===f));
   }
   if(!arr.length){toast('با فیلتر فعلی موردی نیست');return}
-  let w=window.open('','_blank');
-  if(!w){toast('اجازه بازشدن پنجره چاپ را بدهید');return}
   const title=modules[k]?.title||k;
+  const cnt={};
+  arr.forEach(r=>{const s=r.status||r.state||'بدون وضعیت';cnt[s]=(cnt[s]||0)+1});
+  const sum=`<div class="sum"><div><small>تعداد کل</small><b>${faNum(arr.length)}</b></div>${
+    Object.entries(cnt).slice(0,5).map(([s,n])=>`<div><small>${esc(s)}</small><b>${faNum(n)}</b></div>`).join('')}</div>`;
+  const head=printLetterhead(mode==='list'?'فهرست':'خروجی کامل',[['بخش',title],['تعداد',faNum(arr.length)],['تاریخ چاپ',printDate()]])+
+    `<h1 class="doc-title">${mode==='list'?'فهرست':'خروجی کامل'} ${esc(title)}</h1>
+    <div class="chips"><span class="chip">${esc(title)}</span>${filtered?'<span class="chip st-gold">فیلتر اعمال‌شده</span>':''}</div>${sum}`;
   let body='';
   if(mode==='list'){
-    body=`<div class="cover"><h1>فهرست ${esc(title)}</h1>
-      <p>تعداد: ${arr.length} مورد · تاریخ خروجی: ${new Date().toLocaleString('fa-IR')}</p></div>
-      <table class="tbl"><thead><tr>
+    body=`<table class="tbl"><thead><tr>
         <th>ردیف</th><th>شناسه</th><th>عنوان</th><th>اطلاعات اصلی</th><th>وضعیت</th><th>آخرین تغییر</th>
       </tr></thead><tbody>
-      ${arr.map((r,i)=>`<tr>
-        <td>${i+1}</td>
+      ${arr.map((r,i)=>{const st=r.status||r.state||'';return `<tr>
+        <td>${faNum(i+1)}</td>
         <td>${esc(r.code||'—')}</td>
         <td><b>${esc(r.title)}</b></td>
         <td>${esc(r.owner||r.unit||r.date||r.level||r.kind||'—')}</td>
-        <td>${esc(r.status||r.state||'—')}</td>
+        <td>${st?`<span class="chip st-${statusClass(st)}">${esc(st)}</span>`:'—'}</td>
         <td>${esc(r.updated||'—')}</td>
-      </tr>`).join('')}
+      </tr>`}).join('')}
       </tbody></table>`;
   }else{
-    body=`<div class="cover"><h1>${esc(title)} — خروجی کامل</h1>
-      <p>تعداد: ${arr.length} مورد · تاریخ خروجی: ${new Date().toLocaleString('fa-IR')}</p></div>`+
-      arr.map((r,i)=>`<div class="block">
-        <div class="header">
-          <div><h1>${i+1}. ${esc(r.title)}</h1><span class="badge">${esc(r.code||'بدون شناسه')}</span></div>
-          <div class="meta"><div>وضعیت: ${esc(r.status||r.state||'—')}</div><div>${esc(r.updated||'')}</div></div>
-        </div>
-        <div class="grid">
-          ${modules[k].fields.map(f=>{
-            let isLong=f[2]==='textarea'||(String(r[f[0]]||'').length>80);
-            return `<div class="item ${isLong?'full':''}"><label>${esc(f[1])}</label><div>${esc(r[f[0]]||'—')}</div></div>`;
-          }).join('')}
-        </div>
-      </div>`).join('');
+    body=arr.map((r,i)=>{const st=r.status||r.state||'';return `<div class="rec">
+        <div class="rec-h"><span class="rec-n">${faNum(i+1)}</span><b>${esc(r.title)}</b>
+          <span class="chip">${esc(r.code||'بدون شناسه')}</span>${st?`<span class="chip st-${statusClass(st)}">${esc(st)}</span>`:''}</div>
+        <div class="rec-b">${printRecordBody(k,r)}</div>
+      </div>`}).join('');
   }
-  w.document.write(`<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
-<title>خروجی ${esc(title)}</title><style>${printStyles()}
-</style></head><body>
-${body}
-<div class="footer"><span>سامانه بصائر · شورای مجموعه</span><span>چاپ گروهی · ${new Date().toLocaleString('fa-IR')}</span></div>
-<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
-  w.document.close();
+  const end=`<div class="endnote"><span>سامانه مدیریت شورای بصائر</span><span>چاپ گروهی · ${new Date().toLocaleString('fa-IR')}</span></div>`;
+  openPrintWindow('خروجی '+title,head+body+end);
 }
 
 function unitsPage(){
