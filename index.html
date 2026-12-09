@@ -1522,6 +1522,9 @@ decisions:{
     ['text','متن دقیق و قابل اجرا (۱ تا ۳ جمله)','textarea',1],
     ['meeting','جلسه / مرجع تصویب','text'],
     ['level','سطح مصوبه','select',['جزئی','کلان','مغایر با چارچوب'],1],
+    ['authorizedAmount','سقف مبلغ مصوب (تومان)','money'],
+    ['financeUnit','واحد مرتبط با اعتبار','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی']],
+    ['financeScope','موضوع / محدوده هزینه‌کرد','text'],
     ['vote','نتیجه رأی و نصاب','textarea'],
     ['owner','مسئول اجرا','text',1],
     ['due','مهلت اجرا','text',1],
@@ -1672,27 +1675,22 @@ structure:{
 },
 finance:{
   title:'امور مالی',
-  desc:'ثبت برآورد و اسناد — ماده ۸ فعلاً غیرفعال است',
+  desc:'دفتر ثبت پرداخت‌ها و دریافت‌ها، کنترل سقف مصوبات و گزارش مالی؛ ماده ۸ فعلاً غیرفعال است.',
   fields:[
-    ['title','عنوان سند / برآورد','text',1],
-    ['type','نوع','select',['برآورد هزینه','سند مالی','گزارش منابع','پیوست مالی']],
-    ['date','تاریخ سند','text'],
-    ['direction','جهت','select',['هزینه','درآمد / منبع']],
-    ['category','دسته / بخش مربوط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی','سایر']],
-    ['amount','مبلغ برآوردی (تومان)','money'],
-    ['approvedAmount','مبلغ مصوب (تومان)','money'],
-    ['spentAmount','مبلغ قطعی پرداخت / وصول‌شده (تومان)','money'],
+    ['title','شرح پرداخت / دریافت','text',1],
+    ['direction','نوع ثبت','select',['پرداخت','دریافت'],1],
+    ['amount','مبلغ قطعی (تومان)','money',1],
+    ['date','تاریخ پرداخت / دریافت','text',1],
+    ['category','دسته‌بندی','select',['هزینه جاری و دوره‌ای','برنامه و مناسبت','هزینه خرد و روزمره','تجهیزات و پروژه','کمک و مشارکت عمومی','کمک اعضا و خیرین','نذورات و کمک مناسبتی','درآمد برنامه','استرداد وجه','سایر'],1],
+    ['unit','واحد مرتبط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی'],1],
+    ['linkedDecisionId','مصوبه / مجوز مرتبط','decision'],
+    ['authorityBasis','مبنای مجاز بودن پرداخت','select',['مصوبه شورا','اختیار تفویض‌شده مدیر واحد','اختیار مدیر شورا','سایر مبانی معتبر','نامشخص']],
+    ['counterparty','طرف حساب (اختیاری)','text'],
     ['paymentMethod','روش پرداخت / دریافت','select',['نقدی','کارت‌به‌کارت','واریز بانکی','چک','درگاه پرداخت','سایر']],
-    ['paymentDate','تاریخ پرداخت / دریافت','text'],
-    ['trackingNo','شماره پیگیری / شناسه تراکنش','text'],
-    ['account','حساب / صندوق مرتبط','text'],
-    ['level','سطح','select',['جزئی (کمتر از ۵ میلیون)','کلان (۵ میلیون و بیشتر)']],
-    ['payee','طرف حساب (پرداخت‌گیرنده / پرداخت‌کننده)','text'],
-    ['invoice','شماره فاکتور / سند','text'],
-    ['purpose','موضوع و دلیل','textarea'],
-    ['decision','مصوبه مرتبط','text'],
-    ['file','مستند / مسیر فایل','text'],
-    ['status','وضعیت','select',['پیش‌نویس','ثبت مستند','در انتظار بررسی']]
+    ['trackingNo','شماره پیگیری تراکنش','text'],
+    ['invoice','شماره فاکتور / رسید','text'],
+    ['purpose','توضیحات','textarea'],
+    ['status','وضعیت ثبت','select',['ثبت اولیه','بررسی‌شده','نیازمند تکمیل','نیازمند تعیین‌تکلیف','نهایی‌شده'],1]
   ]
 },
 incidents:{
@@ -2375,12 +2373,12 @@ function detail(k,id){
     `<div class="actions">
       <button class="btn" onclick="go('${k}')">بازگشت</button>
       <button class="btn" onclick="printRecord('${k}','${id}')">چاپ</button>
-      <button class="btn primary" onclick="openForm('${k}','${id}')">ویرایش</button>
+      ${!(k==='finance'&&r.voided)?`<button class="btn primary" onclick="openForm('${k}','${id}')">ویرایش</button>`:''}
     </div>`)+
   `<section class="card detail">
     <h2>${esc(r.title)}</h2>
     <div class="meta">${esc(r.code||'')} · به‌روزرسانی: ${esc(r.updated||'—')} · <span class="pill ${statusClass(r.status||r.state)}">${esc(r.status||r.state||'—')}</span></div>
-    ${extra}
+    ${extra}${r.voided?`<div class="notice warn"><b>این ثبت باطل شده است.</b><br>علت: ${esc(r.voidReason||'—')} · ${esc(r.voidedAt||'')}</div>`:''}
     <div class="detailgrid">
       ${fields.map(f=>{
         let isLong=f[2]==='textarea'||(String(r[f[0]]||'').length>70);
@@ -2389,7 +2387,7 @@ function detail(k,id){
     </div>
     ${attachmentsHtml(k,r)}
     <div class="actions" style="margin-top:20px">
-      <button class="btn danger" onclick="removeRecord('${k}','${id}')">حذف رکورد</button>
+      <button class="btn danger" onclick="removeRecord('${k}','${id}')">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>
     </div>
   </section>`;
   $('#view').innerHTML=html;
@@ -2424,6 +2422,7 @@ function openForm(k,id=null){
   if(k==='decisions'){
     const groups=[
       {leg:'اطلاعات اصلی',keys:['title','text','meeting','level']},
+      {leg:'اطلاعات مالی مصوبه (در صورت وجود)',keys:['authorizedAmount','financeUnit','financeScope']},
       {leg:'رأی و ابلاغ',keys:['vote','notified']},
       {leg:'اجرا و پیگیری',keys:['owner','due','status','evidence','closed']},
       {leg:'توضیحات',keys:['notes']}
@@ -2461,7 +2460,9 @@ function fieldHtml(f,r){
   const val=esc(r[f[0]]??'');
   // آرایه گزینه‌های select در خانه چهارم است؛ اجباری بودن select در خانه پنجم تعریف می‌شود.
   const req=f[2]==='select' ? f[4]===1 : f[3]===1;
-  let inp=f[2]==='textarea'
+  let inp=f[2]==='decision'
+    ?`<select name="${f[0]}"><option value="">بدون پیوند به مصوبه</option>${records('decisions').filter(d=>!['لغوشده'].includes(d.status)).map(d=>`<option value="${esc(d.id)}" ${r[f[0]]===d.id?'selected':''}>${esc(d.code||'')} — ${esc(d.title||'مصوبه بدون عنوان')}${d.authorizedAmount?` · سقف ${fmtMoney(d.authorizedAmount)} تومان`:''}</option>`).join('')}</select>`
+    :f[2]==='textarea'
     ?`<textarea name="${f[0]}" ${req?'required':''}>${val}</textarea>`
     :f[2]==='select'
       ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${f[3].map(o=>`<option value="${esc(o)}" ${r[f[0]]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
@@ -2545,6 +2546,13 @@ async function submitRecord(e){
 }
 
 async function removeRecord(k,id){
+  if(k==='finance'){
+    if(!requireWrite('finance'))return;
+    const r=records('finance').find(x=>x.id===id);if(!r||r.voided)return;
+    const reason=prompt('علت ابطال این ثبت را بنویسید (رکورد حذف نمی‌شود):');if(!reason||!reason.trim())return;
+    r.voided=true;r.voidReason=reason.trim();r.voidedAt=new Date().toLocaleString('fa-IR');r.status='باطل‌شده';r.updatedAt=Date.now();r.updated=new Date().toLocaleString('fa-IR');
+    save('ابطال ثبت مالی','finance',r);toast('ثبت مالی با حفظ سابقه باطل شد.');go('finance');return;
+  }
   if(!requireAdmin()) return;
   if(!confirm('این رکورد و پیوست‌های آن حذف شود؟ در تاریخچه ثبت خواهد شد.')) return;
   let r=records(k).find(x=>x.id===id);
@@ -2760,16 +2768,25 @@ function unitsPage(){
 }
 
 function financePage(){
-  const arr=records('finance'),sm=(f,fl)=>arr.filter(fl||(()=>true)).reduce((n,r)=>n+parseMoney(r[f]),0);
-  const exp=r=>r.direction!=='درآمد / منبع',income=r=>r.direction==='درآمد / منبع',big=r=>/^کلان/.test(r.level||'');
-  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0,i:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}else{o.i+=parseMoney(r.amount)}});
-  const rows=Object.entries(cats).map(([c,o])=>`<tr><td><b>${esc(c)}</b></td><td>${faNum(o.n)}</td><td>${fmtMoney(o.e)}</td><td>${fmtMoney(o.a)}</td><td>${fmtMoney(o.s)}</td><td>${o.a?fmtMoney(o.a-o.s):'—'}</td><td>${o.i?fmtMoney(o.i):'—'}</td></tr>`).join('');
-  const outstanding=arr.filter(exp).reduce((n,r)=>n+Math.max(0,parseMoney(r.approvedAmount)-parseMoney(r.spentAmount)),0);
-  const missing=arr.filter(r=>!r.invoice&&!r.file).length;
-  const summary=`<div class="grid finance-stats">${stat('جمع برآورد هزینه',fmtMoney(sm('amount',exp)),'تومان','◈','')}${stat('جمع مصوب هزینه',fmtMoney(sm('approvedAmount',exp)),'تومان','✓','')}${stat('پرداخت / وصول قطعی',fmtMoney(sm('spentAmount')),'تومان','▤','')}${stat('مانده مصوب هزینه',fmtMoney(outstanding),'تومان','◷','warn')}${stat('جمع منابع / درآمد',fmtMoney(sm('amount',income)),'تومان','↙','')}${stat('موارد کلان',faNum(arr.filter(big).length),'نیازمند تأیید راهبری','!','warn')}${stat('در انتظار بررسی',faNum(arr.filter(r=>r.status==='در انتظار بررسی').length),'مورد','⌛','warn')}${stat('فاقد فاکتور یا پیوست',faNum(missing),'مورد نیازمند تکمیل مستندات','▧',missing?'danger':'')}</div>`;
-  const breakdown=panel('خلاصه به تفکیک دسته',rows?`<div class="tblbox"><table class="tbl"><thead><tr><th>دسته</th><th>تعداد</th><th>برآورد هزینه</th><th>مصوب</th><th>قطعی</th><th>مانده مصوب</th><th>منابع / درآمد</th></tr></thead><tbody>${rows}</tbody></table></div>`:empty('هنوز سند مالی ثبت نشده است.'),`<button class="mini" onclick="printFinanceReport()">خروجی PDF گزارش مالی</button>`);
-  return listPage('finance')+`<section class="finance-overview">${summary}${breakdown}<div class="notice warn finance-disabled"><strong>ماده ۸ — اختیار مالی فعلاً غیرفعال است.</strong><br>تا تعیین مسئول پرداخت و فعال‌سازی رسمی، این بخش فقط برای ثبت برآورد و اسناد است و هیچ گردش پرداختی ایجاد نمی‌کند.</div></section>`;
+  const all=records('finance'),arr=all.filter(r=>!r.voided),payments=arr.filter(r=>r.direction==='پرداخت'||(!r.direction&&r.direction!=='درآمد / منبع')),receipts=arr.filter(r=>r.direction==='دریافت'||r.direction==='درآمد / منبع');
+  const moneyOf=r=>(r.direction==='پرداخت'||r.direction==='دریافت'||r.direction==='درآمد / منبع')?parseMoney(r.amount):parseMoney(r.spentAmount);const sum=a=>a.reduce((n,r)=>n+moneyOf(r),0);
+  const paid=sum(payments),received=sum(receipts);
+  const auth=records('decisions').filter(d=>parseMoney(d.authorizedAmount)>0&&d.status!=='لغوشده');
+  const authRows=auth.map(d=>{const used=sum(payments.filter(p=>p.linkedDecisionId===d.id));const cap=parseMoney(d.authorizedAmount);return `<tr><td>${esc(d.code||'—')} · ${esc(d.title||'')}</td><td>${fmtMoney(cap)} تومان</td><td>${fmtMoney(used)} تومان</td><td>${fmtMoney(cap-used)} تومان</td><td>${used>cap?'<span class="pill danger">بیش از سقف</span>':'<span class="pill">در محدوده</span>'}</td></tr>`}).join('');
+  const unlinked=payments.filter(p=>!p.linkedDecisionId).length,over=auth.filter(d=>sum(payments.filter(p=>p.linkedDecisionId===d.id))>parseMoney(d.authorizedAmount)).length,missing=arr.filter(r=>!r.invoice&&!r.attachments?.length).length;
+  const stats=`<div class="grid finance-stats">${stat('جمع پرداخت قطعی',fmtMoney(paid),'تومان','↗','')}${stat('جمع دریافت قطعی',fmtMoney(received),'تومان','↙','')}${stat('خالص ثبت‌شده',fmtMoney(received-paid),'تومان · نه مانده حساب','◈','')}${stat('تعداد تراکنش‌ها',faNum(arr.length),'پرداخت و دریافت','▤','')}</div>`;
+  const recent=arr.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const tx=recent.length?`<div class="tblbox"><table class="tbl"><thead><tr><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${recent.map(r=>`<tr><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(moneyOf(r))}</td><td>${esc(r.unit||r.category||'—')}</td><td>${esc(r.status||'—')}</td><td><button class="mini" onclick="detail('finance','${r.id}')">جزئیات</button></td></tr>`).join('')}</tbody></table></div>`:empty('هنوز پرداخت یا دریافتی ثبت نشده است.');
+  return head('امور مالی','ثبت ساده و مستقل هر پرداخت و دریافت؛ پیوند اختیاری به مصوبه و کنترل سقف مجوزها.',`<div class="actions"><button class="btn primary" onclick="financeQuick('پرداخت')">＋ ثبت پرداخت</button><button class="btn" onclick="financeQuick('دریافت')">＋ ثبت دریافت</button></div>`)+
+  `<section class="finance-overview">${stats}
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">${stat('پرداخت بدون پیوند به مصوبه',faNum(unlinked),'برای بررسی مبنای مجوز','!',unlinked?'warn':'')}${stat('مصوبات دارای عبور از سقف',faNum(over),'نیازمند تعیین‌تکلیف','⚠',over?'danger':'')}${stat('اسناد فاقد شماره رسید',faNum(missing),'در صورت نیاز تکمیل شود','▧',missing?'warn':'')}</div>
+  ${panel('آخرین تراکنش‌ها',tx,`<button class="mini" onclick="go('finance')">نمایش همه</button>`)}
+  ${panel('کنترل سقف مصوبات',authRows?`<div class="tblbox"><table class="tbl"><thead><tr><th>مصوبه</th><th>سقف مصوب</th><th>پرداخت مرتبط</th><th>مانده سقف</th><th>وضعیت</th></tr></thead><tbody>${authRows}</tbody></table></div>`:empty('برای مصوبات، سقف مالی ثبت نشده است. در فرم مصوبه می‌توانید مبلغ مصوب را وارد کنید.'),`<button class="mini" onclick="go('decisions')">دفتر مصوبات</button>`)}
+  <div class="actions"><button class="btn soft" onclick="printFinanceReport()">خروجی PDF گزارش مالی</button><button class="btn soft" onclick="financeLedger()">دفتر کامل پرداخت و دریافت</button></div>
+  <div class="notice warn finance-disabled"><strong>توجه: ماده ۸ همچنان غیرفعال است.</strong><br>این بخش صرفاً برای ثبت و گزارش‌گیری است و به‌تنهایی اختیار پرداخت یا فرایند تأیید مالی ایجاد نمی‌کند. ثبت هزینه بدون پیوند به مصوبه نیز خودبه‌خود تخلف محسوب نمی‌شود.</div></section>`;
 }
+function financeQuick(direction){openForm('finance');setTimeout(()=>{const f=document.querySelector('#recordform [name="direction"]');if(f){f.value=direction;const wrap=f.closest('.field');if(wrap)wrap.style.display='none'}},30)}
+function financeLedger(){go('finance');setTimeout(()=>{const v=document.getElementById('tablearea');if(v)v.scrollIntoView({behavior:'smooth',block:'start'})},50)}
 
 function refPage(){
   return head('مرجع سریع سند ساختار','خلاصه مهلت‌ها، سطوح تصمیم و چرخه‌های کلیدی')+
@@ -3234,14 +3251,13 @@ document.addEventListener('input',e=>{
   if(t.name==='amount'&&t.form){const lv=t.form.querySelector('select[name=level]');if(lv&&t.value){const big=parseMoney(t.value)>=5000000;[...lv.options].forEach(o=>{if(/^کلان/.test(o.value)===big&&o.value)lv.value=o.value})}}
 });
 function printFinanceReport(){
-  const arr=records('finance');if(!arr.length){toast('سندی برای خروجی وجود ندارد');return}
-  const exp=r=>r.direction!=='درآمد / منبع',sm=f=>arr.filter(exp).reduce((n,r)=>n+parseMoney(r[f]),0);
-  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0,i:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}else{o.i+=parseMoney(r.amount)}});
-  const body=printLetterhead('گزارش مالی',[['تعداد اسناد',faNum(arr.length)],['تاریخ چاپ',printDate()]])+
-  `<h1 class="doc-title">گزارش مالی شورا</h1><div class="sum"><div><small>جمع برآورد</small><b>${fmtMoney(sm('amount'))}</b></div><div><small>جمع مصوب</small><b>${fmtMoney(sm('approvedAmount'))}</b></div><div><small>جمع قطعی</small><b>${fmtMoney(sm('spentAmount'))}</b></div></div>
-  <table class="tbl"><thead><tr><th>دسته</th><th>تعداد</th><th>برآورد</th><th>مصوب</th><th>قطعی</th></tr></thead><tbody>${Object.entries(cats).map(([c,o])=>`<tr><td>${esc(c)}</td><td>${faNum(o.n)}</td><td>${fmtMoney(o.e)}</td><td>${fmtMoney(o.a)}</td><td>${fmtMoney(o.s)}</td></tr>`).join('')}</tbody></table>
-  <h3 style="margin:16px 0 6px">فهرست اسناد</h3>
-  <table class="tbl"><thead><tr><th>ردیف</th><th>عنوان</th><th>دسته</th><th>برآورد (تومان)</th><th>سطح</th><th>وضعیت</th></tr></thead><tbody>${arr.map((r,i)=>`<tr><td>${faNum(i+1)}</td><td>${esc(r.title||'')}</td><td>${esc(r.category||'—')}</td><td>${fmtMoneyStr(r.amount)||'—'}</td><td>${esc(r.level||'—')}</td><td>${esc(r.status||'—')}</td></tr>`).join('')}</tbody></table>
+  const arr=records('finance').filter(r=>!r.voided);if(!arr.length){toast('تراکنشی برای خروجی وجود ندارد');return}
+  const payments=arr.filter(r=>r.direction==='پرداخت'||(!r.direction&&r.direction!=='درآمد / منبع')),receipts=arr.filter(r=>r.direction==='دریافت'||r.direction==='درآمد / منبع');
+  const moneyOf=r=>(r.direction==='پرداخت'||r.direction==='دریافت'||r.direction==='درآمد / منبع')?parseMoney(r.amount):parseMoney(r.spentAmount);const sm=a=>a.reduce((n,r)=>n+moneyOf(r),0),paid=sm(payments),received=sm(receipts),rial=n=>fmtMoney(n*10);
+  const body=printLetterhead('گزارش مالی',[['تعداد تراکنش‌ها',faNum(arr.length)],['تاریخ چاپ',printDate()]])+`<h1 class="doc-title">گزارش مالی شورا</h1>
+  <div class="sum"><div><small>پرداخت قطعی</small><b>${fmtMoney(paid)} تومان</b><small>معادل ${rial(paid)} ریال</small></div><div><small>دریافت قطعی</small><b>${fmtMoney(received)} تومان</b><small>معادل ${rial(received)} ریال</small></div><div><small>خالص ثبت‌شده</small><b>${fmtMoney(received-paid)} تومان</b><small>معادل ${rial(received-paid)} ریال</small></div></div>
+  <table class="tbl"><thead><tr><th>ردیف</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>معادل (ریال)</th><th>واحد</th><th>مصوبه مرتبط</th></tr></thead><tbody>${arr.map((r,i)=>{const n=moneyOf(r);const d=records('decisions').find(x=>x.id===r.linkedDecisionId);return `<tr><td>${faNum(i+1)}</td><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(n)}</td><td>${rial(n)}</td><td>${esc(r.unit||'—')}</td><td>${esc(d?.code||d?.title||'بدون پیوند')}</td></tr>`}).join('')}</tbody></table>
+  <p style="font-size:10px;margin-top:10px">تمام مبالغ در سامانه به تومان ذخیره می‌شوند. معادل ریالی در این گزارش با ضریب ثابت ۱۰ محاسبه شده است.</p>
   <div class="signs"><div><b>مدیر شورا</b><small>نام، امضا و تاریخ</small></div><div><b>دبیر شورا</b><small>نام، امضا و تاریخ</small></div></div>`;
   openPrintWindow('گزارش مالی',body);
 }
