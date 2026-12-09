@@ -999,8 +999,6 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 /* ===== Ambient Mode + Command Palette ===== */
-#ambBtn{position:fixed;left:14px;bottom:14px;z-index:60;padding:7px 12px;border-radius:10px;border:1px solid rgb(var(--a2)/.4);background:var(--card,#fff);color:inherit;font:inherit;font-size:12px;cursor:pointer;opacity:.85}
-#ambBtn:hover{opacity:1}
 #cmdk{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;padding:12vh 12px 0;background:rgba(0,0,0,.45)}
 #cmdk.open{display:flex}
 #cmdk .box{width:min(560px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--card,#fff);color:inherit;border-radius:14px;border:1px solid rgb(var(--a2)/.35);overflow:hidden}
@@ -1183,6 +1181,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <div class="nav">
       <button data-p="home" class="active"><span>⌂</span>داشبورد</button>
       <button data-p="tasks"><span>◷</span>کارها و پیگیری‌ها</button>
+      <button data-p="followup"><span>◉</span>مرکز پیگیری<b id="followBadge" style="display:none;margin-inline-start:auto;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
       <button data-p="calendar"><span>▦</span>تقویم و موعدها</button>
     </div>
   </div>
@@ -1221,6 +1220,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <div class="nav">
       <button data-p="ref"><span>☰</span>مرجع سریع سند</button>
       <button data-p="settings"><span>⚙</span>تنظیمات و پشتیبان</button>
+      <button data-p="conflicts"><span>⇆</span>تعارض‌های ذخیره</button>
       <button data-p="audit"><span>≡</span>تاریخچه تغییرات</button>
     </div>
   </div>
@@ -1252,6 +1252,12 @@ button,.mini,input,select,textarea{touch-action:manipulation}
           <div class="custom-color-row">
             <label for="customColor">انتخاب رنگ دلخواه</label>
             <input type="color" id="customColor" value="#0d9488" aria-label="انتخاب رنگ دلخواه">
+          </div>
+          <h4>حالت محیطی (تغییر تدریجی رنگ تأکیدی)</h4>
+          <div class="seg" id="ambSeg">
+            <button type="button" data-a="off">خاموش</button>
+            <button type="button" data-a="slow">آرام</button>
+            <button type="button" data-a="fast">سریع</button>
           </div>
           <label class="fxrow"><input type="checkbox" id="fxLite"><span>حالت سبک<small>انیمیشن‌ها کوتاه‌تر و سایه‌ها سبک‌تر می‌شوند؛ مناسب گوشی‌های ضعیف‌تر</small></span></label>
           <label class="fxrow dance-row"><input type="checkbox" id="fxDance"><span>رقص نور محیطی<small>تغییر آرام و پیوسته رنگ نورهای پس‌زمینه؛ بدون تغییر اطلاعات یا رنگ انتخابی سامانه</small></span></label>
@@ -1877,11 +1883,13 @@ window.BASAAER_START_SESSION=async function(user){
     await applyCloudDb(cloud);
   }
   reapplyOutbox();
+  try{seedSnap()}catch(e){}
   try{localStorage.setItem(DBKEY,JSON.stringify(db))}catch(e){}
   cloudSyncReady=true;
   setSyncState(outboxLoad().length?'pending':(navigator.onLine?'ready':'offline'));
   flushOutbox();
   go('home');
+  setTimeout(()=>{try{refreshNotif(true)}catch(e){}},800);
 };
 async function persistCloud(action,kind,item,auditEntry){
   if(!cloudSyncReady || !window.BASAAER_USER) return;
@@ -1915,6 +1923,7 @@ function save(action,kind,item){
   else if(!requireWrite(kind)) return;
 
   const auditEntry={at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||''};
+  try{auditEntry.changes=diffItem(action,kind,item)}catch(e){}
   db.audit.unshift(auditEntry);
   db.audit=db.audit.slice(0,500);
 
@@ -2290,7 +2299,7 @@ function printStyles(){
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--t:#0f766e;--t2:#0d9488;--gold:#c9a24a;--ink:#14302d;--mut:#5d716d;--line:#d6e3e0;--soft:#f3f9f8}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@page{size:A4;margin:14mm 13mm 17mm;@bottom-center{content:"صفحه " counter(page,persian) " از " counter(pages,persian);font-family:Vazirmatn,Tahoma,sans-serif;font-size:9px;color:#6b7f7b}}
+@page{size:A4;margin:16mm 13mm 17mm;@top-center{content:"شورای مجموعه بصائر — سند رسمی";font-family:Vazirmatn,Tahoma,sans-serif;font-size:8.5px;color:#9aa8a5}@bottom-center{content:"صفحه " counter(page,persian) " از " counter(pages,persian);font-family:Vazirmatn,Tahoma,sans-serif;font-size:9px;color:#6b7f7b}}
 body{font-family:'Vazirmatn',Tahoma,sans-serif;color:var(--ink);line-height:1.85;font-size:12px;background:#fff}
 @media screen{body{max-width:210mm;margin:0 auto;padding:12mm 13mm}}
 .lh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:10px}
@@ -2397,7 +2406,7 @@ function printRecord(k,id){
   const lay=PRINT_LAYOUT[k]||{};
   const docType=lay.docType||PRINT_TYPE[k]||modules[k].title;
   const st=r.status||r.state||'';
-  const body=printLetterhead(docType,[['شناسه',r.code||r.id],['بخش',modules[k].title],['تاریخ چاپ',printDate()]])+
+  const body=printLetterhead(docType,[['شماره سند',r.code||String(r.id).slice(-8)],['بخش',modules[k].title],['تاریخ چاپ',printDate()]])+
     `<h1 class="doc-title">${esc(r.title||'')}</h1>
     <div class="chips"><span class="chip">${esc(docType)}</span>${st?`<span class="chip st-${statusClass(st)}">${esc(st)}</span>`:''}</div>`+
     printRecordBody(k,r)+
@@ -2546,11 +2555,11 @@ function settingsPage(){
 function auditPage(){
   return head('تاریخچه تغییرات','ثبت زمان و نوع تغییرات')+
   `<section class="card tblbox"><table class="tbl"><thead><tr>
-    <th>زمان</th><th>عملیات</th><th>بخش</th><th>عنوان</th><th>شناسه</th>
+    <th>زمان</th><th>عملیات</th><th>بخش</th><th>عنوان</th><th>تغییرات (قبل ← بعد)</th><th>شناسه</th>
   </tr></thead><tbody>${
     db.audit.map(a=>`<tr><td>${esc(a.at)}</td><td>${esc(a.action)}</td><td>${esc(title(a.kind))}</td>
-    <td>${esc(a.title)}</td><td style="font-size:11px">${esc(a.id)}</td></tr>`).join('')
-    ||`<tr><td colspan="5">${empty()}</td></tr>`
+    <td>${esc(a.title)}</td><td style="font-size:11px">${changesHtml(a.changes)}</td><td style="font-size:11px">${esc(a.id)}</td></tr>`).join('')
+    ||`<tr><td colspan="6">${empty()}</td></tr>`
   }</tbody></table></section>`;
 }
 
@@ -2602,7 +2611,7 @@ function resetDB(){
   go('home');
 }
 
-const labels={home:'داشبورد',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند'};
+const labels={home:'داشبورد',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند'};
 
 function openMenu(){
   $('#side').classList.add('open');
@@ -2640,6 +2649,9 @@ function go(k){
     k==='units'?unitsPage():
     k==='settings'?settingsPage():
     k==='audit'?auditPage():
+    k==='followup'?followupPage():
+    k==='conflicts'?conflictsPage():
+    k==='calendar'?calendarPage():
     k==='finance'?financePage():
     k==='ref'?refPage():
     modules[k]?listPage(k):dashboard();
@@ -2649,6 +2661,7 @@ function go(k){
   void view.offsetWidth;
   view.classList.add('view-anim');
   window.scrollTo({top:0,behavior:'auto'});
+  try{refreshNotif()}catch(e){}
 }
 
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -2766,7 +2779,6 @@ load();
 window.BASAAER_RESTORE_SESSION();
 </script>
 <div id="cmdk"><div class="box"><input id="cmdkIn" placeholder="جست‌وجو در بخش‌ها و رکوردها…" autocomplete="off"><div class="res" id="cmdkRes"></div></div></div>
-<button id="ambBtn" type="button" title="تغییر تدریجی رنگ تأکیدی">حالت محیطی: خاموش</button>
 <script>
 (function(){
   /* ---- Ambient Mode: خاموش / آرام / سریع ---- */
@@ -2780,12 +2792,13 @@ window.BASAAER_RESTORE_SESSION();
   function tick(t){const dt=t-last;last=t;h=(h+speeds[mode]*dt)%360;
     root.style.setProperty('--a1',rgb(h,70,55));root.style.setProperty('--a2',rgb(h,72,38));root.style.setProperty('--a3',rgb(h,75,30));
     raf=requestAnimationFrame(tick)}
-  function apply(){cancelAnimationFrame(raf);const b=document.getElementById('ambBtn');b.textContent='حالت محیطی: '+names[mode];
+  function apply(){cancelAnimationFrame(raf);document.querySelectorAll('#ambSeg button').forEach(b=>b.classList.toggle('on',b.dataset.a===mode));
     if(mode==='off'){['--a1','--a2','--a3'].forEach((k,i)=>base[i]?root.style.setProperty(k,base[i]):root.style.removeProperty(k))}
     else{last=performance.now();raf=requestAnimationFrame(tick)}
     try{localStorage.setItem(KEY,mode)}catch(e){}}
-  document.getElementById('ambBtn').onclick=()=>{if(reduce){toast('حرکت در تنظیمات سیستم کاهش یافته است.');return}
-    mode=mode==='off'?'slow':mode==='slow'?'fast':'off';apply()};
+  document.querySelectorAll('#ambSeg button').forEach(b=>b.addEventListener('click',()=>{
+    if(reduce){toast('حرکت در تنظیمات سیستم کاهش یافته است.');return}
+    mode=b.dataset.a;apply()}));
   apply();
   /* ---- جست‌وجوی سراسری Ctrl+K ---- */
   const box=document.getElementById('cmdk'),inp=document.getElementById('cmdkIn'),res=document.getElementById('cmdkRes');
@@ -2813,5 +2826,41 @@ window.BASAAER_RESTORE_SESSION();
   });
 })();
 </script>
+<script>
+/* ===== تقویم شمسی، مرکز پیگیری، اعلان‌ها، تعارض‌ها و مقایسه نسخه ===== */
+const FA_MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const FA_DAYS=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+function g2j(gy,gm,gd){const g=[0,31,59,90,120,151,181,212,243,273,304,334];let jy=gy<=1600?0:979;gy-=gy<=1600?621:1600;const g2=gm>2?gy+1:gy;let d=365*gy+Math.floor((g2+3)/4)-Math.floor((g2+99)/100)+Math.floor((g2+399)/400)-80+gd+g[gm-1];jy+=33*Math.floor(d/12053);d%=12053;jy+=4*Math.floor(d/1461);d%=1461;if(d>365){jy+=Math.floor((d-1)/365);d=(d-1)%365}const jm=d<186?1+Math.floor(d/31):7+Math.floor((d-186)/30);const jd=1+(d<186?d%31:(d-186)%30);return[jy,jm,jd]}
+function j2g(jy,jm,jd){jy+=1595;let d=-355668+365*jy+Math.floor(jy/33)*8+Math.floor((jy%33+3)/4)+jd+(jm<7?(jm-1)*31:(jm-7)*30+186);let gy=400*Math.floor(d/146097);d%=146097;if(d>36524){gy+=100*Math.floor(--d/36524);d%=36524;if(d>=365)d++}gy+=4*Math.floor(d/1461);d%=1461;if(d>365){gy+=Math.floor((d-1)/365);d=(d-1)%365}let gd=d+1;const sa=[0,31,(gy%4==0&&gy%100!=0)||gy%400==0?29:28,31,30,31,30,31,31,30,31,30,31];let gm;for(gm=0;gm<13;gm++){if(gd<=sa[gm])break;gd-=sa[gm]}return[gy,gm,gd]}
+const dayNum=(gy,gm,gd)=>Math.floor(Date.UTC(gy,gm-1,gd)/864e5);
+function parseDate(t){t=String(t||'').replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);const m=t.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(!m)return null;let y=+m[1],mo=+m[2],d=+m[3];if(mo<1||mo>12||d<1||d>31)return null;if(y>=1700){const j=g2j(y,mo,d);y=j[0];mo=j[1];d=j[2]}return{y,m:mo,d}}
+function todayJ(){const n=new Date(),j=g2j(n.getFullYear(),n.getMonth()+1,n.getDate());return{y:j[0],m:j[1],d:j[2]}}
+function jDayNum(j){const g=j2g(j.y,j.m,j.d);return dayNum(g[0],g[1],g[2])}
+function jMonthLen(y,m){const ny=m===12?y+1:y,nm=m===12?1:m+1;return jDayNum({y:ny,m:nm,d:1})-jDayNum({y,m,d:1})}
+const CLOSED=/انجام‌شده|بسته|لغو|برگزارشده|مختومه|حل‌شده|دریافت شد|نهایی/;
+const DATED=['calendar','meetings','tasks','decisions','reports','requests','proposals','disputes','incidents','evaluation'];
+function collectDated(){const out=[];DATED.forEach(k=>{if(!modules[k]||!canView(k))return;records(k).forEach(r=>{let j=null;for(const f of ['due','deadline','dueDate','date']){if(r[f]){j=parseDate(r[f]);if(j)break}}if(!j)return;const st=r.status||r.state||'';out.push({k,r,j,n:jDayNum(j),closed:CLOSED.test(st),st})})});return out}
+function classify(){const t=jDayNum(todayJ()),it=collectDated();const open=it.filter(x=>!x.closed);return{t,all:it,overdue:open.filter(x=>x.n<t||x.st==='معوق').sort((a,b)=>a.n-b.n),soon:open.filter(x=>x.n>=t&&x.n-t<=7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),later:open.filter(x=>x.n-t>7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),done:it.filter(x=>x.closed)}}
+function refreshNotif(first){const c=classify(),n=c.overdue.length+c.soon.length,b=document.getElementById('followBadge');if(b){b.textContent=faNum(n);b.style.display=n?'':'none'}if(first&&n)toast(faNum(c.overdue.length)+' مورد معوق و '+faNum(c.soon.length)+' مورد نزدیک به موعد؛ مرکز پیگیری را ببینید.')}
+const fmtJ=j=>faNum(j.y)+'/'+faNum(String(j.m).padStart(2,'0'))+'/'+faNum(String(j.d).padStart(2,'0'));
+function fuTable(arr,t){if(!arr.length)return '<div class="empty"><b>موردی نیست.</b></div>';return `<div class="tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>موعد</th><th>فاصله</th><th>وضعیت</th><th></th></tr></thead><tbody>${arr.map(x=>{const d=x.n-t;return `<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${fmtJ(x.j)}</td><td>${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</td><td><span class="pill ${statusClass(x.st)}">${esc(x.st||'—')}</span></td><td><button class="mini" onclick="detail('${x.k}','${x.r.id}')">مشاهده</button></td></tr>`}).join('')}</tbody></table></div>`}
+function followupPage(){const c=classify();return head('مرکز پیگیری','کارها، مصوبات و موعدهای باز بر اساس نزدیکی به موعد')+`<div class="grid">${stat('معوق',faNum(c.overdue.length),'نیازمند اقدام فوری','!','')}${stat('تا ۷ روز آینده',faNum(c.soon.length),'نزدیک به موعد','◷','')}${stat('باز (دورتر)',faNum(c.later.length),'در برنامه','▤','')}${stat('تکمیل‌شده',faNum(c.done.length),'بسته یا انجام‌شده','✓','')}</div>`+panel('معوق',fuTable(c.overdue,c.t))+panel('نزدیک به موعد',fuTable(c.soon,c.t))+panel('باز و دورتر',fuTable(c.later,c.t))}
+let calY=0,calM=0;
+function calendarPage(){const t=todayJ();if(!calY){calY=t.y;calM=t.m}return `<div id="calBox">${calGrid()}</div>`+listPage('calendar')}
+function calNav(d){calM+=d;if(calM>12){calM=1;calY++}if(calM<1){calM=12;calY--}document.getElementById('calBox').innerHTML=calGrid()}
+function calGrid(){const t=todayJ(),len=jMonthLen(calY,calM),g=j2g(calY,calM,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;const ev={};collectDated().forEach(x=>{if(x.j.y===calY&&x.j.m===calM)(ev[x.j.d]=ev[x.j.d]||[]).push(x)});let cells='';for(let i=0;i<first;i++)cells+='<div class="cal-c off"></div>';for(let d=1;d<=len;d++){const e=ev[d]||[],isT=t.y===calY&&t.m===calM&&t.d===d;cells+=`<div class="cal-c${isT?' today':''}"><span class="cal-n">${faNum(d)}</span>${e.slice(0,2).map(x=>`<a class="cal-e ${x.closed?'done':''}" onclick="detail('${x.k}','${x.r.id}')" title="${esc(x.r.title||'')}">${esc(x.r.title||'—')}</a>`).join('')}${e.length>2?`<small>+${faNum(e.length-2)} مورد</small>`:''}</div>`}return `<style>.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;text-align:center;opacity:.65;padding:4px 0}.cal-c{min-height:84px;border:1px solid rgb(var(--a2)/.18);border-radius:10px;padding:5px;overflow:hidden}.cal-c.off{border:0}.cal-c.today{border-color:rgb(var(--a2));background:rgb(var(--a2)/.1)}.cal-n{font-size:11px;font-weight:700}.cal-e{display:block;font-size:10.5px;margin-top:3px;padding:1px 5px;border-radius:6px;background:rgb(var(--a2)/.16);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-e.done{opacity:.5;text-decoration:line-through}@media(max-width:680px){.cal-c{min-height:56px;padding:3px}.cal-e{font-size:9.5px}}</style>`+head('تقویم شمسی','جلسات، موعد مصوبات و تحویل گزارش‌ها',`<span><button class="btn" onclick="calNav(-1)">‹</button> <b>${FA_MONTHS[calM-1]} ${faNum(calY)}</b> <button class="btn" onclick="calNav(1)">›</button></span>`)+`<section class="card panel"><div class="cal-g">${FA_DAYS.map(d=>`<div class="cal-h">${d}</div>`).join('')}${cells}</div></section>`}
+const SNAP={};
+function seedSnap(){Object.keys(modules).forEach(k=>records(k).forEach(r=>{SNAP[k+'|'+r.id]=JSON.stringify(r)}))}
+const lbl=(k,f)=>(modules[k]?.fields.find(x=>x[0]===f)||[])[1]||f;
+const tr=(v,n=80)=>{v=typeof v==='string'?v:JSON.stringify(v??'');return v.length>n?v.slice(0,n)+'…':v};
+function diffObj(kind,a,b){const out=[];new Set([...Object.keys(a||{}),...Object.keys(b||{})]).forEach(f=>{if(['updated','attachments','id'].includes(f))return;if(JSON.stringify(a?.[f])!==JSON.stringify(b?.[f]))out.push({f:lbl(kind,f),from:tr(a?.[f]??''),to:tr(b?.[f]??'')})});return out.slice(0,12)}
+function diffItem(action,kind,item){if(!item||!item.id||kind==='settings')return[];const key=kind+'|'+item.id;if(action==='حذف'){delete SNAP[key];return[]}const old=SNAP[key];SNAP[key]=JSON.stringify(item);return old?diffObj(kind,JSON.parse(old),item):[]}
+function changesHtml(c){if(!c||!c.length)return '—';return c.map(x=>`<div><b>${esc(x.f)}:</b> <s style="opacity:.6">${esc(x.from)||'∅'}</s> ← ${esc(x.to)||'∅'}</div>`).join('')}
+function conflictList(){try{return JSON.parse(localStorage.getItem('basaeer_conflicts_v1')||'[]')}catch(e){return[]}}
+function conflictsPage(){const L=conflictList();return head('تعارض‌های ذخیره','تغییراتی که هم‌زمان با ویرایش کاربر دیگر رد شده‌اند؛ برای هر مورد نسخه مطلوب را انتخاب کنید')+(L.length?L.map((c,i)=>{const op=c.op||{},it=op.item||{},srv=(records(op.kind)||[]).find(r=>r.id===it.id),d=diffObj(op.kind,srv,it);return panel(esc(it.title||'—')+' — '+esc(title(op.kind)),`<div class="tblbox"><table class="tbl"><thead><tr><th>فیلد</th><th>نسخه سرور</th><th>نسخه شما</th></tr></thead><tbody>${d.map(x=>`<tr><td>${esc(x.f)}</td><td>${esc(x.from)||'∅'}</td><td>${esc(x.to)||'∅'}</td></tr>`).join('')||'<tr><td colspan="3">تفاوتی دیده نشد.</td></tr>'}</tbody></table></div><div class="actions" style="margin-top:10px"><button class="mini" onclick="conflictApply(${i})">اعمال نسخه من</button><button class="mini" onclick="conflictDrop(${i})">نگه‌داشتن نسخه سرور</button></div>`)}).join(''):`<section class="card"><div class="empty"><b>تعارضی ثبت نشده است.</b></div></section>`)}
+function conflictDrop(i){const L=conflictList();L.splice(i,1);localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(L));go('conflicts')}
+function conflictApply(i){const L=conflictList(),c=L.splice(i,1)[0];localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(L));if(!c)return;const op=c.op;if(op.item&&op.kind&&db.records[op.kind]){const arr=db.records[op.kind],x=arr.findIndex(r=>r.id===op.item.id);if(x>-1)arr[x]=op.item;else arr.push(op.item)}op.recordDone=false;const q=outboxLoad();q.push(op);outboxSave(q);try{localStorage.setItem(DBKEY,JSON.stringify(db))}catch(e){}setSyncState('pending');flushOutbox();toast('نسخه شما برای ارسال در صف قرار گرفت.');go('conflicts')}
+</script>
 </body>
+
 </html>
