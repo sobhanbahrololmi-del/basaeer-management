@@ -1155,7 +1155,10 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
   function applyNav(){
     document.querySelectorAll('.nav button[data-p]').forEach(b=>{b.style.display=window.canView(b.dataset.p)?'':'none'});
     document.querySelectorAll('.navgroup').forEach(g=>{
-      g.style.display=[...g.querySelectorAll('.nav button')].some(b=>b.style.display!=='none')?'':'none';
+      const items=[...g.querySelectorAll('.nav button')];
+      // گروه‌های مستقل مثل «حساب کاربری» دکمه ناوبری ندارند و نباید مخفی شوند.
+      if(items.length) g.style.display=items.some(b=>b.style.display!=='none')?'':'none';
+      else g.style.display='';
     });
   }
   function denyMsg(txt){
