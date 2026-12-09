@@ -946,6 +946,15 @@ html[data-dance="on"] .nav button.active{box-shadow:inset 3px 0 0 rgb(var(--a1))
 .nav button{border-radius:9px;padding:11px 12px;font-size:12px}
 .nav button.active{background:linear-gradient(90deg,rgb(var(--a1)/.24),rgb(var(--a1)/.055));}
 .sidefoot{font-size:9.5px;letter-spacing:.15px}
+.sidebar-account-group{margin-top:14px;padding-top:12px;border-top:1px solid rgb(255 255 255/.10)}
+.sidebar-account-card{padding:10px;background:rgb(255 255 255/.045);border:1px solid rgb(255 255 255/.10);border-radius:12px;display:grid;gap:7px}
+.sidebar-account-role{font-size:11px;color:rgb(var(--a1));font-weight:700;padding:2px 4px 5px;overflow-wrap:anywhere}
+.sidebar-account-action{width:100%;min-height:37px;border:1px solid rgb(255 255 255/.12);border-radius:9px;background:rgb(255 255 255/.055);color:rgb(255 255 255/.88);text-align:right;padding:7px 10px;font:inherit;font-size:11px;cursor:pointer}
+.sidebar-account-action:hover{background:rgb(var(--a1)/.16);border-color:rgb(var(--a1)/.35);color:#fff}
+.sidebar-account-action span{display:inline-block;width:23px;color:rgb(var(--a1));font-size:14px}
+.sidebar-account-action.logout{color:rgb(255 255 255/.72)}
+.account-dialog{position:fixed!important;inset:0!important;width:100vw;min-height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;align-items:center;justify-content:center;padding:18px max(18px,env(safe-area-inset-right)) 18px max(18px,env(safe-area-inset-left));}
+.account-dialog-card{width:min(100%,420px);max-width:100%;max-height:calc(100dvh - 36px);overflow-y:auto;box-sizing:border-box;margin:auto;}
 .wrap{max-width:1540px;padding:clamp(18px,2.5vw,34px) clamp(14px,2.4vw,34px) 76px}
 .head{align-items:flex-end;margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .eyebrow{font-size:9.5px;letter-spacing:1.1px;text-transform:uppercase}
@@ -1069,15 +1078,8 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
     gate.style.display='none';
     const app=document.querySelector('.app'); if(app) app.style.display='';
     const roleLabel=window.BASAAER_DISPLAY_NAME||({admin:'مدیر سامانه',guest:'حالت مشاهده',manager:'مدیر واحد',finance:'مدیر مالی'}[role]||'حالت مشاهده');
-    const topRight=document.querySelector('.topright');
-    if(topRight&&!document.getElementById('authTools')){
-      const tools=document.createElement('div');tools.id='authTools';tools.className='auth-tools';
-      tools.innerHTML='<button type="button" class="auth-account-toggle" aria-expanded="false" aria-controls="authAccountMenu">حساب کاربری ▾</button><div class="auth-account-menu" id="authAccountMenu"><span class="auth-role">'+roleLabel+'</span><button type="button" class="auth-password" onclick="openPasswordDialog()">تغییر رمز عبور</button><button type="button" class="auth-logout" onclick="authLogout()">خروج از حساب</button></div>';
-      topRight.appendChild(tools);
-      const toggle=tools.querySelector('.auth-account-toggle');
-      toggle.addEventListener('click',()=>{const open=tools.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});
-      document.addEventListener('click',e=>{if(!tools.contains(e.target)){tools.classList.remove('open');toggle.setAttribute('aria-expanded','false');}});
-    }
+    const roleNode=document.getElementById('sidebarAccountRole');
+    if(roleNode) roleNode.textContent=roleLabel;
     ensurePasswordDialog();
   }
   function ensurePasswordDialog(){
@@ -1251,6 +1253,14 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
       <button data-p="ref"><span>☰</span>مرجع سریع سند</button>
       <button data-p="settings"><span>⚙</span>تنظیمات و پشتیبان</button>
       <button data-p="audit"><span>≡</span>تاریخچه تغییرات</button>
+    </div>
+  </div>
+  <div class="navgroup sidebar-account-group" id="sidebarAccountGroup">
+    <label>حساب کاربری</label>
+    <div class="sidebar-account-card">
+      <div class="sidebar-account-role" id="sidebarAccountRole">حساب کاربری</div>
+      <button type="button" class="sidebar-account-action" onclick="openPasswordDialog()"><span>⌑</span>تغییر رمز عبور</button>
+      <button type="button" class="sidebar-account-action logout" onclick="authLogout()"><span>↪</span>خروج از حساب</button>
     </div>
   </div>
   <div class="sidefoot">نسخه نهایی عملیاتی · هم‌تراز با سند ساختار</div>
