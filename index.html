@@ -642,7 +642,7 @@ html[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,rgb(var(-
 }
 .attach-item:hover{border-color:var(--primary);box-shadow:var(--shadow)}
 .attach-item.archived{opacity:.7;filter:saturate(.6)}
-.attach-info b{display:block;font-size:12.5px;font-weight:700;margin-bottom:3px}
+.attach-info{flex:1 1 240px;min-width:0;max-width:100%;overflow:hidden}.attach-info b{display:block;max-width:100%;font-size:12.5px;font-weight:700;margin-bottom:3px}.attachment-name{direction:rtl;unicode-bidi:plaintext;white-space:nowrap;overflow:hidden;text-overflow:clip;mask-image:linear-gradient(to left,#000 0%,#000 68%,transparent 100%);-webkit-mask-image:linear-gradient(to left,#000 0%,#000 68%,transparent 100%);cursor:help}.attachment-name.expanded{white-space:normal;overflow-wrap:anywhere;mask-image:none;-webkit-mask-image:none}
 .attach-info small{font-size:11px;color:var(--muted)}
 .attach-arch{margin-top:12px}
 .attach-arch summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);padding:8px 0;user-select:none}
@@ -1008,6 +1008,7 @@ html[data-dance="on"] .nav button.active{box-shadow:inset 3px 0 0 rgb(var(--a1))
   .quick button{padding:15px 13px}
   .thememenu{width:min(300px,calc(100vw - 24px));padding:14px}
 }
+@media(max-width:640px){.attach-item{align-items:flex-start;flex-wrap:wrap;gap:9px}.attach-info{flex:1 1 100%;width:100%;max-width:100%}.attachment-name{max-width:100%;font-size:12px}.attach-item .actions{width:100%;display:flex;flex-wrap:wrap}.attach-item .actions button{flex:1 1 auto}}
 @media(max-width:390px){
   .top{padding-inline:9px}
   .topright{gap:5px}
@@ -1115,6 +1116,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
  .analytics-card{padding:13px!important}
  .analytics-card strong{font-size:23px!important}
 }
+.archive-summary{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:0 0 16px;padding:14px 17px;border:1px solid var(--surface-border);border-radius:14px;background:linear-gradient(110deg,rgb(var(--a1)/.09),var(--surface))}.archive-summary b{font-size:25px;color:var(--primary)}.archive-summary span{font-weight:700}.archive-summary small{flex-basis:100%;color:var(--muted);font-size:11px}.archive-group{margin:0 0 14px}.archive-items{display:grid;gap:8px}.archive-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}.archive-entry-main{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.archive-entry-main b{font-size:12px;overflow-wrap:anywhere}.archive-entry-main small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}@media(max-width:600px){.archive-entry{align-items:stretch;flex-direction:column}.archive-entry .actions{width:100%}.archive-entry .actions button{flex:1}}
 </style>
 
 </head>
@@ -1135,6 +1137,32 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <div class="login-hint">ورود امن با حساب کاربری سامانه</div>
   </form>
 </div>
+<div id="portalLoader" aria-live="polite" aria-label="در حال ورود به سامانه" aria-hidden="true">
+  <div class="portal-loader-inner">
+    <div class="portal-logo" role="img" aria-label="لوگوی بصائر"></div>
+    <div class="portal-title">سامانه مدیریت شورای مجموعه بصائر</div>
+    <div class="portal-subtitle">در حال آماده‌سازی فضای سامانه</div>
+    <div class="portal-progress"><i></i></div>
+  </div>
+  <div class="portal-loader-orb orb-one"></div><div class="portal-loader-orb orb-two"></div>
+</div>
+<style id="portal-loader-styles">
+#portalLoader{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,rgb(var(--a1)/.16),transparent 42%),var(--bgL,#f3f7f7);color:var(--ink,#183432);transition:opacity .42s ease,visibility .42s ease;font-family:Vazirmatn,Tahoma,sans-serif}
+#portalLoader.show{opacity:1;visibility:visible;pointer-events:auto}
+.portal-loader-inner{position:relative;z-index:2;width:min(88vw,440px);display:flex;flex-direction:column;align-items:center;text-align:center;padding:28px}
+.portal-logo{width:clamp(104px,22vw,142px);aspect-ratio:1;background-image:var(--logo);background-position:center;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 14px 28px rgb(var(--a1)/.2));animation:portalFloat 3.2s ease-in-out infinite}
+.portal-title{margin-top:24px;font-size:clamp(17px,4vw,23px);font-weight:800;letter-spacing:-.35px}
+.portal-subtitle{margin-top:8px;font-size:12px;color:var(--muted);letter-spacing:.15px}
+.portal-progress{width:min(210px,62vw);height:3px;margin-top:28px;border-radius:9px;overflow:hidden;background:rgb(var(--a1)/.13)}
+.portal-progress i{display:block;width:38%;height:100%;border-radius:9px;background:linear-gradient(90deg,rgb(var(--a1)/.25),rgb(var(--a1)),rgb(var(--b)));animation:portalLoad 1.35s ease-in-out infinite}
+.portal-loader-orb{position:absolute;width:38vw;max-width:440px;aspect-ratio:1;border-radius:50%;filter:blur(75px);opacity:.12;pointer-events:none;background:rgb(var(--a1));animation:portalDrift 7s ease-in-out infinite alternate}
+.portal-loader-orb.orb-one{top:-20%;right:-12%}.portal-loader-orb.orb-two{bottom:-24%;left:-12%;animation-delay:-3.5s;background:rgb(var(--b))}
+#portalLoader.leaving{opacity:0;visibility:hidden}
+@keyframes portalLoad{0%{transform:translateX(270%)}100%{transform:translateX(-280%)}}
+@keyframes portalFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes portalDrift{to{transform:translate(12vw,8vh) scale(1.18)}}
+@media(prefers-reduced-motion:reduce){.portal-logo,.portal-loader-orb,.portal-progress i{animation:none!important}}
+</style>
 <script>
 (function(){
   const SUPABASE_URL='https://dunyyxkujpxmfmtihdor.supabase.co';
@@ -1149,6 +1177,10 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   const adminMode=document.getElementById('adminLoginMode');
   const guestMode=document.getElementById('guestLoginMode');
   let loginType='admin';
+  const loader=document.getElementById('portalLoader');
+  let loaderStarted=0;
+  function beginPortalLoading(){loaderStarted=Date.now();loader.classList.remove('leaving');loader.classList.add('show');loader.setAttribute('aria-hidden','false')}
+  async function finishPortalLoading(){const wait=Math.max(0,850-(Date.now()-loaderStarted));if(wait)await new Promise(r=>setTimeout(r,wait));loader.classList.add('leaving');setTimeout(()=>{loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true')},460)}
   const GUEST_EMAIL='mehman@basaeer.ir';
   function setLoginType(type){
     loginType=type;
@@ -1277,22 +1309,27 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     error.textContent='در حال بررسی اطلاعات ورود…';
     const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
     if(authError){error.textContent=loginType==='guest'?'ورود مهمان ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';input.select();return}
+    beginPortalLoading();
     try{
-      if(window.showBusy)window.showBusy('در حال دریافت اطلاعات سامانه…');
       await window.BASAAER_START_SESSION(data.user);
       activate(window.BASAAER_ROLE,data.user);
+      await finishPortalLoading();
     }catch(err){
       await sb.auth.signOut();
+      loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true');
       error.textContent=err?.message||'اتصال به اطلاعات سامانه انجام نشد.';
-    }finally{if(window.hideBusy)window.hideBusy()}
+    }
   });
   window.BASAAER_RESTORE_SESSION=async function(){
     const {data}=await sb.auth.getSession();
     if(!data.session) return;
+    beginPortalLoading();
     try{
       await window.BASAAER_START_SESSION(data.session.user);
       activate(window.BASAAER_ROLE,data.session.user);
+      await finishPortalLoading();
     }catch(err){
+      loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true');
       await sb.auth.signOut();error.textContent=err?.message||'بازیابی ورود انجام نشد.';
     }
   };
@@ -1602,7 +1639,7 @@ archive:{
   desc:'ثبت و جست‌وجوی اسناد با نسخه و سطح دسترسی — پیوست ۹الف',
   fields:[
     ['title','عنوان سند','text',1],
-    ['type','نوع سند','select',['سند ساختاری','صورت‌جلسه','مصوبه','گزارش','ارزیابی','پرونده','مالی','سایر']],
+    ['type','نوع سند','select',['سند ساختاری','صورت‌جلسه','مصوبه','گزارش واحد','درخواست بین‌واحدی','فرد و جایگاه','تغییر مسئولیت','ارزیابی','پرونده','مالی','سایر']],
     ['ref','شناسه / نسخه','text'],
     ['date','تاریخ سند','text'],
     ['owner','واحد / مسئول نگهدارنده','text'],
@@ -1842,7 +1879,7 @@ function attachmentsHtml(k,r){
       html+=`<div class="attach-list">`+active.map(a=>`
         <div class="attach-item">
           <div class="attach-info">
-            <b>${esc(a.name)}</b>
+            <b class="attachment-name" dir="auto" title="${esc(a.name)}" onclick="if(matchMedia('(hover: none)').matches)this.classList.toggle('expanded')">${esc(a.name)}</b>
             <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · ${esc(a.at)}</small>
           </div>
           <div class="actions">
@@ -1857,7 +1894,7 @@ function attachmentsHtml(k,r){
         <div class="attach-list">`+archived.map(a=>`
           <div class="attach-item archived">
             <div class="attach-info">
-              <b>${esc(a.name)}</b>
+              <b class="attachment-name" dir="auto" title="${esc(a.name)}" onclick="if(matchMedia('(hover: none)').matches)this.classList.toggle('expanded')">${esc(a.name)}</b>
               <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · بایگانی: ${esc(a.archivedAt||a.at)}</small>
             </div>
             <div class="actions">
@@ -2481,6 +2518,7 @@ async function submitRecord(e){
     let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
     let old=editId?records(k).find(x=>x.id===editId):null;
     r.id=old?.id||crypto.randomUUID?.()||('id'+Date.now()+Math.random());
+    r.attachments=old?.attachments||[];
     r.code=old?.code||nextCode(k);
     r.created=old?.created||now.toLocaleString('fa-IR');
     r.updated=now.toLocaleString('fa-IR');
@@ -2894,6 +2932,36 @@ function syncRouteFromUrl(){
 window.addEventListener('popstate',syncRouteFromUrl);
 window.addEventListener('hashchange',syncRouteFromUrl);
 
+function archivePage(){
+  const groups=new Map();
+  const add=(type,item)=>{if(!groups.has(type))groups.set(type,[]);groups.get(type).push(item)};
+  // اسناد ثبت‌شده به‌صورت دستی
+  records('archive').forEach(r=>add(r.type||'سایر',{kind:'manual',title:r.title||'سند بدون عنوان',date:r.date||r.created||'',owner:r.owner||'',note:r.notes||'',record:r}));
+  const rules={
+    decisions:r=>['بسته','لغوشده'].includes(r.status),
+    reports:r=>r.status==='بررسی‌شده',
+    requests:r=>['تحویل‌شده','مختومه','ردشده با دلیل'].includes(r.status),
+    people:r=>r.status==='غیرفعال'||(r.end&&(()=>{const d=parseDate(r.end);return !!d&&jDayNum(d)<=jDayNum(todayJ())})()),
+    cases:r=>r.status==='مختومه',
+    proposals:r=>['تصویب‌شده','ردشده'].includes(r.status),
+    disputes:r=>r.status==='حل‌شده',
+    evaluation:r=>r.status==='نهایی‌شده',
+    guidance:r=>['نهایی‌شده','بررسی‌شده','مختومه'].includes(r.status),
+    incidents:r=>/مختومه|بسته|حل‌شده|نهایی/.test(r.status||''),
+    tasks:r=>/انجام‌شده|بسته|مختومه/.test(r.status||''),
+    structure:r=>r.state==='منسوخ'
+  };
+  const labels={decisions:'مصوبات مختومه',reports:'گزارش‌های بررسی‌شده',requests:'درخواست‌های مختومه',people:'افراد و جایگاه‌های پیشین',cases:'پرونده‌های تغییر مسئولیت',proposals:'پیشنهادهای تعیین‌تکلیف‌شده',disputes:'اختلافات حل‌شده',evaluation:'ارزیابی‌های نهایی',guidance:'گزارش‌های نهایی راهبری',incidents:'رخدادهای مختومه',tasks:'کارهای انجام‌شده'};
+  Object.entries(rules).forEach(([k,test])=>records(k).filter(test).forEach(r=>add(labels[k]||title(k),{kind:'record',section:k,title:r.title||r.name||'بدون عنوان',date:r.closed||r.updated||r.created||r.end||'',owner:r.unit||r.owner||r.position||'',note:r.code||'',record:r})));
+  // نسخه‌های قدیمی فایل‌ها، از جمله نسخه‌های قبلی اسناد ساختاری
+  Object.keys(modules).filter(k=>k!=='archive').forEach(k=>records(k).forEach(r=>(r.attachments||[]).filter(a=>a.archived).forEach(a=>add(k==='structure'?'نسخه‌های قبلی اسناد ساختاری':'نسخه‌های قبلی پیوست‌ها',{kind:'attachment',title:a.name,date:a.archivedAt||a.at||'',owner:title(k),note:'نسخه '+(a.version||1),section:k,record:r,attachment:a}))));
+  const order=['سند ساختاری','نسخه‌های قبلی اسناد ساختاری','اسناد ساختاری منسوخ','مصوبات مختومه','گزارش‌های بررسی‌شده','درخواست‌های مختومه','افراد و جایگاه‌های پیشین','پرونده‌های تغییر مسئولیت','پیشنهادهای تعیین‌تکلیف‌شده','اختلافات حل‌شده','گزارش‌های نهایی راهبری','ارزیابی‌های نهایی','رخدادهای مختومه','کارهای انجام‌شده','نسخه‌های قبلی پیوست‌ها','صورت‌جلسه','مصوبه','گزارش واحد','درخواست بین‌واحدی','فرد و جایگاه','تغییر مسئولیت','ارزیابی','پرونده','مالی','سایر'];
+  const keys=[...groups.keys()].sort((a,b)=>{const x=order.indexOf(a),y=order.indexOf(b);return (x<0?999:x)-(y<0?999:y)||a.localeCompare(b,'fa')});
+  const total=[...groups.values()].reduce((n,a)=>n+a.length,0);
+  const content=keys.map(type=>`<section class="card panel archive-group"><div class="panelhead"><h2>${esc(type)}</h2><span class="pill">${faNum(groups.get(type).length)} سند</span></div><div class="archive-items">${groups.get(type).sort((a,b)=>String(b.date).localeCompare(String(a.date),'fa')).map(it=>`<article class="archive-entry"><div class="archive-entry-main"><b>${esc(it.title)}</b><small>${esc(it.owner||'—')} ${it.date?'· '+esc(it.date):''} ${it.note?'· '+esc(it.note):''}</small></div><div class="actions">${it.kind==='attachment'?`<button class="mini" onclick="downloadAttach('${it.attachment.id}','${esc(it.attachment.name)}')">دریافت نسخه</button><button class="mini soft" onclick="go('${it.section}');setTimeout(()=>detail('${it.section}','${it.record.id}'),0)">پرونده اصلی</button>`:it.kind==='record'?`<button class="mini" onclick="go('${it.section}');setTimeout(()=>detail('${it.section}','${it.record.id}'),0)">مشاهده پرونده</button>`:`<button class="mini" onclick="detail('archive','${it.record.id}')">جزئیات</button>`}</div></article>`).join('')}</div></section>`).join('');
+  return head('بایگانی اسناد','گردآوری خودکار اسناد تعیین‌تکلیف‌شده، نسخه‌های پیشین و اسناد ثبت‌شده',`<button class="btn" onclick="printAll('archive','list')">چاپ فهرست</button><button class="btn primary" onclick="openForm('archive')">＋ ثبت سند دستی</button>`)+`<div class="archive-summary"><b>${faNum(total)}</b><span>مورد در بایگانی</span><small>این فهرست از سوابق موجود ساخته می‌شود؛ اطلاعات اصلی در پرونده مبدأ باقی می‌ماند.</small></div>${content||'<section class="card"><div class="empty">هنوز سندی برای بایگانی وجود ندارد.</div></section>'}`;
+}
+
 function go(k,routeOptions={}){
   if(!canView(k)){toast('شما به این بخش دسترسی ندارید');k='home'}
   if(routeOptions.fromHistory && current===k) return;
@@ -2915,6 +2983,7 @@ function go(k,routeOptions={}){
     k==='conflicts'?conflictsPage():
     k==='calendar'?calendarPage():
     k==='finance'?financePage():
+    k==='archive'?archivePage():
     k==='ref'?refPage():
     k==='analytics'?analyticsPage():
     k==='workflow'?workflowPage():
