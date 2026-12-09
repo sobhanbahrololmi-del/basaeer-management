@@ -1119,6 +1119,15 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 .archive-summary{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:0 0 16px;padding:14px 17px;border:1px solid var(--surface-border);border-radius:14px;background:linear-gradient(110deg,rgb(var(--a1)/.09),var(--surface))}.archive-summary b{font-size:25px;color:var(--primary)}.archive-summary span{font-weight:700}.archive-summary small{flex-basis:100%;color:var(--muted);font-size:11px}.archive-group{margin:0 0 14px}.archive-items{display:grid;gap:8px}.archive-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}.archive-entry-main{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.archive-entry-main b{font-size:12px;overflow-wrap:anywhere}.archive-entry-main small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}@media(max-width:600px){.archive-entry{align-items:stretch;flex-direction:column}.archive-entry .actions{width:100%}.archive-entry .actions button{flex:1}}
 </style>
 
+
+<style id="finance-layout-fixes">
+.finance-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0 0 22px}
+.finance-overview{display:grid;gap:20px;margin-top:26px}
+.finance-overview .panel{margin:0}
+.finance-disabled{margin-top:2px;order:5;opacity:.92}
+@media(max-width:900px){.finance-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+@media(max-width:520px){.finance-stats{gap:12px}.finance-stats .stat{padding:13px;min-height:112px}.finance-stats .stat strong{font-size:20px}.finance-overview{gap:16px;margin-top:20px}}
+</style>
 </head>
 <body class="auth-locked">
 <div id="loginGate">
@@ -1147,14 +1156,14 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   <div class="portal-loader-orb orb-one"></div><div class="portal-loader-orb orb-two"></div>
 </div>
 <style id="portal-loader-styles">
-#portalLoader{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,rgb(var(--a1)/.16),transparent 42%),var(--bgL,#f3f7f7);color:var(--ink,#183432);transition:opacity .42s ease,visibility .42s ease;font-family:Vazirmatn,Tahoma,sans-serif}
+#portalLoader{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,rgb(var(--a1)/.16),transparent 42%),var(--bgL,#f3f7f7);color:#000;transition:opacity .42s ease,visibility .42s ease;font-family:Vazirmatn,Tahoma,sans-serif}
 #portalLoader.show{opacity:1;visibility:visible;pointer-events:auto}
 .portal-loader-inner{position:relative;z-index:2;width:min(88vw,440px);display:flex;flex-direction:column;align-items:center;text-align:center;padding:28px}
-.portal-logo{width:clamp(104px,22vw,142px);aspect-ratio:1;background-image:var(--logo);background-position:center;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 14px 28px rgb(var(--a1)/.2));animation:portalFloat 3.2s ease-in-out infinite}
-.portal-title{margin-top:24px;font-size:clamp(17px,4vw,23px);font-weight:800;letter-spacing:-.35px}
-.portal-subtitle{margin-top:8px;font-size:12px;color:var(--muted);letter-spacing:.15px}
-.portal-progress{width:min(210px,62vw);height:3px;margin-top:28px;border-radius:9px;overflow:hidden;background:rgb(var(--a1)/.13)}
-.portal-progress i{display:block;width:38%;height:100%;border-radius:9px;background:linear-gradient(90deg,rgb(var(--a1)/.25),rgb(var(--a1)),rgb(var(--b)));animation:portalLoad 1.35s ease-in-out infinite}
+.portal-logo{width:clamp(104px,22vw,142px);aspect-ratio:1;background-image:var(--logo);background-position:center;background-size:contain;background-repeat:no-repeat;filter:brightness(0) drop-shadow(0 10px 20px rgb(0 0 0/.12));animation:portalFloat 3.2s ease-in-out infinite}
+.portal-title{margin-top:24px;font-size:clamp(17px,4vw,23px);font-weight:800;letter-spacing:-.35px;color:#000}
+.portal-subtitle{margin-top:8px;font-size:12px;color:#000;letter-spacing:.15px}
+.portal-progress{width:min(210px,62vw);height:3px;margin-top:28px;border-radius:9px;overflow:hidden;background:rgb(0 0 0/.12)}
+.portal-progress i{display:block;width:38%;height:100%;border-radius:9px;background:#000;animation:portalLoad 1.35s ease-in-out infinite}
 .portal-loader-orb{position:absolute;width:38vw;max-width:440px;aspect-ratio:1;border-radius:50%;filter:blur(75px);opacity:.12;pointer-events:none;background:rgb(var(--a1));animation:portalDrift 7s ease-in-out infinite alternate}
 .portal-loader-orb.orb-one{top:-20%;right:-12%}.portal-loader-orb.orb-two{bottom:-24%;left:-12%;animation-delay:-3.5s;background:rgb(var(--b))}
 #portalLoader.leaving{opacity:0;visibility:hidden}
@@ -1672,9 +1681,13 @@ finance:{
     ['category','دسته / بخش مربوط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی','سایر']],
     ['amount','مبلغ برآوردی (تومان)','money'],
     ['approvedAmount','مبلغ مصوب (تومان)','money'],
-    ['spentAmount','مبلغ قطعی / پرداخت‌شده — ثبت مستند (تومان)','money'],
+    ['spentAmount','مبلغ قطعی پرداخت / وصول‌شده (تومان)','money'],
+    ['paymentMethod','روش پرداخت / دریافت','select',['نقدی','کارت‌به‌کارت','واریز بانکی','چک','درگاه پرداخت','سایر']],
+    ['paymentDate','تاریخ پرداخت / دریافت','text'],
+    ['trackingNo','شماره پیگیری / شناسه تراکنش','text'],
+    ['account','حساب / صندوق مرتبط','text'],
     ['level','سطح','select',['جزئی (کمتر از ۵ میلیون)','کلان (۵ میلیون و بیشتر)']],
-    ['payee','ذی‌نفع / تأمین‌کننده','text'],
+    ['payee','طرف حساب (پرداخت‌گیرنده / پرداخت‌کننده)','text'],
     ['invoice','شماره فاکتور / سند','text'],
     ['purpose','موضوع و دلیل','textarea'],
     ['decision','مصوبه مرتبط','text'],
@@ -2748,13 +2761,14 @@ function unitsPage(){
 
 function financePage(){
   const arr=records('finance'),sm=(f,fl)=>arr.filter(fl||(()=>true)).reduce((n,r)=>n+parseMoney(r[f]),0);
-  const exp=r=>r.direction!=='درآمد / منبع',big=r=>/^کلان/.test(r.level||'');
-  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}});
-  const rows=Object.entries(cats).map(([c,o])=>`<tr><td><b>${esc(c)}</b></td><td>${faNum(o.n)}</td><td>${fmtMoney(o.e)}</td><td>${fmtMoney(o.a)}</td><td>${fmtMoney(o.s)}</td><td>${o.a?fmtMoney(o.a-o.s):'—'}</td></tr>`).join('');
-  return `<div class="notice warn"><strong>ماده ۸ — اختیار مالی فعلاً غیرفعال است.</strong><br>
-  تا تعیین مسئول پرداخت و فعال‌سازی رسمی، این بخش فقط برای ثبت برآورد و اسناد است و هیچ گردش پرداختی ایجاد نمی‌کند.</div>
-  <div class="grid">${stat('جمع برآورد هزینه',fmtMoney(sm('amount',exp)),'تومان','◈','')}${stat('جمع مصوب',fmtMoney(sm('approvedAmount',exp)),'تومان','✓','')}${stat('جمع قطعی ثبت‌شده',fmtMoney(sm('spentAmount',exp)),'تومان','▤','')}${stat('موارد کلان',faNum(arr.filter(big).length),'نیازمند تأیید راهبری','!','')}${stat('در انتظار بررسی',faNum(arr.filter(r=>r.status==='در انتظار بررسی').length),'مورد','◷','')}</div>`+
-  panel('خلاصه به تفکیک دسته',rows?`<div class="tblbox"><table class="tbl"><thead><tr><th>دسته</th><th>تعداد</th><th>برآورد</th><th>مصوب</th><th>قطعی</th><th>مانده مصوب</th></tr></thead><tbody>${rows}</tbody></table></div>`:empty('هنوز سند مالی ثبت نشده است.'),`<button class="mini" onclick="printFinanceReport()">خروجی PDF گزارش مالی</button>`)+listPage('finance');
+  const exp=r=>r.direction!=='درآمد / منبع',income=r=>r.direction==='درآمد / منبع',big=r=>/^کلان/.test(r.level||'');
+  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0,i:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}else{o.i+=parseMoney(r.amount)}});
+  const rows=Object.entries(cats).map(([c,o])=>`<tr><td><b>${esc(c)}</b></td><td>${faNum(o.n)}</td><td>${fmtMoney(o.e)}</td><td>${fmtMoney(o.a)}</td><td>${fmtMoney(o.s)}</td><td>${o.a?fmtMoney(o.a-o.s):'—'}</td><td>${o.i?fmtMoney(o.i):'—'}</td></tr>`).join('');
+  const outstanding=arr.filter(exp).reduce((n,r)=>n+Math.max(0,parseMoney(r.approvedAmount)-parseMoney(r.spentAmount)),0);
+  const missing=arr.filter(r=>!r.invoice&&!r.file).length;
+  const summary=`<div class="grid finance-stats">${stat('جمع برآورد هزینه',fmtMoney(sm('amount',exp)),'تومان','◈','')}${stat('جمع مصوب هزینه',fmtMoney(sm('approvedAmount',exp)),'تومان','✓','')}${stat('پرداخت / وصول قطعی',fmtMoney(sm('spentAmount')),'تومان','▤','')}${stat('مانده مصوب هزینه',fmtMoney(outstanding),'تومان','◷','warn')}${stat('جمع منابع / درآمد',fmtMoney(sm('amount',income)),'تومان','↙','')}${stat('موارد کلان',faNum(arr.filter(big).length),'نیازمند تأیید راهبری','!','warn')}${stat('در انتظار بررسی',faNum(arr.filter(r=>r.status==='در انتظار بررسی').length),'مورد','⌛','warn')}${stat('فاقد فاکتور یا پیوست',faNum(missing),'مورد نیازمند تکمیل مستندات','▧',missing?'danger':'')}</div>`;
+  const breakdown=panel('خلاصه به تفکیک دسته',rows?`<div class="tblbox"><table class="tbl"><thead><tr><th>دسته</th><th>تعداد</th><th>برآورد هزینه</th><th>مصوب</th><th>قطعی</th><th>مانده مصوب</th><th>منابع / درآمد</th></tr></thead><tbody>${rows}</tbody></table></div>`:empty('هنوز سند مالی ثبت نشده است.'),`<button class="mini" onclick="printFinanceReport()">خروجی PDF گزارش مالی</button>`);
+  return listPage('finance')+`<section class="finance-overview">${summary}${breakdown}<div class="notice warn finance-disabled"><strong>ماده ۸ — اختیار مالی فعلاً غیرفعال است.</strong><br>تا تعیین مسئول پرداخت و فعال‌سازی رسمی، این بخش فقط برای ثبت برآورد و اسناد است و هیچ گردش پرداختی ایجاد نمی‌کند.</div></section>`;
 }
 
 function refPage(){
@@ -2932,10 +2946,9 @@ function syncRouteFromUrl(){
 window.addEventListener('popstate',syncRouteFromUrl);
 window.addEventListener('hashchange',syncRouteFromUrl);
 
-function archivePage(){
+function buildArchiveGroups(){
   const groups=new Map();
   const add=(type,item)=>{if(!groups.has(type))groups.set(type,[]);groups.get(type).push(item)};
-  // اسناد ثبت‌شده به‌صورت دستی
   records('archive').forEach(r=>add(r.type||'سایر',{kind:'manual',title:r.title||'سند بدون عنوان',date:r.date||r.created||'',owner:r.owner||'',note:r.notes||'',record:r}));
   const rules={
     decisions:r=>['بسته','لغوشده'].includes(r.status),
@@ -2951,15 +2964,28 @@ function archivePage(){
     tasks:r=>/انجام‌شده|بسته|مختومه/.test(r.status||''),
     structure:r=>r.state==='منسوخ'
   };
-  const labels={decisions:'مصوبات مختومه',reports:'گزارش‌های بررسی‌شده',requests:'درخواست‌های مختومه',people:'افراد و جایگاه‌های پیشین',cases:'پرونده‌های تغییر مسئولیت',proposals:'پیشنهادهای تعیین‌تکلیف‌شده',disputes:'اختلافات حل‌شده',evaluation:'ارزیابی‌های نهایی',guidance:'گزارش‌های نهایی راهبری',incidents:'رخدادهای مختومه',tasks:'کارهای انجام‌شده'};
+  const labels={decisions:'مصوبات مختومه',reports:'گزارش‌های بررسی‌شده',requests:'درخواست‌های مختومه',people:'افراد و جایگاه‌های پیشین',cases:'پرونده‌های تغییر مسئولیت',proposals:'پیشنهادهای تعیین‌تکلیف‌شده',disputes:'اختلافات حل‌شده',evaluation:'ارزیابی‌های نهایی',guidance:'گزارش‌های نهایی راهبری',incidents:'رخدادهای مختومه',tasks:'کارهای انجام‌شده',structure:'اسناد ساختاری منسوخ'};
   Object.entries(rules).forEach(([k,test])=>records(k).filter(test).forEach(r=>add(labels[k]||title(k),{kind:'record',section:k,title:r.title||r.name||'بدون عنوان',date:r.closed||r.updated||r.created||r.end||'',owner:r.unit||r.owner||r.position||'',note:r.code||'',record:r})));
-  // نسخه‌های قدیمی فایل‌ها، از جمله نسخه‌های قبلی اسناد ساختاری
   Object.keys(modules).filter(k=>k!=='archive').forEach(k=>records(k).forEach(r=>(r.attachments||[]).filter(a=>a.archived).forEach(a=>add(k==='structure'?'نسخه‌های قبلی اسناد ساختاری':'نسخه‌های قبلی پیوست‌ها',{kind:'attachment',title:a.name,date:a.archivedAt||a.at||'',owner:title(k),note:'نسخه '+(a.version||1),section:k,record:r,attachment:a}))));
+  return groups;
+}
+function archivePrintList(){
+  const groups=buildArchiveGroups();
+  const entries=[...groups.entries()].flatMap(([category,items])=>items.map(item=>({category,...item})));
+  if(!entries.length){toast('موردی برای چاپ در بایگانی وجود ندارد');return}
+  const ordered=entries.sort((a,b)=>a.category.localeCompare(b.category,'fa')||String(b.date).localeCompare(String(a.date),'fa'));
+  const body=printLetterhead('فهرست بایگانی اسناد',[['تعداد کل',faNum(ordered.length)],['تاریخ چاپ',printDate()]])+
+    `<h1 class="doc-title">فهرست بایگانی اسناد</h1><table class="tbl"><thead><tr><th>ردیف</th><th>دسته‌بندی</th><th>عنوان سند / پرونده</th><th>بخش / مالک</th><th>تاریخ</th><th>شناسه / توضیح</th><th>نوع ثبت</th></tr></thead><tbody>${ordered.map((it,i)=>`<tr><td>${faNum(i+1)}</td><td>${esc(it.category)}</td><td><b>${esc(it.title)}</b></td><td>${esc(it.owner||'—')}</td><td>${esc(it.date||'—')}</td><td>${esc(it.note||'—')}</td><td>${it.kind==='manual'?'ثبت دستی':it.kind==='attachment'?'نسخه پیوست':'بایگانی خودکار'}</td></tr>`).join('')}</tbody></table>`+
+    `<div class="endnote"><span>سامانه مدیریت شورای بصائر</span><span>چاپ فهرست بایگانی · ${new Date().toLocaleString('fa-IR')}</span></div>`;
+  openPrintWindow('فهرست بایگانی اسناد',body);
+}
+function archivePage(){
+  const groups=buildArchiveGroups();
   const order=['سند ساختاری','نسخه‌های قبلی اسناد ساختاری','اسناد ساختاری منسوخ','مصوبات مختومه','گزارش‌های بررسی‌شده','درخواست‌های مختومه','افراد و جایگاه‌های پیشین','پرونده‌های تغییر مسئولیت','پیشنهادهای تعیین‌تکلیف‌شده','اختلافات حل‌شده','گزارش‌های نهایی راهبری','ارزیابی‌های نهایی','رخدادهای مختومه','کارهای انجام‌شده','نسخه‌های قبلی پیوست‌ها','صورت‌جلسه','مصوبه','گزارش واحد','درخواست بین‌واحدی','فرد و جایگاه','تغییر مسئولیت','ارزیابی','پرونده','مالی','سایر'];
   const keys=[...groups.keys()].sort((a,b)=>{const x=order.indexOf(a),y=order.indexOf(b);return (x<0?999:x)-(y<0?999:y)||a.localeCompare(b,'fa')});
   const total=[...groups.values()].reduce((n,a)=>n+a.length,0);
   const content=keys.map(type=>`<section class="card panel archive-group"><div class="panelhead"><h2>${esc(type)}</h2><span class="pill">${faNum(groups.get(type).length)} سند</span></div><div class="archive-items">${groups.get(type).sort((a,b)=>String(b.date).localeCompare(String(a.date),'fa')).map(it=>`<article class="archive-entry"><div class="archive-entry-main"><b>${esc(it.title)}</b><small>${esc(it.owner||'—')} ${it.date?'· '+esc(it.date):''} ${it.note?'· '+esc(it.note):''}</small></div><div class="actions">${it.kind==='attachment'?`<button class="mini" onclick="downloadAttach('${it.attachment.id}','${esc(it.attachment.name)}')">دریافت نسخه</button><button class="mini soft" onclick="go('${it.section}');setTimeout(()=>detail('${it.section}','${it.record.id}'),0)">پرونده اصلی</button>`:it.kind==='record'?`<button class="mini" onclick="go('${it.section}');setTimeout(()=>detail('${it.section}','${it.record.id}'),0)">مشاهده پرونده</button>`:`<button class="mini" onclick="detail('archive','${it.record.id}')">جزئیات</button>`}</div></article>`).join('')}</div></section>`).join('');
-  return head('بایگانی اسناد','گردآوری خودکار اسناد تعیین‌تکلیف‌شده، نسخه‌های پیشین و اسناد ثبت‌شده',`<button class="btn" onclick="printAll('archive','list')">چاپ فهرست</button><button class="btn primary" onclick="openForm('archive')">＋ ثبت سند دستی</button>`)+`<div class="archive-summary"><b>${faNum(total)}</b><span>مورد در بایگانی</span><small>این فهرست از سوابق موجود ساخته می‌شود؛ اطلاعات اصلی در پرونده مبدأ باقی می‌ماند.</small></div>${content||'<section class="card"><div class="empty">هنوز سندی برای بایگانی وجود ندارد.</div></section>'}`;
+  return head('بایگانی اسناد','گردآوری خودکار اسناد تعیین‌تکلیف‌شده، نسخه‌های پیشین و اسناد ثبت‌شده',`<button class="btn" onclick="archivePrintList()">چاپ فهرست</button><button class="btn primary" onclick="openForm('archive')">＋ ثبت سند دستی</button>`)+`<div class="archive-summary"><b>${faNum(total)}</b><span>مورد در بایگانی</span><small>این فهرست از سوابق موجود ساخته می‌شود؛ اطلاعات اصلی در پرونده مبدأ باقی می‌ماند.</small></div>${content||'<section class="card"><div class="empty">هنوز سندی برای بایگانی وجود ندارد.</div></section>'}`;
 }
 
 function go(k,routeOptions={}){
@@ -3210,7 +3236,7 @@ document.addEventListener('input',e=>{
 function printFinanceReport(){
   const arr=records('finance');if(!arr.length){toast('سندی برای خروجی وجود ندارد');return}
   const exp=r=>r.direction!=='درآمد / منبع',sm=f=>arr.filter(exp).reduce((n,r)=>n+parseMoney(r[f]),0);
-  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}});
+  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0,i:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}else{o.i+=parseMoney(r.amount)}});
   const body=printLetterhead('گزارش مالی',[['تعداد اسناد',faNum(arr.length)],['تاریخ چاپ',printDate()]])+
   `<h1 class="doc-title">گزارش مالی شورا</h1><div class="sum"><div><small>جمع برآورد</small><b>${fmtMoney(sm('amount'))}</b></div><div><small>جمع مصوب</small><b>${fmtMoney(sm('approvedAmount'))}</b></div><div><small>جمع قطعی</small><b>${fmtMoney(sm('spentAmount'))}</b></div></div>
   <table class="tbl"><thead><tr><th>دسته</th><th>تعداد</th><th>برآورد</th><th>مصوب</th><th>قطعی</th></tr></thead><tbody>${Object.entries(cats).map(([c,o])=>`<tr><td>${esc(c)}</td><td>${faNum(o.n)}</td><td>${fmtMoney(o.e)}</td><td>${fmtMoney(o.a)}</td><td>${fmtMoney(o.s)}</td></tr>`).join('')}</tbody></table>
