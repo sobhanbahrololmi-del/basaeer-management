@@ -1024,7 +1024,32 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-</head>
+<style>
+/* ===== Ambient Mode + Command Palette ===== */
+#cmdk{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;padding:12vh 12px 0;background:rgba(0,0,0,.45)}
+#cmdk.open{display:flex}
+#cmdk .box{width:min(560px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--card,#fff);color:inherit;border-radius:14px;border:1px solid rgb(var(--a2)/.35);overflow:hidden}
+#cmdk input{border:0;border-bottom:1px solid rgb(var(--a2)/.25);padding:14px 16px;font:inherit;font-size:15px;background:transparent;color:inherit;outline:0}
+#cmdk .res{overflow:auto;overscroll-behavior:contain}
+#cmdk .res button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:right;padding:10px 16px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+#cmdk .res button:hover,#cmdk .res button.on{background:rgb(var(--a2)/.13)}
+#cmdk small{opacity:.6}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style><style>
+/* ===== پرداخت نهایی: ثبات چیدمان، اسکرول، موبایل ===== */
+html,body{overflow-x:hidden;max-width:100%}
+.stat:hover{transform:translateY(-2px)!important}
+.card{min-width:0}
+.modal{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.modal::-webkit-scrollbar{width:6px}.modal::-webkit-scrollbar-thumb{background:rgb(var(--a1)/.3);border-radius:10px}
+.tblbox{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.tbl td{overflow-wrap:anywhere}
+button,.mini,input,select,textarea{touch-action:manipulation}
+@media(max-width:680px){.mini,.nav button,button{min-height:40px}input,select,textarea{font-size:16px!important}}
+#syncStatus[data-state=error],#syncStatus[data-state=conflict]{color:#dc2626;font-weight:700}
+#syncStatus[data-state=synced]{color:#16a34a}
+#syncStatus[data-state=pending],#syncStatus[data-state=syncing]{color:#d97706}
+</style></head>
 <body class="auth-locked">
 <div id="loginGate">
   <form class="login-card" id="loginForm">
@@ -1217,6 +1242,7 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
     <div class="nav">
       <button data-p="home" class="active"><span>⌂</span>داشبورد</button>
       <button data-p="tasks"><span>◷</span>کارها و پیگیری‌ها</button>
+      <button data-p="followup"><span>◉</span>مرکز پیگیری<b id="followBadge" style="display:none;margin-inline-start:auto;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
       <button data-p="calendar"><span>▦</span>تقویم و موعدها</button>
     </div>
   </div>
@@ -1255,6 +1281,7 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
     <div class="nav">
       <button data-p="ref"><span>☰</span>مرجع سریع سند</button>
       <button data-p="settings"><span>⚙</span>تنظیمات و پشتیبان</button>
+      <button data-p="conflicts"><span>⇆</span>تعارض‌های ذخیره</button>
       <button data-p="audit"><span>≡</span>تاریخچه تغییرات</button>
     </div>
   </div>
@@ -1294,6 +1321,12 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
           <div class="custom-color-row">
             <label for="customColor">انتخاب رنگ دلخواه</label>
             <input type="color" id="customColor" value="#0d9488" aria-label="انتخاب رنگ دلخواه">
+          </div>
+          <h4>حالت محیطی (تغییر تدریجی رنگ تأکیدی)</h4>
+          <div class="seg" id="ambSeg">
+            <button type="button" data-a="off">خاموش</button>
+            <button type="button" data-a="slow">آرام</button>
+            <button type="button" data-a="fast">سریع</button>
           </div>
           <label class="fxrow"><input type="checkbox" id="fxLite"><span>حالت سبک<small>انیمیشن‌ها کوتاه‌تر و سایه‌ها سبک‌تر می‌شوند؛ مناسب گوشی‌های ضعیف‌تر</small></span></label>
           <label class="fxrow dance-row"><input type="checkbox" id="fxDance"><span>رقص نور محیطی<small>تغییر آرام و پیوسته رنگ نورهای پس‌زمینه؛ بدون تغییر اطلاعات یا رنگ انتخابی سامانه</small></span></label>
@@ -1521,8 +1554,15 @@ finance:{
   fields:[
     ['title','عنوان سند / برآورد','text',1],
     ['type','نوع','select',['برآورد هزینه','سند مالی','گزارش منابع','پیوست مالی']],
-    ['amount','مبلغ برآوردی (تومان)','text'],
+    ['date','تاریخ سند','text'],
+    ['direction','جهت','select',['هزینه','درآمد / منبع']],
+    ['category','دسته / بخش مربوط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی','سایر']],
+    ['amount','مبلغ برآوردی (تومان)','money'],
+    ['approvedAmount','مبلغ مصوب (تومان)','money'],
+    ['spentAmount','مبلغ قطعی / پرداخت‌شده — ثبت مستند (تومان)','money'],
     ['level','سطح','select',['جزئی (کمتر از ۵ میلیون)','کلان (۵ میلیون و بیشتر)']],
+    ['payee','ذی‌نفع / تأمین‌کننده','text'],
+    ['invoice','شماره فاکتور / سند','text'],
     ['purpose','موضوع و دلیل','textarea'],
     ['decision','مصوبه مرتبط','text'],
     ['file','مستند / مسیر فایل','text'],
@@ -1628,10 +1668,10 @@ function fmtSize(n){
 function uid(){return crypto.randomUUID?.()||('f'+Date.now()+Math.random().toString(16).slice(2))}
 
 /** آپلود فایل جدید روی رکورد — اگر replaceOf داده شود، نسخه قبلی بایگانی می‌شود */
-async function attachFile(k,recordId,file,replaceOf){
+async function attachFileCore(k,recordId,file,replaceOf){
   if(!requireWrite(k)) return;
   if(!file) return;
-  if(file.size>8*1024*1024){alert('حداکثر حجم هر فایل ۸ مگابایت است.');return}
+  if(file.size>8*1024*1024){toast('حداکثر حجم هر فایل ۸ مگابایت است.');return}
   const list=records(k);
   const idx=list.findIndex(x=>x.id===recordId);
   if(idx<0) return;
@@ -1670,7 +1710,7 @@ async function attachFile(k,recordId,file,replaceOf){
   toast('فایل ذخیره شد · نسخه '+version);
   detail(k,recordId);
 }
-async function downloadAttach(fid,name){
+async function downloadAttachCore(fid,name){
   let blob=null;
   const found=Object.values(db.records||{}).flat().flatMap(r=>r.attachments||[]).find(a=>a.id===fid);
   if(found?.storagePath){
@@ -1683,7 +1723,7 @@ async function downloadAttach(fid,name){
   a.href=u;a.download=name||'file';a.click();
   setTimeout(()=>URL.revokeObjectURL(u),2000);
 }
-async function deleteAttach(k,recordId,fid){
+async function deleteAttachCore(k,recordId,fid){
   if(!requireAdmin()) return;
   if(!confirm('این نسخه از فایل حذف شود؟')) return;
   const list=records(k);
@@ -1763,7 +1803,7 @@ function load(){
       let old=localStorage.getItem('basaeer_council_db_v1');
       if(old){db=JSON.parse(old);localStorage.setItem(DBKEY,JSON.stringify(db))}
     }
-  }catch(e){alert('خواندن داده‌های قبلی ممکن نشد؛ از فایل پشتیبان استفاده کنید.')}
+  }catch(e){toast('خواندن داده‌های قبلی ممکن نشد؛ از فایل پشتیبان استفاده کنید.')}
   if(!db.records) db.records={};
   Object.keys(modules).forEach(k=>db.records[k]??=[]);
   if(!db.audit) db.audit=[];
@@ -1776,13 +1816,60 @@ let cloudWriteQueue=Promise.resolve();
 function setSyncState(state,detail){
   const el=document.getElementById('syncStatus');
   if(!el)return;
-  const labels={local:'ذخیره محلی',offline:'بدون اتصال',ready:'آماده همگام‌سازی',syncing:'در حال همگام‌سازی',synced:'همگام‌شده',error:'خطا در همگام‌سازی'};
+  const n=outboxLoad().length;
+  const labels={local:'ذخیره محلی',offline:'بدون اتصال',ready:'آماده همگام‌سازی',pending:'در انتظار همگام‌سازی',syncing:'در حال ذخیره',synced:'ذخیره موفق',error:'خطا در ذخیره‌سازی (برای تلاش مجدد بزنید)',conflict:'نیازمند بررسی تعارض'};
   el.dataset.state=state;
-  el.textContent=labels[state]||'وضعیت نامشخص';
+  el.textContent=(labels[state]||'وضعیت نامشخص')+((n&&state!=='synced')?' ('+n+')':'');
   el.title=detail||labels[state]||'';
+  el.style.cursor=(state==='error'||state==='pending')?'pointer':'';
 }
+/* ===== صف ارسال پایدار (Outbox): تغییرات تا موفقیت واقعی ارسال از بین نمی‌روند ===== */
+const OUTBOX_KEY='basaeer_outbox_v1';
+function outboxLoad(){try{return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]')}catch(e){return []}}
+function outboxSave(a){try{localStorage.setItem(OUTBOX_KEY,JSON.stringify(a));return true}catch(e){return false}}
+let flushing=false,retryTimer=null,retryN=0;
+function reapplyOutbox(){
+  outboxLoad().forEach(op=>{
+    if(op.kind==='settings'||!db.records[op.kind]||!op.item?.id)return;
+    const arr=db.records[op.kind],i=arr.findIndex(r=>r.id===op.item.id);
+    if(op.action==='حذف'){if(i>-1)arr.splice(i,1)}
+    else if(i>-1)arr[i]=op.item;else arr.push(op.item);
+  });
+}
+async function flushOutbox(){
+  if(flushing||!cloudSyncReady||!window.BASAAER_USER)return;
+  if(!navigator.onLine){setSyncState('offline','تغییرات در انتظار اتصال هستند');return}
+  flushing=true;
+  try{
+    let q=outboxLoad();
+    while(q.length){
+      setSyncState('syncing');
+      const op=q[0];
+      if(!op.recordDone){await persistCloud(op.action,op.kind,op.item,null);op.recordDone=true;outboxSave(q)}
+      if(op.audit){await persistCloud(null,null,null,op.audit)}
+      q.shift();outboxSave(q);
+    }
+    retryN=0;setSyncState('synced');
+  }catch(err){
+    if(err&&err.conflict){
+      const q2=outboxLoad(),bad=q2.shift();outboxSave(q2);
+      try{const c=JSON.parse(localStorage.getItem('basaeer_conflicts_v1')||'[]');c.push({at:Date.now(),op:bad});localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(c))}catch(e){}
+      setSyncState('conflict','رکورد هم‌زمان توسط کاربر دیگری تغییر کرده بود');
+      toast('این رکورد هم‌زمان توسط کاربر دیگری تغییر کرده بود؛ نسخه سرور بارگذاری شد و تغییر شما در بخش تعارض‌ها نگه‌داری شد.');
+      try{const cl=await readCloudDb();await applyCloudDb(cl);reapplyOutbox();go(current)}catch(e){}
+      flushing=false;if(outboxLoad().length)setTimeout(flushOutbox,500);return;
+    }
+    console.error('Supabase sync error:',err);
+    const denied=/row-level security|permission|42501|JWT/i.test(err?.message||err?.code||'');
+    setSyncState(denied?'conflict':'error',err?.message||'خطا در ارسال تغییرات');
+    toast(denied?'دسترسی شما برای این تغییر در سرور مجاز نیست؛ تغییر در صف مانده است.':'ارسال آنلاین ناموفق بود؛ تغییرات حفظ شده‌اند و دوباره تلاش می‌شود.');
+    clearTimeout(retryTimer);retryTimer=setTimeout(flushOutbox,Math.min(60000,2000*Math.pow(2,retryN++)));
+  }finally{flushing=false}
+}
+window.addEventListener('beforeunload',e=>{if(outboxLoad().length){e.preventDefault();e.returnValue=''}});
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='syncStatus'){retryN=0;flushOutbox()}});
 window.addEventListener('online',()=>{
-  if(cloudSyncReady)setSyncState('ready','اتصال اینترنت برقرار شد');
+  if(cloudSyncReady){setSyncState('pending','اتصال برقرار شد');flushOutbox()}
 });
 window.addEventListener('offline',()=>{
   setSyncState('offline','تغییرات جدید تا بازگشت اتصال فقط محلی ذخیره می‌شوند');
@@ -1817,7 +1904,18 @@ async function writeFullLocalDbToCloud(){
     if(ae) throw ae;
   }
 }
+const VERS={};let versionOK=true;
 async function readCloudDb(){
+  if(versionOK){
+    const t=await sb.from('basaeer_records').select('section,record_id,data,version');
+    if(!t.error){
+      const lg=await sb.from('basaeer_audit').select('data').order('id',{ascending:false}).limit(500);
+      if(lg.error) throw lg.error;
+      t.data.forEach(r=>VERS[r.section+'|'+r.record_id]=r.version);
+      return {rows:t.data,logs:lg.data||[]};
+    }
+    versionOK=false; // ستون version هنوز ساخته نشده؛ حالت سازگار قدیمی
+  }
   const [{data:rows,error:re},{data:logs,error:ae}]=await Promise.all([
     sb.from('basaeer_records').select('section,record_id,data'),
     sb.from('basaeer_audit').select('data,actor,actor_name,created_at').order('id',{ascending:false}).limit(500)
@@ -1861,13 +1959,19 @@ window.BASAAER_START_SESSION=async function(user){
   }else{
     await applyCloudDb(cloud);
   }
+  reapplyOutbox();
+  try{seedSnap()}catch(e){}
+  try{localStorage.setItem(DBKEY,JSON.stringify(db))}catch(e){}
   cloudSyncReady=true;
-  setSyncState(navigator.onLine?'ready':'offline');
+  setSyncState(outboxLoad().length?'pending':(navigator.onLine?'ready':'offline'));
+  flushOutbox();
   go('home');
+  setTimeout(()=>{try{refreshNotif(true)}catch(e){}},800);
 };
 async function persistCloud(action,kind,item,auditEntry){
   if(!cloudSyncReady || !window.BASAAER_USER) return;
-  if(action==='پاک‌سازی'){
+  if(!action){}
+  else if(action==='پاک‌سازی'){
     const {error}=await sb.from('basaeer_records').delete().gt('id',0);
     if(error) throw error;
   }else if(action==='حذف' && item?.id){
@@ -1877,8 +1981,17 @@ async function persistCloud(action,kind,item,auditEntry){
     const {error}=await sb.from('basaeer_records').upsert({section:'_settings',record_id:'main',data:db.settings||{}},{onConflict:'section,record_id'});
     if(error) throw error;
   }else if(item?.id){
-    const {error}=await sb.from('basaeer_records').upsert({section:kind,record_id:String(item.id),data:item,updated_by:window.BASAAER_USER.id},{onConflict:'section,record_id'});
-    if(error) throw error;
+    const key=kind+'|'+item.id,row={section:kind,record_id:String(item.id),data:item,updated_by:window.BASAAER_USER.id};
+    if(versionOK && VERS[key]!=null){
+      const {data:u,error}=await sb.from('basaeer_records').update({data:item,updated_by:row.updated_by}).eq('section',kind).eq('record_id',row.record_id).eq('version',VERS[key]).select('version');
+      if(error) throw error;
+      if(!u||!u.length){const e=new Error('CONFLICT');e.conflict=true;throw e}
+      VERS[key]=u[0].version;
+    }else{
+      const {data:u,error}=await sb.from('basaeer_records').upsert(row,{onConflict:'section,record_id'}).select(versionOK?'version':'record_id');
+      if(error) throw error;
+      if(versionOK&&u&&u[0]) VERS[key]=u[0].version;
+    }
   }
   if(auditEntry){const {error}=await sb.from('basaeer_audit').insert({data:auditEntry});if(error) throw error;}
 }
@@ -1887,6 +2000,7 @@ function save(action,kind,item){
   else if(!requireWrite(kind)) return;
 
   const auditEntry={at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||'',actor_name:window.BASAAER_DISPLAY_NAME||'کاربر سامانه'};
+  try{auditEntry.changes=diffItem(action,kind,item)}catch(e){}
   db.audit.unshift(auditEntry);
   db.audit=db.audit.slice(0,500);
 
@@ -1903,19 +2017,11 @@ function save(action,kind,item){
     return;
   }
 
-  // Snapshot prevents later UI edits from changing a queued write.
-  const itemSnapshot=item?JSON.parse(JSON.stringify(item)):null;
-  const auditSnapshot={...auditEntry};
-  setSyncState('syncing');
-
-  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(async()=>{
-    await persistCloud(action,kind,itemSnapshot,auditSnapshot);
-    setSyncState('synced');
-  }).catch(err=>{
-    console.error('Supabase sync error:',err);
-    setSyncState('error',err?.message||'خطا در ارسال تغییرات به پایگاه داده');
-    toast('تغییر در این دستگاه ذخیره شد، اما همگام‌سازی آنلاین ناموفق بود. وضعیت اتصال و دسترسی را بررسی کنید.');
-  });
+  const q=outboxLoad();
+  q.push({oid:Date.now().toString(36)+Math.random().toString(36).slice(2,7),action,kind,item:item?JSON.parse(JSON.stringify(item)):null,audit:{...auditEntry,by:window.BASAAER_USER.id},recordDone:false});
+  if(!outboxSave(q)){toast('صف ارسال ذخیره نشد؛ فضای مرورگر پر است.');setSyncState('error','فضای مرورگر پر است');return}
+  setSyncState(navigator.onLine?'pending':'offline');
+  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(flushOutbox);
 }
 
 function records(k){return db.records[k]||[]}
@@ -2154,6 +2260,8 @@ function fieldHtml(f,r){
     ?`<textarea name="${f[0]}" ${req?'required':''}>${val}</textarea>`
     :f[2]==='select'
       ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${f[3].map(o=>`<option value="${esc(o)}" ${r[f[0]]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+      :f[2]==='money'
+        ?`<input name="${f[0]}" value="${fmtMoneyStr(r[f[0]])}" inputmode="numeric" autocomplete="off" data-money="1" placeholder="مثلاً 1,000,000" ${req?'required':''}>`
       :`<input name="${f[0]}" value="${val}" ${req?'required':''}>`;
   return `<div class="field ${f[2]==='textarea'?'full':''}"><label>${esc(f[1])}${req?' <span class="req">*</span>':''}</label>${inp}</div>`;
 }
@@ -2270,7 +2378,7 @@ function printStyles(){
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--t:#0f766e;--t2:#0d9488;--gold:#c9a24a;--ink:#14302d;--mut:#5d716d;--line:#d6e3e0;--soft:#f3f9f8}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@page{size:A4;margin:14mm 13mm 17mm;@bottom-center{content:"صفحه " counter(page,persian) " از " counter(pages,persian);font-family:Vazirmatn,Tahoma,sans-serif;font-size:9px;color:#6b7f7b}}
+@page{size:A4;margin:16mm 13mm 17mm;@top-center{content:"شورای مجموعه بصائر — سند رسمی";font-family:Vazirmatn,Tahoma,sans-serif;font-size:8.5px;color:#9aa8a5}@bottom-center{content:"صفحه " counter(page,persian) " از " counter(pages,persian);font-family:Vazirmatn,Tahoma,sans-serif;font-size:9px;color:#6b7f7b}}
 body{font-family:'Vazirmatn',Tahoma,sans-serif;color:var(--ink);line-height:1.85;font-size:12px;background:#fff}
 @media screen{body{max-width:210mm;margin:0 auto;padding:12mm 13mm}}
 .lh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:10px}
@@ -2357,6 +2465,7 @@ function printRecordBody(k,r){
   html+=longF.map(f=>sec(f[1],val(f))).join('');
   const atts=(r.attachments||[]).filter(a=>!a.archived);
   if(atts.length) html+=`<section class="sec"><h3>پیوست‌ها</h3><ul>${atts.map(a=>`<li>${esc(a.name)} <small>(نسخه ${faNum(a.version||1)})</small></li>`).join('')}</ul></section>`;
+  if(k==='finance'&&window.__finImgs) html+=window.__finImgs;
   return html;
 }
 
@@ -2371,13 +2480,13 @@ setTimeout(go,3500)})()<\/script></body></html>`);
   w.document.close();
 }
 
-function printRecord(k,id){
+function printRecordCore(k,id){
   const r=records(k).find(x=>x.id===id);
   if(!r) return;
   const lay=PRINT_LAYOUT[k]||{};
   const docType=lay.docType||PRINT_TYPE[k]||modules[k].title;
   const st=r.status||r.state||'';
-  const body=printLetterhead(docType,[['شناسه',r.code||r.id],['بخش',modules[k].title],['تاریخ چاپ',printDate()]])+
+  const body=printLetterhead(docType,[['شماره سند',r.code||String(r.id).slice(-8)],['بخش',modules[k].title],['تاریخ چاپ',printDate()]])+
     `<h1 class="doc-title">${esc(r.title||'')}</h1>
     <div class="chips"><span class="chip">${esc(docType)}</span>${st?`<span class="chip st-${statusClass(st)}">${esc(st)}</span>`:''}</div>`+
     printRecordBody(k,r)+
@@ -2443,8 +2552,14 @@ function unitsPage(){
 }
 
 function financePage(){
+  const arr=records('finance'),sm=(f,fl)=>arr.filter(fl||(()=>true)).reduce((n,r)=>n+parseMoney(r[f]),0);
+  const exp=r=>r.direction!=='درآمد / منبع',big=r=>/^کلان/.test(r.level||'');
+  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}});
+  const rows=Object.entries(cats).map(([c,o])=>`<tr><td><b>${esc(c)}</b></td><td>${faNum(o.n)}</td><td>${fmtMoney(o.e)}</td><td>${fmtMoney(o.a)}</td><td>${fmtMoney(o.s)}</td><td>${o.a?fmtMoney(o.a-o.s):'—'}</td></tr>`).join('');
   return `<div class="notice warn"><strong>ماده ۸ — اختیار مالی فعلاً غیرفعال است.</strong><br>
-  تا تعیین مسئول پرداخت و فعال‌سازی رسمی، این بخش فقط برای ثبت برآورد و اسناد است و هیچ گردش پرداختی ایجاد نمی‌کند.</div>${listPage('finance')}`;
+  تا تعیین مسئول پرداخت و فعال‌سازی رسمی، این بخش فقط برای ثبت برآورد و اسناد است و هیچ گردش پرداختی ایجاد نمی‌کند.</div>
+  <div class="grid">${stat('جمع برآورد هزینه',fmtMoney(sm('amount',exp)),'تومان','◈','')}${stat('جمع مصوب',fmtMoney(sm('approvedAmount',exp)),'تومان','✓','')}${stat('جمع قطعی ثبت‌شده',fmtMoney(sm('spentAmount',exp)),'تومان','▤','')}${stat('موارد کلان',faNum(arr.filter(big).length),'نیازمند تأیید راهبری','!','')}${stat('در انتظار بررسی',faNum(arr.filter(r=>r.status==='در انتظار بررسی').length),'مورد','◷','')}</div>`+
+  panel('خلاصه به تفکیک دسته',rows?`<div class="tblbox"><table class="tbl"><thead><tr><th>دسته</th><th>تعداد</th><th>برآورد</th><th>مصوب</th><th>قطعی</th><th>مانده مصوب</th></tr></thead><tbody>${rows}</tbody></table></div>`:empty('هنوز سند مالی ثبت نشده است.'),`<button class="mini" onclick="printFinanceReport()">خروجی PDF گزارش مالی</button>`)+listPage('finance');
 }
 
 function refPage(){
@@ -2526,11 +2641,11 @@ function settingsPage(){
 function auditPage(){
   return head('تاریخچه تغییرات','ثبت زمان، انجام‌دهنده و نوع تغییرات')+
   `<section class="card tblbox"><table class="tbl"><thead><tr>
-    <th>زمان</th><th class="audit-actor-col">انجام‌دهنده</th><th>عملیات</th><th>بخش</th><th>عنوان</th><th>شناسه</th>
+    <th>زمان</th><th class="audit-actor-col">انجام‌دهنده</th><th>عملیات</th><th>بخش</th><th>عنوان</th><th>تغییرات (قبل ← بعد)</th><th>شناسه</th>
   </tr></thead><tbody>${
     db.audit.map(a=>`<tr><td>${esc(a.at)}</td><td class="audit-actor-col">${esc(a.actor_name||'نام ثبت‌نشده')}</td><td>${esc(a.action)}</td><td>${esc(title(a.kind))}</td>
-    <td>${esc(a.title)}</td><td style="font-size:11px">${esc(a.id)}</td></tr>`).join('')
-    ||`<tr><td colspan="6">${empty()}</td></tr>`
+    <td>${esc(a.title)}</td><td style="font-size:11px">${changesHtml(a.changes)}</td><td style="font-size:11px">${esc(a.id)}</td></tr>`).join('')
+    ||`<tr><td colspan="7">${empty()}</td></tr>`
   }</tbody></table></section>`;
 }
 
@@ -2558,7 +2673,7 @@ $('#importfile').onchange=async e=>{
   try{
     let x=JSON.parse(await f.text());
     if(!x||typeof x.records!=='object'||Array.isArray(x.records)||!Object.values(x.records).every(v=>Array.isArray(v))){
-      alert('ساختار فایل پشتیبان معتبر نیست.');return;
+      toast('ساختار فایل پشتیبان معتبر نیست.');return;
     }
     if(!confirm('بازیابی، اطلاعات فعلی را جایگزین می‌کند. ادامه می‌دهید؟')) return;
     let restored={records:{},audit:Array.isArray(x.audit)?x.audit:[],settings:x.settings&&typeof x.settings==='object'?x.settings:{}};
@@ -2568,7 +2683,7 @@ $('#importfile').onchange=async e=>{
     await sb.from('basaeer_audit').delete().gt('id',0);
     await writeFullLocalDbToCloud();
     toast('بازیابی و همگام‌سازی آنلاین انجام شد');go('home');
-  }catch(err){alert('فایل پشتیبان معتبر نیست.')}
+  }catch(err){toast('فایل پشتیبان معتبر نیست.')}
   e.target.value='';
 };
 
@@ -2582,7 +2697,7 @@ function resetDB(){
   go('home');
 }
 
-const labels={home:'داشبورد',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند'};
+const labels={home:'داشبورد',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند'};
 
 function openMenu(){
   $('#side').classList.add('open');
@@ -2620,6 +2735,9 @@ function go(k){
     k==='units'?unitsPage():
     k==='settings'?settingsPage():
     k==='audit'?auditPage():
+    k==='followup'?followupPage():
+    k==='conflicts'?conflictsPage():
+    k==='calendar'?calendarPage():
     k==='finance'?financePage():
     k==='ref'?refPage():
     modules[k]?listPage(k):dashboard();
@@ -2629,6 +2747,7 @@ function go(k){
   void view.offsetWidth;
   view.classList.add('view-anim');
   window.scrollTo({top:0,behavior:'auto'});
+  try{refreshNotif()}catch(e){}
 }
 
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -2745,5 +2864,160 @@ document.addEventListener('click',e=>{
 load();
 window.BASAAER_RESTORE_SESSION();
 </script>
+<div id="cmdk"><div class="box"><input id="cmdkIn" placeholder="جست‌وجو در بخش‌ها و رکوردها…" autocomplete="off"><div class="res" id="cmdkRes"></div></div></div>
+<script>
+(function(){
+  /* ---- Ambient Mode: خاموش / آرام / سریع ---- */
+  const KEY='basaeer_ambient',speeds={off:0,slow:.015,fast:.06},names={off:'خاموش',slow:'آرام',fast:'سریع'};
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mode='off';try{mode=localStorage.getItem(KEY)||'off'}catch(e){}
+  if(!speeds.hasOwnProperty(mode)||reduce)mode='off';
+  let h=170,raf=0,last=0;
+  const root=document.documentElement,base=['--a1','--a2','--a3'].map(k=>root.style.getPropertyValue(k));
+  function rgb(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return [f(0),f(8),f(4)].map(x=>Math.round(x*255)).join(' ')}
+  function tick(t){const dt=t-last;last=t;h=(h+speeds[mode]*dt)%360;
+    root.style.setProperty('--a1',rgb(h,70,55));root.style.setProperty('--a2',rgb(h,72,38));root.style.setProperty('--a3',rgb(h,75,30));
+    raf=requestAnimationFrame(tick)}
+  function apply(){cancelAnimationFrame(raf);document.querySelectorAll('#ambSeg button').forEach(b=>b.classList.toggle('on',b.dataset.a===mode));
+    if(mode==='off'){['--a1','--a2','--a3'].forEach((k,i)=>base[i]?root.style.setProperty(k,base[i]):root.style.removeProperty(k))}
+    else{last=performance.now();raf=requestAnimationFrame(tick)}
+    try{localStorage.setItem(KEY,mode)}catch(e){}}
+  document.querySelectorAll('#ambSeg button').forEach(b=>b.addEventListener('click',()=>{
+    if(reduce){toast('حرکت در تنظیمات سیستم کاهش یافته است.');return}
+    mode=b.dataset.a;apply()}));
+  apply();
+  /* ---- جست‌وجوی سراسری Ctrl+K ---- */
+  const box=document.getElementById('cmdk'),inp=document.getElementById('cmdkIn'),res=document.getElementById('cmdkRes');
+  const norm=x=>String(x||'').replace(/ي/g,'ی').replace(/ك/g,'ك'.replace('ك','ک')).toLowerCase();
+  function close(){box.classList.remove('open')}
+  function render(){
+    const q=norm(inp.value.trim()),out=[];
+    if(window.BASAAER_ROLE){
+      Object.keys(modules).forEach(k=>{
+        if(!canView(k))return;
+        if(!q||norm(modules[k].title).includes(q))out.push({t:modules[k].title,s:'بخش',f:()=>go(k)});
+        if(q)(records(k)||[]).forEach(r=>{if(out.length<40&&norm([r.title,r.code,r.owner,r.unit,r.status].join(' ')).includes(q))out.push({t:r.title||'(بدون عنوان)',s:modules[k].title,f:()=>{go(k);detail(k,r.id)}})});
+      });
+    }
+    res.innerHTML='';
+    out.slice(0,40).forEach(o=>{const b=document.createElement('button');b.innerHTML='<span></span><small></small>';b.children[0].textContent=o.t;b.children[1].textContent=o.s;b.onclick=()=>{close();o.f()};res.appendChild(b)});
+    if(!out.length)res.innerHTML='<div style="padding:14px 16px;opacity:.6">نتیجه‌ای پیدا نشد.</div>';
+  }
+  inp.addEventListener('input',render);
+  box.addEventListener('click',e=>{if(e.target===box)close()});
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!window.BASAAER_ROLE)return;box.classList.add('open');inp.value='';render();inp.focus()}
+    else if(e.key==='Escape'&&box.classList.contains('open'))close();
+    else if(e.key==='Enter'&&box.classList.contains('open')){const b=res.querySelector('button');if(b)b.click()}
+  });
+})();
+</script>
+<script>
+/* ===== تقویم شمسی، مرکز پیگیری، اعلان‌ها، تعارض‌ها و مقایسه نسخه ===== */
+const FA_MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const FA_DAYS=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+function g2j(gy,gm,gd){const g=[0,31,59,90,120,151,181,212,243,273,304,334];let jy=gy<=1600?0:979;gy-=gy<=1600?621:1600;const g2=gm>2?gy+1:gy;let d=365*gy+Math.floor((g2+3)/4)-Math.floor((g2+99)/100)+Math.floor((g2+399)/400)-80+gd+g[gm-1];jy+=33*Math.floor(d/12053);d%=12053;jy+=4*Math.floor(d/1461);d%=1461;if(d>365){jy+=Math.floor((d-1)/365);d=(d-1)%365}const jm=d<186?1+Math.floor(d/31):7+Math.floor((d-186)/30);const jd=1+(d<186?d%31:(d-186)%30);return[jy,jm,jd]}
+function j2g(jy,jm,jd){jy+=1595;let d=-355668+365*jy+Math.floor(jy/33)*8+Math.floor((jy%33+3)/4)+jd+(jm<7?(jm-1)*31:(jm-7)*30+186);let gy=400*Math.floor(d/146097);d%=146097;if(d>36524){gy+=100*Math.floor(--d/36524);d%=36524;if(d>=365)d++}gy+=4*Math.floor(d/1461);d%=1461;if(d>365){gy+=Math.floor((d-1)/365);d=(d-1)%365}let gd=d+1;const sa=[0,31,(gy%4==0&&gy%100!=0)||gy%400==0?29:28,31,30,31,30,31,31,30,31,30,31];let gm;for(gm=0;gm<13;gm++){if(gd<=sa[gm])break;gd-=sa[gm]}return[gy,gm,gd]}
+const dayNum=(gy,gm,gd)=>Math.floor(Date.UTC(gy,gm-1,gd)/864e5);
+function parseDate(t){t=String(t||'').replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);const m=t.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(!m)return null;let y=+m[1],mo=+m[2],d=+m[3];if(mo<1||mo>12||d<1||d>31)return null;if(y>=1700){const j=g2j(y,mo,d);y=j[0];mo=j[1];d=j[2]}return{y,m:mo,d}}
+function todayJ(){const n=new Date(),j=g2j(n.getFullYear(),n.getMonth()+1,n.getDate());return{y:j[0],m:j[1],d:j[2]}}
+function jDayNum(j){const g=j2g(j.y,j.m,j.d);return dayNum(g[0],g[1],g[2])}
+function jMonthLen(y,m){const ny=m===12?y+1:y,nm=m===12?1:m+1;return jDayNum({y:ny,m:nm,d:1})-jDayNum({y,m,d:1})}
+const CLOSED=/انجام‌شده|بسته|لغو|برگزارشده|مختومه|حل‌شده|دریافت شد|نهایی/;
+const DATED=['calendar','meetings','tasks','decisions','reports','requests','proposals','disputes','incidents','evaluation'];
+function collectDated(){const out=[];DATED.forEach(k=>{if(!modules[k]||!canView(k))return;records(k).forEach(r=>{let j=null;for(const f of ['due','deadline','dueDate','date']){if(r[f]){j=parseDate(r[f]);if(j)break}}if(!j)return;const st=r.status||r.state||'';out.push({k,r,j,n:jDayNum(j),closed:CLOSED.test(st),st})})});return out}
+function classify(){const t=jDayNum(todayJ()),it=collectDated();const open=it.filter(x=>!x.closed);return{t,all:it,overdue:open.filter(x=>x.n<t||x.st==='معوق').sort((a,b)=>a.n-b.n),soon:open.filter(x=>x.n>=t&&x.n-t<=7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),later:open.filter(x=>x.n-t>7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),done:it.filter(x=>x.closed)}}
+function refreshNotif(first){const c=classify(),n=c.overdue.length+c.soon.length,b=document.getElementById('followBadge');if(b){b.textContent=faNum(n);b.style.display=n?'':'none'}if(first&&n)toast(faNum(c.overdue.length)+' مورد معوق و '+faNum(c.soon.length)+' مورد نزدیک به موعد؛ مرکز پیگیری را ببینید.')}
+const faPlain=n=>Number(n).toLocaleString('fa-IR',{useGrouping:false});
+const fmtJ=j=>faPlain(j.y)+'/'+faNum(String(j.m).padStart(2,'0'))+'/'+faNum(String(j.d).padStart(2,'0'));
+function fuTable(arr,t){if(!arr.length)return '<div class="empty"><b>موردی نیست.</b></div>';return `<div class="tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>موعد</th><th>فاصله</th><th>وضعیت</th><th></th></tr></thead><tbody>${arr.map(x=>{const d=x.n-t;return `<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${fmtJ(x.j)}</td><td>${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</td><td><span class="pill ${statusClass(x.st)}">${esc(x.st||'—')}</span></td><td><button class="mini" onclick="detail('${x.k}','${x.r.id}')">مشاهده</button></td></tr>`}).join('')}</tbody></table></div>`}
+function followupPage(){const c=classify();return head('مرکز پیگیری','کارها، مصوبات و موعدهای باز بر اساس نزدیکی به موعد')+`<div class="grid">${stat('معوق',faNum(c.overdue.length),'نیازمند اقدام فوری','!','')}${stat('تا ۷ روز آینده',faNum(c.soon.length),'نزدیک به موعد','◷','')}${stat('باز (دورتر)',faNum(c.later.length),'در برنامه','▤','')}${stat('تکمیل‌شده',faNum(c.done.length),'بسته یا انجام‌شده','✓','')}</div>`+panel('معوق',fuTable(c.overdue,c.t))+panel('نزدیک به موعد',fuTable(c.soon,c.t))+panel('باز و دورتر',fuTable(c.later,c.t))}
+let calY=0,calM=0;
+function calendarPage(){const t=todayJ();if(!calY){calY=t.y;calM=t.m}return `<div id="calBox">${calGrid()}</div>`+listPage('calendar')}
+function calNav(d){calM+=d;if(calM>12){calM=1;calY++}if(calM<1){calM=12;calY--}document.getElementById('calBox').innerHTML=calGrid()}
+function calGrid(){const t=todayJ(),len=jMonthLen(calY,calM),g=j2g(calY,calM,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;const ev={};collectDated().forEach(x=>{if(x.j.y===calY&&x.j.m===calM)(ev[x.j.d]=ev[x.j.d]||[]).push(x)});let cells='';for(let i=0;i<first;i++)cells+='<div class="cal-c off"></div>';for(let d=1;d<=len;d++){const e=ev[d]||[],isT=t.y===calY&&t.m===calM&&t.d===d;cells+=`<div class="cal-c${isT?' today':''}"><span class="cal-n">${faNum(d)}</span>${e.slice(0,2).map(x=>`<a class="cal-e ${x.closed?'done':''}" onclick="detail('${x.k}','${x.r.id}')" title="${esc(x.r.title||'')}">${esc(x.r.title||'—')}</a>`).join('')}${e.length>2?`<small>+${faNum(e.length-2)} مورد</small>`:''}</div>`}return `<style>.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;text-align:center;opacity:.65;padding:4px 0}.cal-c{min-height:84px;border:1px solid rgb(var(--a2)/.18);border-radius:10px;padding:5px;overflow:hidden}.cal-c.off{border:0}.cal-c.today{border-color:rgb(var(--a2));background:rgb(var(--a2)/.1)}.cal-n{font-size:11px;font-weight:700}.cal-e{display:block;font-size:10.5px;margin-top:3px;padding:1px 5px;border-radius:6px;background:rgb(var(--a2)/.16);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-e.done{opacity:.5;text-decoration:line-through}@media(max-width:680px){.cal-c{min-height:56px;padding:3px}.cal-e{font-size:9.5px}}</style>`+head('تقویم شمسی','جلسات، موعد مصوبات و تحویل گزارش‌ها',`<span><button class="btn" onclick="calNav(-1)">‹</button> <b>${FA_MONTHS[calM-1]} ${faPlain(calY)}</b> <button class="btn" onclick="calNav(1)">›</button></span>`)+`<section class="card panel"><div class="cal-g">${FA_DAYS.map(d=>`<div class="cal-h">${d}</div>`).join('')}${cells}</div></section>`}
+const SNAP={};
+function seedSnap(){Object.keys(modules).forEach(k=>records(k).forEach(r=>{SNAP[k+'|'+r.id]=JSON.stringify(r)}))}
+const lbl=(k,f)=>(modules[k]?.fields.find(x=>x[0]===f)||[])[1]||f;
+const tr=(v,n=80)=>{v=typeof v==='string'?v:JSON.stringify(v??'');return v.length>n?v.slice(0,n)+'…':v};
+function diffObj(kind,a,b){const out=[];new Set([...Object.keys(a||{}),...Object.keys(b||{})]).forEach(f=>{if(['updated','attachments','id'].includes(f))return;if(JSON.stringify(a?.[f])!==JSON.stringify(b?.[f]))out.push({f:lbl(kind,f),from:tr(a?.[f]??''),to:tr(b?.[f]??'')})});return out.slice(0,12)}
+function diffItem(action,kind,item){if(!item||!item.id||kind==='settings')return[];const key=kind+'|'+item.id;if(action==='حذف'){delete SNAP[key];return[]}const old=SNAP[key];SNAP[key]=JSON.stringify(item);return old?diffObj(kind,JSON.parse(old),item):[]}
+function changesHtml(c){if(!c||!c.length)return '—';return c.map(x=>`<div><b>${esc(x.f)}:</b> <s style="opacity:.6">${esc(x.from)||'∅'}</s> ← ${esc(x.to)||'∅'}</div>`).join('')}
+function conflictList(){try{return JSON.parse(localStorage.getItem('basaeer_conflicts_v1')||'[]')}catch(e){return[]}}
+function conflictsPage(){const L=conflictList();return head('تعارض‌های ذخیره','تغییراتی که هم‌زمان با ویرایش کاربر دیگر رد شده‌اند؛ برای هر مورد نسخه مطلوب را انتخاب کنید')+(L.length?L.map((c,i)=>{const op=c.op||{},it=op.item||{},srv=(records(op.kind)||[]).find(r=>r.id===it.id),d=diffObj(op.kind,srv,it);return panel(esc(it.title||'—')+' — '+esc(title(op.kind)),`<div class="tblbox"><table class="tbl"><thead><tr><th>فیلد</th><th>نسخه سرور</th><th>نسخه شما</th></tr></thead><tbody>${d.map(x=>`<tr><td>${esc(x.f)}</td><td>${esc(x.from)||'∅'}</td><td>${esc(x.to)||'∅'}</td></tr>`).join('')||'<tr><td colspan="3">تفاوتی دیده نشد.</td></tr>'}</tbody></table></div><div class="actions" style="margin-top:10px"><button class="mini" onclick="conflictApply(${i})">اعمال نسخه من</button><button class="mini" onclick="conflictDrop(${i})">نگه‌داشتن نسخه سرور</button></div>`)}).join(''):`<section class="card"><div class="empty"><b>تعارضی ثبت نشده است.</b></div></section>`)}
+function conflictDrop(i){const L=conflictList();L.splice(i,1);localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(L));go('conflicts')}
+function conflictApply(i){const L=conflictList(),c=L.splice(i,1)[0];localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(L));if(!c)return;const op=c.op;if(op.item&&op.kind&&db.records[op.kind]){const arr=db.records[op.kind],x=arr.findIndex(r=>r.id===op.item.id);if(x>-1)arr[x]=op.item;else arr.push(op.item)}op.recordDone=false;const q=outboxLoad();q.push(op);outboxSave(q);try{localStorage.setItem(DBKEY,JSON.stringify(db))}catch(e){}setSyncState('pending');flushOutbox();toast('نسخه شما برای ارسال در صف قرار گرفت.');go('conflicts')}
+/* ===== ورودی مبلغ با ممیز هزار، و گزارش مالی ===== */
+const normDigits=t=>String(t??'').replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
+function parseMoney(v){const n=Number(normDigits(v).replace(/[^\d]/g,''));return isNaN(n)?0:n}
+function fmtMoney(n){return Number(n||0).toLocaleString('en-US')}
+function fmtMoneyStr(v){const d=normDigits(v).replace(/[^\d]/g,'');return d?Number(d).toLocaleString('en-US'):''}
+document.addEventListener('input',e=>{
+  const t=e.target;if(!t||!t.matches||!t.matches('input[data-money]'))return;
+  const before=normDigits(t.value.slice(0,t.selectionStart||0)).replace(/[^\d]/g,'').length;
+  t.value=fmtMoneyStr(t.value);
+  let seen=0,pos=t.value.length;if(before===0)pos=0;else for(let i=0;i<t.value.length;i++){if(/\d/.test(t.value[i]))seen++;if(seen===before){pos=i+1;break}}
+  try{t.setSelectionRange(pos,pos)}catch(x){}
+  if(t.name==='amount'&&t.form){const lv=t.form.querySelector('select[name=level]');if(lv&&t.value){const big=parseMoney(t.value)>=5000000;[...lv.options].forEach(o=>{if(/^کلان/.test(o.value)===big&&o.value)lv.value=o.value})}}
+});
+function printFinanceReport(){
+  const arr=records('finance');if(!arr.length){toast('سندی برای خروجی وجود ندارد');return}
+  const exp=r=>r.direction!=='درآمد / منبع',sm=f=>arr.filter(exp).reduce((n,r)=>n+parseMoney(r[f]),0);
+  const cats={};arr.forEach(r=>{const c=r.category||'بدون دسته',o=cats[c]=cats[c]||{n:0,e:0,a:0,s:0};o.n++;if(exp(r)){o.e+=parseMoney(r.amount);o.a+=parseMoney(r.approvedAmount);o.s+=parseMoney(r.spentAmount)}});
+  const body=printLetterhead('گزارش مالی',[['تعداد اسناد',faNum(arr.length)],['تاریخ چاپ',printDate()]])+
+  `<h1 class="doc-title">گزارش مالی شورا</h1><div class="sum"><div><small>جمع برآورد</small><b>${fmtMoney(sm('amount'))}</b></div><div><small>جمع مصوب</small><b>${fmtMoney(sm('approvedAmount'))}</b></div><div><small>جمع قطعی</small><b>${fmtMoney(sm('spentAmount'))}</b></div></div>
+  <table class="tbl"><thead><tr><th>دسته</th><th>تعداد</th><th>برآورد</th><th>مصوب</th><th>قطعی</th></tr></thead><tbody>${Object.entries(cats).map(([c,o])=>`<tr><td>${esc(c)}</td><td>${faNum(o.n)}</td><td>${fmtMoney(o.e)}</td><td>${fmtMoney(o.a)}</td><td>${fmtMoney(o.s)}</td></tr>`).join('')}</tbody></table>
+  <h3 style="margin:16px 0 6px">فهرست اسناد</h3>
+  <table class="tbl"><thead><tr><th>ردیف</th><th>عنوان</th><th>دسته</th><th>برآورد (تومان)</th><th>سطح</th><th>وضعیت</th></tr></thead><tbody>${arr.map((r,i)=>`<tr><td>${faNum(i+1)}</td><td>${esc(r.title||'')}</td><td>${esc(r.category||'—')}</td><td>${fmtMoneyStr(r.amount)||'—'}</td><td>${esc(r.level||'—')}</td><td>${esc(r.status||'—')}</td></tr>`).join('')}</tbody></table>
+  <div class="signs"><div><b>مدیر شورا</b><small>نام، امضا و تاریخ</small></div><div><b>دبیر شورا</b><small>نام، امضا و تاریخ</small></div></div>`;
+  openPrintWindow('گزارش مالی',body);
+}
+/* ===== نشانگر «در حال انجام» برای آپلود/دانلود/حذف پیوست + تصاویر پیوست در PDF مالی ===== */
+let busyN=0;
+function showBusy(text){
+  busyN++;let el=document.getElementById('busyOv');
+  if(!el){el=document.createElement('div');el.id='busyOv';el.setAttribute('role','alert');el.setAttribute('aria-live','assertive');
+    el.innerHTML='<div class="bx"><div class="sp"></div><b></b><small>لطفاً صفحه را نبندید…</small></div>';document.body.appendChild(el)}
+  el.querySelector('b').textContent=text||'در حال انجام…';el.classList.add('show');
+}
+function hideBusy(){busyN=Math.max(0,busyN-1);if(!busyN){const el=document.getElementById('busyOv');if(el)el.classList.remove('show')}}
+async function withBusy(text,fn){showBusy(text);try{return await fn()}finally{hideBusy()}}
+const fsz=n=>n>1048576?(n/1048576).toFixed(1)+' مگابایت':Math.max(1,Math.round(n/1024))+' کیلوبایت';
+async function attachFile(k,recordId,file,replaceOf){
+  if(!file) return;
+  return withBusy('در حال آپلود «'+file.name+'» ('+fsz(file.size)+')…',()=>attachFileCore(k,recordId,file,replaceOf));
+}
+async function downloadAttach(fid,name){return withBusy('در حال دریافت فایل…',()=>downloadAttachCore(fid,name))}
+async function deleteAttach(k,recordId,fid){
+  if(!requireAdmin()) return;
+  return withBusy('در حال حذف پیوست…',()=>deleteAttachCore(k,recordId,fid));
+}
+function blobToDataUrl(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
+async function printRecord(k,id){
+  if(k!=='finance') return printRecordCore(k,id);
+  const r=records(k).find(x=>x.id===id);if(!r) return;
+  const imgs=(r.attachments||[]).filter(a=>!a.archived&&/^image\//.test(a.mime||''));
+  window.__finImgs='';
+  if(imgs.length){
+    await withBusy('در حال آماده‌سازی تصاویر پیوست برای چاپ…',async()=>{
+      let h='',failed=0;
+      for(const a of imgs){
+        try{
+          let blob=null;
+          if(a.storagePath){const {data,error}=await sb.storage.from('basaeer-files').download(a.storagePath);if(error)throw error;blob=data}
+          else blob=await idbGet(a.id);
+          if(!blob)throw new Error('missing');
+          h+=`<figure style="margin:0 0 14px;break-inside:avoid;text-align:center"><img src="${await blobToDataUrl(blob)}" alt="" style="max-width:100%;max-height:230mm;object-fit:contain;border:1px solid #d6e3e0;border-radius:6px"><figcaption style="font-size:10px;color:#5d716d;margin-top:4px">${esc(a.name)} · نسخه ${faNum(a.version||1)}</figcaption></figure>`;
+        }catch(e){failed++;console.error('print image failed',a.name,e)}
+      }
+      if(h) window.__finImgs=`<section class="sec" style="margin-top:14px"><h3>تصاویر پیوست</h3>${h}</section>`;
+      if(failed) toast(faNum(failed)+' تصویر برای چاپ دریافت نشد.');
+    });
+  }
+  try{printRecordCore(k,id)}finally{window.__finImgs=''}
+}
+(function(){const st=document.createElement('style');st.textContent='#busyOv{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}#busyOv.show{display:flex}#busyOv .bx{background:var(--card,#fff);color:inherit;padding:22px 28px;border-radius:16px;display:grid;gap:10px;justify-items:center;text-align:center;max-width:min(360px,90vw);border:1px solid rgb(var(--a2)/.4)}#busyOv .sp{width:38px;height:38px;border-radius:50%;border:4px solid rgb(var(--a2)/.25);border-top-color:rgb(var(--a2));animation:busyspin .8s linear infinite}#busyOv small{opacity:.65}@keyframes busyspin{to{transform:rotate(360deg)}}';document.head.appendChild(st)})();
+</script>
 </body>
+
 </html>
