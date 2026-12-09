@@ -997,7 +997,34 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-</head>
+<style>
+/* ===== Ambient Mode + Command Palette ===== */
+#ambBtn{position:fixed;left:14px;bottom:14px;z-index:60;padding:7px 12px;border-radius:10px;border:1px solid rgb(var(--a2)/.4);background:var(--card,#fff);color:inherit;font:inherit;font-size:12px;cursor:pointer;opacity:.85}
+#ambBtn:hover{opacity:1}
+#cmdk{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;padding:12vh 12px 0;background:rgba(0,0,0,.45)}
+#cmdk.open{display:flex}
+#cmdk .box{width:min(560px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--card,#fff);color:inherit;border-radius:14px;border:1px solid rgb(var(--a2)/.35);overflow:hidden}
+#cmdk input{border:0;border-bottom:1px solid rgb(var(--a2)/.25);padding:14px 16px;font:inherit;font-size:15px;background:transparent;color:inherit;outline:0}
+#cmdk .res{overflow:auto;overscroll-behavior:contain}
+#cmdk .res button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:right;padding:10px 16px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+#cmdk .res button:hover,#cmdk .res button.on{background:rgb(var(--a2)/.13)}
+#cmdk small{opacity:.6}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style><style>
+/* ===== پرداخت نهایی: ثبات چیدمان، اسکرول، موبایل ===== */
+html,body{overflow-x:hidden;max-width:100%}
+.stat:hover{transform:translateY(-2px)!important}
+.card{min-width:0}
+.modal{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.modal::-webkit-scrollbar{width:6px}.modal::-webkit-scrollbar-thumb{background:rgb(var(--a1)/.3);border-radius:10px}
+.tblbox{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.tbl td{overflow-wrap:anywhere}
+button,.mini,input,select,textarea{touch-action:manipulation}
+@media(max-width:680px){.mini,.nav button,button{min-height:40px}input,select,textarea{font-size:16px!important}}
+#syncStatus[data-state=error],#syncStatus[data-state=conflict]{color:#dc2626;font-weight:700}
+#syncStatus[data-state=synced]{color:#16a34a}
+#syncStatus[data-state=pending],#syncStatus[data-state=syncing]{color:#d97706}
+</style></head>
 <body class="auth-locked">
 <div id="loginGate">
   <form class="login-card" id="loginForm">
@@ -1562,7 +1589,7 @@ function uid(){return crypto.randomUUID?.()||('f'+Date.now()+Math.random().toStr
 async function attachFile(k,recordId,file,replaceOf){
   if(!requireWrite(k)) return;
   if(!file) return;
-  if(file.size>8*1024*1024){alert('حداکثر حجم هر فایل ۸ مگابایت است.');return}
+  if(file.size>8*1024*1024){toast('حداکثر حجم هر فایل ۸ مگابایت است.');return}
   const list=records(k);
   const idx=list.findIndex(x=>x.id===recordId);
   if(idx<0) return;
@@ -1694,7 +1721,7 @@ function load(){
       let old=localStorage.getItem('basaeer_council_db_v1');
       if(old){db=JSON.parse(old);localStorage.setItem(DBKEY,JSON.stringify(db))}
     }
-  }catch(e){alert('خواندن داده‌های قبلی ممکن نشد؛ از فایل پشتیبان استفاده کنید.')}
+  }catch(e){toast('خواندن داده‌های قبلی ممکن نشد؛ از فایل پشتیبان استفاده کنید.')}
   if(!db.records) db.records={};
   Object.keys(modules).forEach(k=>db.records[k]??=[]);
   if(!db.audit) db.audit=[];
@@ -1707,13 +1734,60 @@ let cloudWriteQueue=Promise.resolve();
 function setSyncState(state,detail){
   const el=document.getElementById('syncStatus');
   if(!el)return;
-  const labels={local:'ذخیره محلی',offline:'بدون اتصال',ready:'آماده همگام‌سازی',syncing:'در حال همگام‌سازی',synced:'همگام‌شده',error:'خطا در همگام‌سازی'};
+  const n=outboxLoad().length;
+  const labels={local:'ذخیره محلی',offline:'بدون اتصال',ready:'آماده همگام‌سازی',pending:'در انتظار همگام‌سازی',syncing:'در حال ذخیره',synced:'ذخیره موفق',error:'خطا در ذخیره‌سازی (برای تلاش مجدد بزنید)',conflict:'نیازمند بررسی تعارض'};
   el.dataset.state=state;
-  el.textContent=labels[state]||'وضعیت نامشخص';
+  el.textContent=(labels[state]||'وضعیت نامشخص')+((n&&state!=='synced')?' ('+n+')':'');
   el.title=detail||labels[state]||'';
+  el.style.cursor=(state==='error'||state==='pending')?'pointer':'';
 }
+/* ===== صف ارسال پایدار (Outbox): تغییرات تا موفقیت واقعی ارسال از بین نمی‌روند ===== */
+const OUTBOX_KEY='basaeer_outbox_v1';
+function outboxLoad(){try{return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]')}catch(e){return []}}
+function outboxSave(a){try{localStorage.setItem(OUTBOX_KEY,JSON.stringify(a));return true}catch(e){return false}}
+let flushing=false,retryTimer=null,retryN=0;
+function reapplyOutbox(){
+  outboxLoad().forEach(op=>{
+    if(op.kind==='settings'||!db.records[op.kind]||!op.item?.id)return;
+    const arr=db.records[op.kind],i=arr.findIndex(r=>r.id===op.item.id);
+    if(op.action==='حذف'){if(i>-1)arr.splice(i,1)}
+    else if(i>-1)arr[i]=op.item;else arr.push(op.item);
+  });
+}
+async function flushOutbox(){
+  if(flushing||!cloudSyncReady||!window.BASAAER_USER)return;
+  if(!navigator.onLine){setSyncState('offline','تغییرات در انتظار اتصال هستند');return}
+  flushing=true;
+  try{
+    let q=outboxLoad();
+    while(q.length){
+      setSyncState('syncing');
+      const op=q[0];
+      if(!op.recordDone){await persistCloud(op.action,op.kind,op.item,null);op.recordDone=true;outboxSave(q)}
+      if(op.audit){await persistCloud(null,null,null,op.audit)}
+      q.shift();outboxSave(q);
+    }
+    retryN=0;setSyncState('synced');
+  }catch(err){
+    if(err&&err.conflict){
+      const q2=outboxLoad(),bad=q2.shift();outboxSave(q2);
+      try{const c=JSON.parse(localStorage.getItem('basaeer_conflicts_v1')||'[]');c.push({at:Date.now(),op:bad});localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(c))}catch(e){}
+      setSyncState('conflict','رکورد هم‌زمان توسط کاربر دیگری تغییر کرده بود');
+      toast('این رکورد هم‌زمان توسط کاربر دیگری تغییر کرده بود؛ نسخه سرور بارگذاری شد و تغییر شما در بخش تعارض‌ها نگه‌داری شد.');
+      try{const cl=await readCloudDb();await applyCloudDb(cl);reapplyOutbox();go(current)}catch(e){}
+      flushing=false;if(outboxLoad().length)setTimeout(flushOutbox,500);return;
+    }
+    console.error('Supabase sync error:',err);
+    const denied=/row-level security|permission|42501|JWT/i.test(err?.message||err?.code||'');
+    setSyncState(denied?'conflict':'error',err?.message||'خطا در ارسال تغییرات');
+    toast(denied?'دسترسی شما برای این تغییر در سرور مجاز نیست؛ تغییر در صف مانده است.':'ارسال آنلاین ناموفق بود؛ تغییرات حفظ شده‌اند و دوباره تلاش می‌شود.');
+    clearTimeout(retryTimer);retryTimer=setTimeout(flushOutbox,Math.min(60000,2000*Math.pow(2,retryN++)));
+  }finally{flushing=false}
+}
+window.addEventListener('beforeunload',e=>{if(outboxLoad().length){e.preventDefault();e.returnValue=''}});
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='syncStatus'){retryN=0;flushOutbox()}});
 window.addEventListener('online',()=>{
-  if(cloudSyncReady)setSyncState('ready','اتصال اینترنت برقرار شد');
+  if(cloudSyncReady){setSyncState('pending','اتصال برقرار شد');flushOutbox()}
 });
 window.addEventListener('offline',()=>{
   setSyncState('offline','تغییرات جدید تا بازگشت اتصال فقط محلی ذخیره می‌شوند');
@@ -1748,7 +1822,18 @@ async function writeFullLocalDbToCloud(){
     if(ae) throw ae;
   }
 }
+const VERS={};let versionOK=true;
 async function readCloudDb(){
+  if(versionOK){
+    const t=await sb.from('basaeer_records').select('section,record_id,data,version');
+    if(!t.error){
+      const lg=await sb.from('basaeer_audit').select('data').order('id',{ascending:false}).limit(500);
+      if(lg.error) throw lg.error;
+      t.data.forEach(r=>VERS[r.section+'|'+r.record_id]=r.version);
+      return {rows:t.data,logs:lg.data||[]};
+    }
+    versionOK=false; // ستون version هنوز ساخته نشده؛ حالت سازگار قدیمی
+  }
   const [{data:rows,error:re},{data:logs,error:ae}]=await Promise.all([
     sb.from('basaeer_records').select('section,record_id,data'),
     sb.from('basaeer_audit').select('data').order('id',{ascending:false}).limit(500)
@@ -1791,13 +1876,17 @@ window.BASAAER_START_SESSION=async function(user){
   }else{
     await applyCloudDb(cloud);
   }
+  reapplyOutbox();
+  try{localStorage.setItem(DBKEY,JSON.stringify(db))}catch(e){}
   cloudSyncReady=true;
-  setSyncState(navigator.onLine?'ready':'offline');
+  setSyncState(outboxLoad().length?'pending':(navigator.onLine?'ready':'offline'));
+  flushOutbox();
   go('home');
 };
 async function persistCloud(action,kind,item,auditEntry){
   if(!cloudSyncReady || !window.BASAAER_USER) return;
-  if(action==='پاک‌سازی'){
+  if(!action){}
+  else if(action==='پاک‌سازی'){
     const {error}=await sb.from('basaeer_records').delete().gt('id',0);
     if(error) throw error;
   }else if(action==='حذف' && item?.id){
@@ -1807,8 +1896,17 @@ async function persistCloud(action,kind,item,auditEntry){
     const {error}=await sb.from('basaeer_records').upsert({section:'_settings',record_id:'main',data:db.settings||{}},{onConflict:'section,record_id'});
     if(error) throw error;
   }else if(item?.id){
-    const {error}=await sb.from('basaeer_records').upsert({section:kind,record_id:String(item.id),data:item,updated_by:window.BASAAER_USER.id},{onConflict:'section,record_id'});
-    if(error) throw error;
+    const key=kind+'|'+item.id,row={section:kind,record_id:String(item.id),data:item,updated_by:window.BASAAER_USER.id};
+    if(versionOK && VERS[key]!=null){
+      const {data:u,error}=await sb.from('basaeer_records').update({data:item,updated_by:row.updated_by}).eq('section',kind).eq('record_id',row.record_id).eq('version',VERS[key]).select('version');
+      if(error) throw error;
+      if(!u||!u.length){const e=new Error('CONFLICT');e.conflict=true;throw e}
+      VERS[key]=u[0].version;
+    }else{
+      const {data:u,error}=await sb.from('basaeer_records').upsert(row,{onConflict:'section,record_id'}).select(versionOK?'version':'record_id');
+      if(error) throw error;
+      if(versionOK&&u&&u[0]) VERS[key]=u[0].version;
+    }
   }
   if(auditEntry){const {error}=await sb.from('basaeer_audit').insert({data:auditEntry});if(error) throw error;}
 }
@@ -1833,19 +1931,11 @@ function save(action,kind,item){
     return;
   }
 
-  // Snapshot prevents later UI edits from changing a queued write.
-  const itemSnapshot=item?JSON.parse(JSON.stringify(item)):null;
-  const auditSnapshot={...auditEntry};
-  setSyncState('syncing');
-
-  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(async()=>{
-    await persistCloud(action,kind,itemSnapshot,auditSnapshot);
-    setSyncState('synced');
-  }).catch(err=>{
-    console.error('Supabase sync error:',err);
-    setSyncState('error',err?.message||'خطا در ارسال تغییرات به پایگاه داده');
-    toast('تغییر در این دستگاه ذخیره شد، اما همگام‌سازی آنلاین ناموفق بود. وضعیت اتصال و دسترسی را بررسی کنید.');
-  });
+  const q=outboxLoad();
+  q.push({oid:Date.now().toString(36)+Math.random().toString(36).slice(2,7),action,kind,item:item?JSON.parse(JSON.stringify(item)):null,audit:{...auditEntry,by:window.BASAAER_USER.id},recordDone:false});
+  if(!outboxSave(q)){toast('صف ارسال ذخیره نشد؛ فضای مرورگر پر است.');setSyncState('error','فضای مرورگر پر است');return}
+  setSyncState(navigator.onLine?'pending':'offline');
+  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(flushOutbox);
 }
 
 function records(k){return db.records[k]||[]}
@@ -2488,7 +2578,7 @@ $('#importfile').onchange=async e=>{
   try{
     let x=JSON.parse(await f.text());
     if(!x||typeof x.records!=='object'||Array.isArray(x.records)||!Object.values(x.records).every(v=>Array.isArray(v))){
-      alert('ساختار فایل پشتیبان معتبر نیست.');return;
+      toast('ساختار فایل پشتیبان معتبر نیست.');return;
     }
     if(!confirm('بازیابی، اطلاعات فعلی را جایگزین می‌کند. ادامه می‌دهید؟')) return;
     let restored={records:{},audit:Array.isArray(x.audit)?x.audit:[],settings:x.settings&&typeof x.settings==='object'?x.settings:{}};
@@ -2498,7 +2588,7 @@ $('#importfile').onchange=async e=>{
     await sb.from('basaeer_audit').delete().gt('id',0);
     await writeFullLocalDbToCloud();
     toast('بازیابی و همگام‌سازی آنلاین انجام شد');go('home');
-  }catch(err){alert('فایل پشتیبان معتبر نیست.')}
+  }catch(err){toast('فایل پشتیبان معتبر نیست.')}
   e.target.value='';
 };
 
@@ -2674,6 +2764,54 @@ document.addEventListener('click',e=>{
 
 load();
 window.BASAAER_RESTORE_SESSION();
+</script>
+<div id="cmdk"><div class="box"><input id="cmdkIn" placeholder="جست‌وجو در بخش‌ها و رکوردها…" autocomplete="off"><div class="res" id="cmdkRes"></div></div></div>
+<button id="ambBtn" type="button" title="تغییر تدریجی رنگ تأکیدی">حالت محیطی: خاموش</button>
+<script>
+(function(){
+  /* ---- Ambient Mode: خاموش / آرام / سریع ---- */
+  const KEY='basaeer_ambient',speeds={off:0,slow:.015,fast:.06},names={off:'خاموش',slow:'آرام',fast:'سریع'};
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mode='off';try{mode=localStorage.getItem(KEY)||'off'}catch(e){}
+  if(!speeds.hasOwnProperty(mode)||reduce)mode='off';
+  let h=170,raf=0,last=0;
+  const root=document.documentElement,base=['--a1','--a2','--a3'].map(k=>root.style.getPropertyValue(k));
+  function rgb(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return [f(0),f(8),f(4)].map(x=>Math.round(x*255)).join(' ')}
+  function tick(t){const dt=t-last;last=t;h=(h+speeds[mode]*dt)%360;
+    root.style.setProperty('--a1',rgb(h,70,55));root.style.setProperty('--a2',rgb(h,72,38));root.style.setProperty('--a3',rgb(h,75,30));
+    raf=requestAnimationFrame(tick)}
+  function apply(){cancelAnimationFrame(raf);const b=document.getElementById('ambBtn');b.textContent='حالت محیطی: '+names[mode];
+    if(mode==='off'){['--a1','--a2','--a3'].forEach((k,i)=>base[i]?root.style.setProperty(k,base[i]):root.style.removeProperty(k))}
+    else{last=performance.now();raf=requestAnimationFrame(tick)}
+    try{localStorage.setItem(KEY,mode)}catch(e){}}
+  document.getElementById('ambBtn').onclick=()=>{if(reduce){toast('حرکت در تنظیمات سیستم کاهش یافته است.');return}
+    mode=mode==='off'?'slow':mode==='slow'?'fast':'off';apply()};
+  apply();
+  /* ---- جست‌وجوی سراسری Ctrl+K ---- */
+  const box=document.getElementById('cmdk'),inp=document.getElementById('cmdkIn'),res=document.getElementById('cmdkRes');
+  const norm=x=>String(x||'').replace(/ي/g,'ی').replace(/ك/g,'ك'.replace('ك','ک')).toLowerCase();
+  function close(){box.classList.remove('open')}
+  function render(){
+    const q=norm(inp.value.trim()),out=[];
+    if(window.BASAAER_ROLE){
+      Object.keys(modules).forEach(k=>{
+        if(!canView(k))return;
+        if(!q||norm(modules[k].title).includes(q))out.push({t:modules[k].title,s:'بخش',f:()=>go(k)});
+        if(q)(records(k)||[]).forEach(r=>{if(out.length<40&&norm([r.title,r.code,r.owner,r.unit,r.status].join(' ')).includes(q))out.push({t:r.title||'(بدون عنوان)',s:modules[k].title,f:()=>{go(k);detail(k,r.id)}})});
+      });
+    }
+    res.innerHTML='';
+    out.slice(0,40).forEach(o=>{const b=document.createElement('button');b.innerHTML='<span></span><small></small>';b.children[0].textContent=o.t;b.children[1].textContent=o.s;b.onclick=()=>{close();o.f()};res.appendChild(b)});
+    if(!out.length)res.innerHTML='<div style="padding:14px 16px;opacity:.6">نتیجه‌ای پیدا نشد.</div>';
+  }
+  inp.addEventListener('input',render);
+  box.addEventListener('click',e=>{if(e.target===box)close()});
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!window.BASAAER_ROLE)return;box.classList.add('open');inp.value='';render();inp.focus()}
+    else if(e.key==='Escape'&&box.classList.contains('open'))close();
+    else if(e.key==='Enter'&&box.classList.contains('open')){const b=res.querySelector('button');if(b)b.click()}
+  });
+})();
 </script>
 </body>
 </html>
