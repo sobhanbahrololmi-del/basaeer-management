@@ -312,6 +312,15 @@ main{min-width:0}
   padding:10px 12px;border-bottom:1px solid var(--line);color:var(--ink);
 }
 .gdrop button:hover{background:var(--row-hover)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+  outline:2px solid var(--primary);outline-offset:2px
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;animation-duration:.01ms!important;
+    animation-iteration-count:1!important;transition-duration:.01ms!important
+  }
+}
 .gdrop small{display:block;color:var(--muted);font-size:10.5px;margin-top:2px}
 .themebtn{
   border:1px solid var(--btn-border);background:var(--btn-bg);
@@ -558,12 +567,24 @@ html[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,rgb(var(-
 }
 .modalbg.show{display:flex;opacity:1;animation:fadeIn .3s var(--ease)}
 .modal{
-  width:min(720px,100%);max-height:92vh;overflow:auto;
+  width:min(720px,100%);max-height:min(92vh,92dvh);
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-gutter:stable;
   background:var(--modal-bg);color:var(--ink);
   border:1px solid var(--line);
-  border-radius:22px;padding:28px;
+  border-radius:22px;padding:clamp(16px,3vw,28px);
   box-shadow:0 28px 70px rgb(0 0 0/.3),0 0 0 1px rgb(var(--a1)/.1);
   animation:scaleIn .35s var(--ease);
+}
+.sync-status{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--muted);padding:5px 9px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
+.sync-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.75}
+.sync-status[data-state="synced"]{color:var(--green-ink);border-color:var(--green-soft)}
+.sync-status[data-state="syncing"]{color:var(--gold-ink);border-color:var(--gold-soft)}
+.sync-status[data-state="error"],.sync-status[data-state="offline"]{color:var(--red-ink);border-color:var(--red-soft)}
+@media(max-width:640px){
+  .modalbg{align-items:flex-start;padding:10px}
+  .modal{width:100%;max-height:calc(100dvh - 20px);border-radius:16px;padding:16px}
+  .modalfoot{position:sticky;bottom:-16px;background:var(--modal-bg);padding:12px 0 2px;z-index:2}
 }
 .modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
 .modalhead h2{font-size:17px;margin:0;font-weight:800}
@@ -906,11 +927,18 @@ body.sec-ro button[onclick*="openForm"],body.sec-ro button[onclick*="triggerUplo
   }
   window.BASAAER_ACTIVATE=activate;
   window.authLogout=async function(){
-    await sb.auth.signOut();
-    window.BASAAER_ROLE=null;window.BASAAER_USER=null;
-    document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
-    const app=document.querySelector('.app');if(app)app.style.display='none';
-    document.getElementById('authTools')?.remove();gate.style.display='flex';input.value='';error.textContent='';
+    try{
+      const {error:signOutError}=await sb.auth.signOut();
+      if(signOutError) throw signOutError;
+      window.BASAAER_ROLE=null;window.BASAAER_USER=null;
+      document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
+      const app=document.querySelector('.app');if(app)app.style.display='none';
+      document.getElementById('authTools')?.remove();gate.style.display='flex';input.value='';error.textContent='';
+      setSyncState('local');
+    }catch(err){
+      console.error('Sign out failed:',err);
+      error.textContent='خروج از حساب انجام نشد: '+(err?.message||'خطای ارتباط');
+    }
   };
   /* ===== سطوح دسترسی =====
      admin   : همه‌چیز (مشاهده، ثبت، ویرایش، حذف)
@@ -1068,7 +1096,7 @@ body.sec-ro button[onclick*="openForm"],body.sec-ro button[onclick*="triggerUplo
           <label class="fxrow"><input type="checkbox" id="fxLite"><span>حالت سبک<small>انیمیشن‌ها کوتاه‌تر و سایه‌ها سبک‌تر می‌شوند؛ مناسب گوشی‌های ضعیف‌تر</small></span></label>
         </div>
       </div>
-      <span class="hide-sm">آفلاین</span>
+      <span class="sync-status" id="syncStatus" role="status" aria-live="polite">محلی</span>
       <div class="avatar" role="img" aria-label="لوگوی بصائر"></div>
     </div>
   </header>
@@ -1541,6 +1569,21 @@ function load(){
 
 const sb=window.BASAAER_SUPABASE;
 let cloudSyncReady=false;
+let cloudWriteQueue=Promise.resolve();
+function setSyncState(state,detail){
+  const el=document.getElementById('syncStatus');
+  if(!el)return;
+  const labels={local:'ذخیره محلی',offline:'بدون اتصال',ready:'آماده همگام‌سازی',syncing:'در حال همگام‌سازی',synced:'همگام‌شده',error:'خطا در همگام‌سازی'};
+  el.dataset.state=state;
+  el.textContent=labels[state]||'وضعیت نامشخص';
+  el.title=detail||labels[state]||'';
+}
+window.addEventListener('online',()=>{
+  if(cloudSyncReady)setSyncState('ready','اتصال اینترنت برقرار شد');
+});
+window.addEventListener('offline',()=>{
+  setSyncState('offline','تغییرات جدید تا بازگشت اتصال فقط محلی ذخیره می‌شوند');
+});
 function localRecordCount(){return Object.values(db.records||{}).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0)}
 function localCloudRows(){
   const rows=[];
@@ -1615,6 +1658,7 @@ window.BASAAER_START_SESSION=async function(user){
     await applyCloudDb(cloud);
   }
   cloudSyncReady=true;
+  setSyncState(navigator.onLine?'ready':'offline');
   go('home');
 };
 async function persistCloud(action,kind,item,auditEntry){
@@ -1637,13 +1681,36 @@ async function persistCloud(action,kind,item,auditEntry){
 function save(action,kind,item){
   if(['حذف','حذف پیوست','پاک‌سازی'].includes(action)||kind==='settings'){ if(!requireAdmin()) return; }
   else if(!requireWrite(kind)) return;
+
   const auditEntry={at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||''};
   db.audit.unshift(auditEntry);
   db.audit=db.audit.slice(0,500);
-  localStorage.setItem(DBKEY,JSON.stringify(db));
-  persistCloud(action,kind,item,auditEntry).catch(err=>{
+
+  try{
+    localStorage.setItem(DBKEY,JSON.stringify(db));
+  }catch(err){
+    console.error('Local persistence error:',err);
+    toast('ذخیره محلی انجام نشد؛ فضای مرورگر را بررسی کنید.');
+    return;
+  }
+
+  if(!cloudSyncReady||!window.BASAAER_USER){
+    setSyncState(navigator.onLine?'local':'offline');
+    return;
+  }
+
+  // Snapshot prevents later UI edits from changing a queued write.
+  const itemSnapshot=item?JSON.parse(JSON.stringify(item)):null;
+  const auditSnapshot={...auditEntry};
+  setSyncState('syncing');
+
+  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(async()=>{
+    await persistCloud(action,kind,itemSnapshot,auditSnapshot);
+    setSyncState('synced');
+  }).catch(err=>{
     console.error('Supabase sync error:',err);
-    toast('ذخیره آنلاین ناموفق بود؛ اتصال اینترنت و دسترسی مدیر را بررسی کنید.');
+    setSyncState('error',err?.message||'خطا در ارسال تغییرات به پایگاه داده');
+    toast('تغییر در این دستگاه ذخیره شد، اما همگام‌سازی آنلاین ناموفق بود. وضعیت اتصال و دسترسی را بررسی کنید.');
   });
 }
 
