@@ -1599,7 +1599,7 @@ function fmtSize(n){
 function uid(){return crypto.randomUUID?.()||('f'+Date.now()+Math.random().toString(16).slice(2))}
 
 /** آپلود فایل جدید روی رکورد — اگر replaceOf داده شود، نسخه قبلی بایگانی می‌شود */
-async function attachFile(k,recordId,file,replaceOf){
+async function attachFileCore(k,recordId,file,replaceOf){
   if(!requireWrite(k)) return;
   if(!file) return;
   if(file.size>8*1024*1024){toast('حداکثر حجم هر فایل ۸ مگابایت است.');return}
@@ -1641,7 +1641,7 @@ async function attachFile(k,recordId,file,replaceOf){
   toast('فایل ذخیره شد · نسخه '+version);
   detail(k,recordId);
 }
-async function downloadAttach(fid,name){
+async function downloadAttachCore(fid,name){
   let blob=null;
   const found=Object.values(db.records||{}).flat().flatMap(r=>r.attachments||[]).find(a=>a.id===fid);
   if(found?.storagePath){
@@ -1654,7 +1654,7 @@ async function downloadAttach(fid,name){
   a.href=u;a.download=name||'file';a.click();
   setTimeout(()=>URL.revokeObjectURL(u),2000);
 }
-async function deleteAttach(k,recordId,fid){
+async function deleteAttachCore(k,recordId,fid){
   if(!requireAdmin()) return;
   if(!confirm('این نسخه از فایل حذف شود؟')) return;
   const list=records(k);
@@ -2395,6 +2395,7 @@ function printRecordBody(k,r){
   html+=longF.map(f=>sec(f[1],val(f))).join('');
   const atts=(r.attachments||[]).filter(a=>!a.archived);
   if(atts.length) html+=`<section class="sec"><h3>پیوست‌ها</h3><ul>${atts.map(a=>`<li>${esc(a.name)} <small>(نسخه ${faNum(a.version||1)})</small></li>`).join('')}</ul></section>`;
+  if(k==='finance'&&window.__finImgs) html+=window.__finImgs;
   return html;
 }
 
@@ -2409,7 +2410,7 @@ setTimeout(go,3500)})()<\/script></body></html>`);
   w.document.close();
 }
 
-function printRecord(k,id){
+function printRecordCore(k,id){
   const r=records(k).find(x=>x.id===id);
   if(!r) return;
   const lay=PRINT_LAYOUT[k]||{};
@@ -2901,6 +2902,51 @@ function printFinanceReport(){
   <div class="signs"><div><b>مدیر شورا</b><small>نام، امضا و تاریخ</small></div><div><b>دبیر شورا</b><small>نام، امضا و تاریخ</small></div></div>`;
   openPrintWindow('گزارش مالی',body);
 }
+/* ===== نشانگر «در حال انجام» برای آپلود/دانلود/حذف پیوست + تصاویر پیوست در PDF مالی ===== */
+let busyN=0;
+function showBusy(text){
+  busyN++;let el=document.getElementById('busyOv');
+  if(!el){el=document.createElement('div');el.id='busyOv';el.setAttribute('role','alert');el.setAttribute('aria-live','assertive');
+    el.innerHTML='<div class="bx"><div class="sp"></div><b></b><small>لطفاً صفحه را نبندید…</small></div>';document.body.appendChild(el)}
+  el.querySelector('b').textContent=text||'در حال انجام…';el.classList.add('show');
+}
+function hideBusy(){busyN=Math.max(0,busyN-1);if(!busyN){const el=document.getElementById('busyOv');if(el)el.classList.remove('show')}}
+async function withBusy(text,fn){showBusy(text);try{return await fn()}finally{hideBusy()}}
+const fsz=n=>n>1048576?(n/1048576).toFixed(1)+' مگابایت':Math.max(1,Math.round(n/1024))+' کیلوبایت';
+async function attachFile(k,recordId,file,replaceOf){
+  if(!file) return;
+  return withBusy('در حال آپلود «'+file.name+'» ('+fsz(file.size)+')…',()=>attachFileCore(k,recordId,file,replaceOf));
+}
+async function downloadAttach(fid,name){return withBusy('در حال دریافت فایل…',()=>downloadAttachCore(fid,name))}
+async function deleteAttach(k,recordId,fid){
+  if(!requireAdmin()) return;
+  return withBusy('در حال حذف پیوست…',()=>deleteAttachCore(k,recordId,fid));
+}
+function blobToDataUrl(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
+async function printRecord(k,id){
+  if(k!=='finance') return printRecordCore(k,id);
+  const r=records(k).find(x=>x.id===id);if(!r) return;
+  const imgs=(r.attachments||[]).filter(a=>!a.archived&&/^image\//.test(a.mime||''));
+  window.__finImgs='';
+  if(imgs.length){
+    await withBusy('در حال آماده‌سازی تصاویر پیوست برای چاپ…',async()=>{
+      let h='',failed=0;
+      for(const a of imgs){
+        try{
+          let blob=null;
+          if(a.storagePath){const {data,error}=await sb.storage.from('basaeer-files').download(a.storagePath);if(error)throw error;blob=data}
+          else blob=await idbGet(a.id);
+          if(!blob)throw new Error('missing');
+          h+=`<figure style="margin:0 0 14px;break-inside:avoid;text-align:center"><img src="${await blobToDataUrl(blob)}" alt="" style="max-width:100%;max-height:230mm;object-fit:contain;border:1px solid #d6e3e0;border-radius:6px"><figcaption style="font-size:10px;color:#5d716d;margin-top:4px">${esc(a.name)} · نسخه ${faNum(a.version||1)}</figcaption></figure>`;
+        }catch(e){failed++;console.error('print image failed',a.name,e)}
+      }
+      if(h) window.__finImgs=`<section class="sec" style="margin-top:14px"><h3>تصاویر پیوست</h3>${h}</section>`;
+      if(failed) toast(faNum(failed)+' تصویر برای چاپ دریافت نشد.');
+    });
+  }
+  try{printRecordCore(k,id)}finally{window.__finImgs=''}
+}
+(function(){const st=document.createElement('style');st.textContent='#busyOv{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}#busyOv.show{display:flex}#busyOv .bx{background:var(--card,#fff);color:inherit;padding:22px 28px;border-radius:16px;display:grid;gap:10px;justify-items:center;text-align:center;max-width:min(360px,90vw);border:1px solid rgb(var(--a2)/.4)}#busyOv .sp{width:38px;height:38px;border-radius:50%;border:4px solid rgb(var(--a2)/.25);border-top-color:rgb(var(--a2));animation:busyspin .8s linear infinite}#busyOv small{opacity:.65}@keyframes busyspin{to{transform:rotate(360deg)}}';document.head.appendChild(st)})();
 </script>
 </body>
 
