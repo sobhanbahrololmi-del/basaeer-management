@@ -1675,20 +1675,24 @@ structure:{
 },
 finance:{
   title:'امور مالی',
-  desc:'دفتر ثبت پرداخت‌ها و دریافت‌ها، کنترل سقف مصوبات و گزارش مالی؛ ماده ۸ فعلاً غیرفعال است.',
+  desc:'دفتر مستقل پرداخت‌ها و دریافت‌ها، کنترل سقف مصوبات و گزارش مالی؛ ماده ۸ فعلاً غیرفعال است.',
   fields:[
-    ['title','شرح پرداخت / دریافت','text',1],
+    ['title','عنوان تراکنش','text',1],
     ['direction','نوع ثبت','select',['پرداخت','دریافت'],1],
-    ['amount','مبلغ قطعی (تومان)','money',1],
-    ['date','تاریخ پرداخت / دریافت','text',1],
-    ['category','دسته‌بندی','select',['هزینه جاری و دوره‌ای','برنامه و مناسبت','هزینه خرد و روزمره','تجهیزات و پروژه','کمک و مشارکت عمومی','کمک اعضا و خیرین','نذورات و کمک مناسبتی','درآمد برنامه','استرداد وجه','سایر'],1],
-    ['unit','واحد مرتبط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی'],1],
+    ['amount','مبلغ (تومان)','money',1],
+    ['date','تاریخ','text',1],
+    ['category','دسته هزینه','select',['هزینه جاری و دوره‌ای','برنامه و مناسبت','هزینه خرد و روزمره','تجهیزات و پروژه','سایر'],1],
+    ['incomeType','نوع درآمد','select',['کمک و مشارکت عمومی','کمک اعضا و خیرین','نذورات و کمک مناسبتی','درآمد برنامه','استرداد وجه','سایر'],1],
+    ['unit','واحد / برنامه مرتبط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی'],1],
     ['linkedDecisionId','مصوبه / مجوز مرتبط','decision'],
     ['authorityBasis','مبنای مجاز بودن پرداخت','select',['مصوبه شورا','اختیار تفویض‌شده مدیر واحد','اختیار مدیر شورا','سایر مبانی معتبر','نامشخص']],
-    ['counterparty','طرف حساب (اختیاری)','text'],
-    ['paymentMethod','روش پرداخت / دریافت','select',['نقدی','کارت‌به‌کارت','واریز بانکی','چک','درگاه پرداخت','سایر']],
+    ['payee','دریافت‌کننده وجه','text'],
+    ['source','منبع / پرداخت‌کننده درآمد','text'],
+    ['paymentMethod','روش پرداخت','select',['نقدی','کارت‌به‌کارت','واریز بانکی','چک','درگاه پرداخت','سایر']],
+    ['receiveMethod','روش دریافت','select',['نقدی','کارت‌به‌کارت','واریز بانکی','چک','درگاه پرداخت','سایر']],
     ['trackingNo','شماره پیگیری تراکنش','text'],
-    ['invoice','شماره فاکتور / رسید','text'],
+    ['invoice','شماره فاکتور / سند هزینه','text'],
+    ['receiptNo','شماره رسید دریافت','text'],
     ['purpose','توضیحات','textarea'],
     ['status','وضعیت ثبت','select',['ثبت اولیه','بررسی‌شده','نیازمند تکمیل','نیازمند تعیین‌تکلیف','نهایی‌شده'],1]
   ]
@@ -2361,7 +2365,7 @@ function detail(k,id){
   applySecMode();
   let r=records(k).find(x=>x.id===id);
   if(!r) return;
-  let fields=modules[k].fields;
+  let fields=k==='finance'?financeFieldsFor(r.direction||'پرداخت'):modules[k].fields;
   let extra='';
   if(k==='decisions'){
     extra=decisionCycle(r)+
@@ -2411,11 +2415,38 @@ function createTaskFromDecision(id){
   },50);
 }
 
-function openForm(k,id=null){
+function financeFieldsFor(direction){
+  const common=[
+    ['title',direction==='دریافت'?'عنوان درآمد':'عنوان هزینه','text',1],
+    ['amount',direction==='دریافت'?'مبلغ دریافتی (تومان)':'مبلغ پرداخت‌شده (تومان)','money',1],
+    ['date',direction==='دریافت'?'تاریخ دریافت':'تاریخ پرداخت','text',1]
+  ];
+  const unit=[['unit','واحد / برنامه مرتبط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی'],1]];
+  const tail=[['purpose','توضیحات','textarea'],['status','وضعیت ثبت','select',['ثبت اولیه','بررسی‌شده','نیازمند تکمیل','نیازمند تعیین‌تکلیف','نهایی‌شده'],1]];
+  if(direction==='دریافت') return [...common,
+    ['incomeType','نوع درآمد','select',['کمک و مشارکت عمومی','کمک اعضا و خیرین','نذورات و کمک مناسبتی','درآمد برنامه','استرداد وجه','سایر'],1],
+    ...unit,
+    ['source','منبع / پرداخت‌کننده درآمد','text'],
+    ['receiveMethod','روش دریافت','select',['نقدی','کارت‌به‌کارت','واریز بانکی','چک','درگاه پرداخت','سایر']],
+    ['trackingNo','شماره پیگیری تراکنش','text'],
+    ['receiptNo','شماره رسید دریافت','text'],...tail];
+  return [...common,
+    ['category','دسته هزینه','select',['هزینه جاری و دوره‌ای','برنامه و مناسبت','هزینه خرد و روزمره','تجهیزات و پروژه','سایر'],1],
+    ...unit,
+    ['linkedDecisionId','مصوبه / مجوز مرتبط','decision'],
+    ['authorityBasis','مبنای مجاز بودن پرداخت','select',['مصوبه شورا','اختیار تفویض‌شده مدیر واحد','اختیار مدیر شورا','سایر مبانی معتبر','نامشخص']],
+    ['payee','دریافت‌کننده وجه','text'],
+    ['paymentMethod','روش پرداخت','select',['نقدی','کارت‌به‌کارت','واریز بانکی','چک','درگاه پرداخت','سایر']],
+    ['trackingNo','شماره پیگیری تراکنش','text'],
+    ['invoice','شماره فاکتور / سند هزینه','text'],...tail];
+}
+
+function openForm(k,id=null,financeDirection=null){
   if(!requireWrite(k)) return;
   current=k;editId=id;
   let m=modules[k],r=id?records(k).find(x=>x.id===id)||{}:{};
-  $('#mtitle').textContent=(id?'ویرایش ':'ثبت ')+m.title;
+  const activeFinanceDirection=k==='finance'?(r.direction||financeDirection||'پرداخت'):null;
+  $('#mtitle').textContent=(id?'ویرایش ':'ثبت ')+(k==='finance'?(activeFinanceDirection==='دریافت'?'دریافت درآمد':'پرداخت هزینه'):m.title);
 
   // Group fields for decisions
   let html='';
@@ -2435,6 +2466,9 @@ function openForm(k,id=null){
       });
       html+=`</fieldset>`;
     });
+  }else if(k==='finance'){
+    const selected=financeFieldsFor(activeFinanceDirection);
+    html=`<input type="hidden" name="direction" value="${activeFinanceDirection}">`+selected.map(f=>fieldHtml(f,r)).join('');
   }else if(k==='guidance'){
     const groups=[
       {leg:'مشخصات گزارش',keys:['title','type','period','sent','status']},
@@ -2662,8 +2696,9 @@ function printLetterhead(docType,rows){
 
 function printRecordBody(k,r){
   const lay=PRINT_LAYOUT[k]||{};
-  const fields=modules[k].fields.filter(f=>f[0]!=='title'&&f[0]!=='status');
-  const val=f=>String(r[f[0]]??'').trim();
+  const sourceFields=k==='finance'?financeFieldsFor(r.direction||'پرداخت'):modules[k].fields;
+  const fields=sourceFields.filter(f=>f[0]!=='title'&&f[0]!=='status');
+  const val=f=>{let v=r[f[0]];if(k==='finance'&&r.direction==='دریافت'){if(f[0]==='incomeType'&&!v)v=r.category;if(f[0]==='source'&&!v)v=r.counterparty;if(f[0]==='receiveMethod'&&!v)v=r.paymentMethod;if(f[0]==='receiptNo'&&!v)v=r.invoice;}if(k==='finance'&&r.direction!=='دریافت'&&f[0]==='payee'&&!v)v=r.counterparty;if(k==='finance'&&f[0]==='amount'&&v!==undefined&&v!==''){const n=parseMoney(v);return `${fmtMoney(n)} تومان · معادل ${fmtMoney(n*10)} ریال`;}return String(v??'').trim()};
   const isLong=f=>f[2]==='textarea'||val(f).length>70;
   const shortF=fields.filter(f=>!isLong(f)&&f[0]!==lay.lead);
   let longF=fields.filter(f=>isLong(f)&&f[0]!==lay.lead&&(val(f)||f[3]));
@@ -2676,7 +2711,7 @@ function printRecordBody(k,r){
   }
   const sec=(label,v,cls='')=>`<section class="sec ${cls}"><h3>${esc(label)}</h3><div class="body">${esc(v||'—')}</div></section>`;
   let html=`<table class="info">${rows}</table>`;
-  const leadF=lay.lead&&modules[k].fields.find(f=>f[0]===lay.lead);
+  const leadF=lay.lead&&sourceFields.find(f=>f[0]===lay.lead);
   if(leadF) html=sec(lay.leadLabel||leadF[1],val(leadF),'lead')+html;
   html+=longF.map(f=>sec(f[1],val(f))).join('');
   const atts=(r.attachments||[]).filter(a=>!a.archived);
@@ -2785,7 +2820,7 @@ function financePage(){
   <div class="actions"><button class="btn soft" onclick="printFinanceReport()">خروجی PDF گزارش مالی</button><button class="btn soft" onclick="financeLedger()">دفتر کامل پرداخت و دریافت</button></div>
   <div class="notice warn finance-disabled"><strong>توجه: ماده ۸ همچنان غیرفعال است.</strong><br>این بخش صرفاً برای ثبت و گزارش‌گیری است و به‌تنهایی اختیار پرداخت یا فرایند تأیید مالی ایجاد نمی‌کند. ثبت هزینه بدون پیوند به مصوبه نیز خودبه‌خود تخلف محسوب نمی‌شود.</div></section>`;
 }
-function financeQuick(direction){openForm('finance');setTimeout(()=>{const f=document.querySelector('#recordform [name="direction"]');if(f){f.value=direction;const wrap=f.closest('.field');if(wrap)wrap.style.display='none'}},30)}
+function financeQuick(direction){openForm('finance',null,direction)}
 function financeLedger(){go('finance');setTimeout(()=>{const v=document.getElementById('tablearea');if(v)v.scrollIntoView({behavior:'smooth',block:'start'})},50)}
 
 function refPage(){
