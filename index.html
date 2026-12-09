@@ -1965,7 +1965,8 @@ window.BASAAER_START_SESSION=async function(user){
   cloudSyncReady=true;
   setSyncState(outboxLoad().length?'pending':(navigator.onLine?'ready':'offline'));
   flushOutbox();
-  go('home');
+  // پس از ورود، اگر کاربر لینک مستقیم یک بخش را باز کرده باشد همان بخش نمایش داده می‌شود.
+  go(routeKeyFromUrl());
   setTimeout(()=>{try{refreshNotif(true)}catch(e){}},800);
 };
 async function persistCloud(action,kind,item,auditEntry){
@@ -2723,8 +2724,27 @@ function limitedHome(){
   `<div class="grid quick">${keys.map(k=>`<button onclick="go('${k}')"><i>${canWrite(k)?'✎':'◉'}</i><b>${esc(modules[k].title)}</b><small>${records(k).length} مورد · ${canWrite(k)?'مشاهده، ثبت و ویرایش':'فقط مشاهده'}</small></button>`).join('')}</div>`;
 }
 
-function go(k){
+/* ===== مسیریابی SPA تک‌فایلی =====
+   هر بخش یک مسیر Hash دارد؛ بدون بارگذاری مجدد صفحه و بدون نیاز به تنظیم سرور. */
+function routeKeyFromUrl(){
+  const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''));
+  const valid=new Set(['home','units','settings','audit','followup','conflicts','calendar','finance','ref',...Object.keys(modules)]);
+  return valid.has(raw)?raw:'home';
+}
+function syncRouteFromUrl(){
+  const target=routeKeyFromUrl();
+  if(target!==current) go(target,{fromHistory:true});
+}
+window.addEventListener('popstate',syncRouteFromUrl);
+window.addEventListener('hashchange',syncRouteFromUrl);
+
+function go(k,routeOptions={}){
   if(!canView(k)){toast('شما به این بخش دسترسی ندارید');k='home'}
+  if(routeOptions.fromHistory && current===k) return;
+  const targetHash='#/'+encodeURIComponent(k);
+  if(!routeOptions.fromHistory && location.hash!==targetHash){
+    history.pushState({section:k},'',targetHash);
+  }
   current=k;
   applySecMode();
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.p===k));
