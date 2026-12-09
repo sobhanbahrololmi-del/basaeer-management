@@ -484,6 +484,7 @@ html[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,rgb(var(-
 /* ===== TABLE ===== */
 .tblbox{overflow:auto;border-radius:var(--radius)}
 .tbl{width:100%;border-collapse:collapse;min-width:720px}
+.audit-actor-col{min-width:125px;white-space:nowrap}
 .tbl th{
   text-align:right;background:var(--th-bg);
   color:var(--muted);font-size:11px;font-weight:700;padding:14px;
@@ -855,14 +856,18 @@ body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth
 .brand{flex-wrap:nowrap}
 body.auth-nodel button[onclick*="removeRecord"],body.auth-nodel button[onclick*="deleteAttach"],body.auth-nodel button[onclick*="createTaskFromDecision"],body.auth-nodel button[onclick*="resetDB"]{display:none!important}
 body.sec-ro button[onclick*="openForm"],body.sec-ro button[onclick*="triggerUpload"],body.sec-ro #recordform button[type="submit"]{display:none!important}
-#authTools{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);margin:0 10px 8px;flex-shrink:0}
-#authTools>*{flex:1;min-width:0;height:36px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:10px;font:inherit;font-size:11px;white-space:nowrap}
-.auth-role{padding:0 8px;background:rgba(13,148,136,.14);border:1px solid rgba(13,148,136,.28);color:rgb(var(--a1));font-weight:700}
-.auth-logout{border:1px solid rgb(255 255 255/.18);background:rgb(255 255 255/.06);color:#e6f7f5;padding:0 8px;cursor:pointer;margin:0}
-.auth-logout:hover{background:rgb(255 255 255/.13);border-color:rgb(var(--a1)/.5)}
-@media(max-width:900px){#authTools{width:calc(100% - 20px)}}
-#authTools .auth-password{border:1px solid rgb(var(--a1)/.38);background:rgb(var(--a1)/.12);color:rgb(var(--a1));padding:0 8px;cursor:pointer;margin:0}
-#authTools .auth-password:hover{background:rgb(var(--a1)/.2)}
+#authTools{position:relative;display:flex;align-items:center;flex:0 0 auto;min-width:0}
+.auth-account-toggle{height:36px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-solid);color:var(--ink);font:inherit;font-size:11px;font-weight:700;white-space:nowrap}
+.auth-account-toggle:hover{border-color:var(--primary);background:var(--primary-soft)}
+.auth-account-menu{display:none;position:absolute;top:calc(100% + 9px);left:0;z-index:10020;width:190px;padding:9px;gap:7px;flex-direction:column;background:var(--surface-solid);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow-lg)}
+#authTools.open .auth-account-menu{display:flex;animation:popIn .16s var(--ease)}
+.auth-account-menu>*{width:100%;min-height:36px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:9px;font:inherit;font-size:11px;white-space:nowrap}
+.auth-role{padding:0 8px;background:var(--primary-soft);border:1px solid var(--line);color:var(--primary);font-weight:700}
+.auth-account-menu .auth-password{border:1px solid rgb(var(--a1)/.38);background:rgb(var(--a1)/.12);color:var(--primary);padding:0 8px;cursor:pointer;margin:0}
+.auth-account-menu .auth-password:hover{background:var(--primary-soft)}
+.auth-account-menu .auth-logout{border:1px solid var(--line);background:var(--input-bg);color:var(--ink);padding:0 8px;cursor:pointer;margin:0}
+.auth-account-menu .auth-logout:hover{border-color:var(--primary)}
+@media(max-width:520px){.auth-account-toggle{height:34px;padding:0 8px;font-size:10px}.auth-account-menu{left:auto;right:0}}
 .account-dialog{position:fixed;inset:0;z-index:10050;background:rgba(5,15,14,.68);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:18px}
 .account-dialog.show{display:flex}
 .account-dialog-card{width:min(100%,420px);background:var(--panel,#fff);color:var(--text,#183432);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
@@ -1064,11 +1069,14 @@ html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
     gate.style.display='none';
     const app=document.querySelector('.app'); if(app) app.style.display='';
     const roleLabel=window.BASAAER_DISPLAY_NAME||({admin:'مدیر سامانه',guest:'حالت مشاهده',manager:'مدیر واحد',finance:'مدیر مالی'}[role]||'حالت مشاهده');
-    const brand=document.querySelector('.brand');
-    if(brand&&!document.getElementById('authTools')){
-      const tools=document.createElement('div');tools.id='authTools';
-      tools.innerHTML='<span class="auth-role">'+roleLabel+'</span><button type="button" class="auth-password" onclick="openPasswordDialog()">تغییر رمز</button><button type="button" class="auth-logout" onclick="authLogout()">خروج از حساب</button>';
-      brand.insertAdjacentElement('afterend',tools);
+    const topRight=document.querySelector('.topright');
+    if(topRight&&!document.getElementById('authTools')){
+      const tools=document.createElement('div');tools.id='authTools';tools.className='auth-tools';
+      tools.innerHTML='<button type="button" class="auth-account-toggle" aria-expanded="false" aria-controls="authAccountMenu">حساب کاربری ▾</button><div class="auth-account-menu" id="authAccountMenu"><span class="auth-role">'+roleLabel+'</span><button type="button" class="auth-password" onclick="openPasswordDialog()">تغییر رمز عبور</button><button type="button" class="auth-logout" onclick="authLogout()">خروج از حساب</button></div>';
+      topRight.appendChild(tools);
+      const toggle=tools.querySelector('.auth-account-toggle');
+      toggle.addEventListener('click',()=>{const open=tools.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});
+      document.addEventListener('click',e=>{if(!tools.contains(e.target)){tools.classList.remove('open');toggle.setAttribute('aria-expanded','false');}});
     }
     ensurePasswordDialog();
   }
@@ -2505,9 +2513,9 @@ function settingsPage(){
 function auditPage(){
   return head('تاریخچه تغییرات','ثبت زمان، انجام‌دهنده و نوع تغییرات')+
   `<section class="card tblbox"><table class="tbl"><thead><tr>
-    <th>زمان</th><th>انجام‌دهنده</th><th>عملیات</th><th>بخش</th><th>عنوان</th><th>شناسه</th>
+    <th>زمان</th><th class="audit-actor-col">انجام‌دهنده</th><th>عملیات</th><th>بخش</th><th>عنوان</th><th>شناسه</th>
   </tr></thead><tbody>${
-    db.audit.map(a=>`<tr><td>${esc(a.at)}</td><td>${esc(a.actor_name||'کاربر سابق')}</td><td>${esc(a.action)}</td><td>${esc(title(a.kind))}</td>
+    db.audit.map(a=>`<tr><td>${esc(a.at)}</td><td class="audit-actor-col">${esc(a.actor_name||'نام ثبت‌نشده')}</td><td>${esc(a.action)}</td><td>${esc(title(a.kind))}</td>
     <td>${esc(a.title)}</td><td style="font-size:11px">${esc(a.id)}</td></tr>`).join('')
     ||`<tr><td colspan="6">${empty()}</td></tr>`
   }</tbody></table></section>`;
