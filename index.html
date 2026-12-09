@@ -1049,7 +1049,75 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 #syncStatus[data-state=error],#syncStatus[data-state=conflict]{color:#dc2626;font-weight:700}
 #syncStatus[data-state=synced]{color:#16a34a}
 #syncStatus[data-state=pending],#syncStatus[data-state=syncing]{color:#d97706}
-</style></head>
+</style>
+<style id="basaeer-upgrade-styles">
+/* گزارش تحلیلی و گردش کار */
+.feature-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.feature-toolbar select{min-width:150px}
+.analytics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.analytics-card,.feature-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius,16px);padding:15px;min-width:0;box-shadow:var(--shadow-sm,0 4px 14px rgba(0,0,0,.04))}
+.analytics-card small,.feature-card small{display:block;color:var(--muted);font-size:11px}
+.analytics-card strong{display:block;font-size:25px;line-height:1.5;font-weight:800;margin:4px 0}
+.analytics-card .hint{font-size:10px;color:var(--muted)}
+.analytics-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.analytics-bars{display:grid;gap:12px;padding:5px 0}
+.analytics-bar{display:grid;grid-template-columns:minmax(78px,auto) 1fr auto;gap:9px;align-items:center;font-size:12px}
+.analytics-track{height:9px;background:var(--line);border-radius:20px;overflow:hidden}
+.analytics-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,var(--accent),var(--accent-2,var(--accent)));min-width:0}
+.analytics-empty{padding:18px;text-align:center;color:var(--muted);font-size:12px}
+.workflow-board{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;overflow:visible;padding:2px 1px 12px;align-items:start}
+.workflow-column{background:var(--soft,var(--surface));border:1px solid var(--line);border-radius:15px;padding:10px;min-height:170px}
+.workflow-column h3{font-size:13px;margin:2px 2px 10px;display:flex;align-items:center;justify-content:space-between}
+.workflow-column h3 b{font-size:11px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+.workflow-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:9px;min-width:0}
+.workflow-item strong{display:block;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+.workflow-meta{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 9px}
+.workflow-meta span{font-size:10px;color:var(--muted);background:var(--soft);padding:3px 6px;border-radius:6px}
+.workflow-controls{display:flex;gap:6px;align-items:center}
+.workflow-controls select{min-width:0;flex:1;font-size:11px!important;padding:7px}
+.workflow-controls button{white-space:nowrap}
+.btn-loading{opacity:.75;pointer-events:none}.btn-loading:before{content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-left-color:transparent;border-radius:50%;vertical-align:-2px;margin-inline-end:7px;animation:busyspin .7s linear infinite}
+.sync-status[data-state="syncing"]:before{width:10px;height:10px;border:2px solid currentColor;border-left-color:transparent;background:transparent;animation:busyspin .7s linear infinite}
+@media(max-width:900px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-panels{grid-template-columns:1fr}.workflow-board{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.analytics-card{padding:12px}.analytics-card strong{font-size:22px}.feature-toolbar{align-items:stretch}.feature-toolbar>*{flex:1}}
+</style>
+<style id="basaeer-ux-refinements">
+/* یکپارچه‌سازی ظاهر بخش‌های تازه با تم اصلی سامانه */
+.analytics-page{display:grid;gap:16px}
+.analytics-page .feature-toolbar{margin:0;padding:13px 15px;border:1px solid var(--surface-border);border-radius:16px;background:linear-gradient(115deg,rgb(var(--a1)/.10),var(--surface) 62%);box-shadow:var(--shadow)}
+.analytics-page .feature-toolbar label{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:12px;font-weight:700}
+.analytics-page .feature-toolbar select{border:1px solid var(--input-border);border-radius:11px;background:var(--input-bg);color:var(--ink);padding:9px 12px}
+.analytics-grid{gap:14px;margin:0}
+.analytics-card{position:relative;overflow:hidden;background:var(--surface)!important;border:1px solid var(--surface-border)!important;border-radius:var(--radius)!important;box-shadow:var(--shadow)!important;padding:17px 18px!important;transition:transform .25s var(--ease),border-color .25s,box-shadow .25s}
+.analytics-card:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,rgb(var(--a1)),rgb(var(--a2)),transparent)}
+.analytics-card:after{content:"";position:absolute;width:110px;height:110px;inset:auto -38px -60px auto;border-radius:50%;background:rgb(var(--a1)/.08);filter:blur(2px);pointer-events:none}
+.analytics-card:hover{transform:translateY(-3px);border-color:rgb(var(--a1)/.35)!important;box-shadow:var(--shadow-lg)!important}
+.analytics-card small{color:var(--muted)!important;font-weight:650}
+.analytics-card strong{color:var(--ink);background:linear-gradient(135deg,var(--ink),var(--ptext));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-size:28px!important}
+.analytics-card .hint{color:var(--muted)!important}
+.analytics-panels{gap:16px;margin:0}
+.analytics-panels>.card.panel{background:var(--surface);border:1px solid var(--surface-border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;min-width:0}
+.analytics-panels>.card.panel .panelhead h2{font-size:13px;color:var(--ink)}
+.analytics-track{background:rgb(var(--a1)/.10)!important;height:10px}
+.analytics-track i{background:linear-gradient(90deg,rgb(var(--a1)),rgb(var(--a2)))!important;box-shadow:0 0 12px rgb(var(--a1)/.18)}
+.analytics-empty{border:1px dashed var(--surface-border);border-radius:12px;background:rgb(var(--a1)/.035)}
+.analytics-page .footnote{margin:0;padding:12px 14px;border-radius:13px;background:rgb(var(--a1)/.06);border:1px solid var(--surface-border);color:var(--muted)}
+
+.followup-panels{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px}
+.followup-panels>.card{min-width:0;margin:0}
+.workflow-board{grid-template-columns:minmax(0,1fr)!important;overflow:visible!important;gap:16px!important}
+.workflow-column{min-height:0;background:linear-gradient(115deg,rgb(var(--a1)/.055),var(--surface));border-color:var(--surface-border);box-shadow:var(--shadow-sm,0 3px 12px rgb(0 0 0/.04));padding:14px}
+.workflow-column h3{padding:2px 3px 10px;border-bottom:1px solid var(--line);margin-bottom:12px;color:var(--ink)}
+.workflow-item{border-color:var(--surface-border);box-shadow:0 3px 12px rgb(0 0 0/.035);transition:transform .2s,border-color .2s,box-shadow .2s}
+.workflow-item:hover{transform:translateY(-2px);border-color:rgb(var(--a1)/.35);box-shadow:var(--shadow)}
+@media(max-width:680px){
+ .analytics-grid{gap:9px}
+ .analytics-card{padding:13px!important}
+ .analytics-card strong{font-size:23px!important}
+}
+</style>
+
+</head>
 <body class="auth-locked">
 <div id="loginGate">
   <form class="login-card" id="loginForm">
@@ -1168,7 +1236,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   window.canView=function(k){
     const r=window.BASAAER_ROLE;
     if(r==='admin'||r==='guest') return true;
-    if(k==='home') return true;
+    if(k==='home'||['analytics','workflow'].includes(k)) return true;
     if(r==='manager'||r==='finance') return allowedWrite().concat(MGR_VIEW_ONLY).includes(k);
     return false;
   };
@@ -1210,12 +1278,13 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
     if(authError){error.textContent=loginType==='guest'?'ورود مهمان ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';input.select();return}
     try{
+      if(window.showBusy)window.showBusy('در حال دریافت اطلاعات سامانه…');
       await window.BASAAER_START_SESSION(data.user);
       activate(window.BASAAER_ROLE,data.user);
     }catch(err){
       await sb.auth.signOut();
       error.textContent=err?.message||'اتصال به اطلاعات سامانه انجام نشد.';
-    }
+    }finally{if(window.hideBusy)window.hideBusy()}
   });
   window.BASAAER_RESTORE_SESSION=async function(){
     const {data}=await sb.auth.getSession();
@@ -1274,6 +1343,13 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       <button data-p="structure"><span>▤</span>اسناد ساختاری</button>
       <button data-p="finance"><span>◈</span>امور مالی</button>
       <button data-p="incidents"><span>!</span>رخدادها و تصمیم فوری</button>
+    </div>
+  </div>
+  <div class="navgroup">
+    <label>تحلیل و ابزارهای هوشمند</label>
+    <div class="nav">
+      <button data-p="analytics"><span>▥</span>گزارش تحلیلی</button>
+      <button data-p="workflow"><span>⇢</span>گردش کار</button>
     </div>
   </div>
   <div class="navgroup">
@@ -1349,7 +1425,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <form id="recordform">
       <div id="fields" class="formgrid"></div>
       <div class="modalfoot">
-        <button class="btn primary" type="submit">ذخیره اطلاعات</button>
+        <button class="btn primary" id="recordSubmitBtn" type="submit">ذخیره اطلاعات</button>
         <button class="btn" type="button" id="cancel">انصراف</button>
       </div>
     </form>
@@ -2070,6 +2146,84 @@ function table(k,arr){
   </tr>`).join('')}</tbody></table></section>`;
 }
 
+/* ===== ابزارهای توسعه‌یافته بصائر ===== */
+let analyticsRange='90';
+const ANALYTICS_MODULES=['meetings','proposals','decisions','disputes','reports','requests','guidance','finance','incidents','tasks','calendar','cases','archive','structure'];
+function analyticsRecords(){
+  const cutoff=analyticsRange==='all'?0:Date.now()-Number(analyticsRange)*86400000;
+  return ANALYTICS_MODULES.filter(k=>canView(k)).flatMap(k=>records(k).map(r=>({...r,_kind:k})))
+    .filter(r=>!cutoff||!r.updatedAt||Number(r.updatedAt)>=cutoff);
+}
+function analyticsBar(label,value,max){
+  const pct=max?Math.round(value/max*100):0;
+  return `<div class="analytics-bar"><span>${esc(label)}</span><div class="analytics-track"><i style="width:${pct}%"></i></div><b>${faNum(value)}</b></div>`;
+}
+function analyticsPage(){
+  const data=analyticsRecords(),all=ANALYTICS_MODULES.filter(k=>canView(k)).flatMap(k=>records(k).map(r=>({...r,_kind:k})));
+  const decisions=all.filter(r=>r._kind==='decisions'),tasks=all.filter(r=>r._kind==='tasks'),meetings=all.filter(r=>r._kind==='meetings'),reports=all.filter(r=>r._kind==='reports');
+  const closed=decisions.filter(r=>['بسته','لغوشده'].includes(r.status)).length;
+  const overdue=decisions.filter(r=>r.status==='معوق').length+tasks.filter(r=>r.status==='معوق').length;
+  const active=decisions.filter(r=>!['بسته','لغوشده'].includes(r.status)).length;
+  const kinds=ANALYTICS_MODULES.filter(k=>canView(k)).map(k=>({k,n:data.filter(r=>r._kind===k).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+  const maxKind=Math.max(1,...kinds.map(x=>x.n));
+  const statuses={};
+  data.forEach(r=>{const st=r.status||r.state;if(st)statuses[st]=(statuses[st]||0)+1});
+  const statusRows=Object.entries(statuses).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const maxStatus=Math.max(1,...statusRows.map(x=>x[1]));
+  const months=[];const now=new Date();
+  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const key=d.getFullYear()+'-'+d.getMonth();const label=d.toLocaleDateString('fa-IR',{month:'short'});const count=all.filter(r=>{const t=Number(r.updatedAt||0);if(!t)return false;const x=new Date(t);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth()}).length;months.push({label,count,key})}
+  const maxMonth=Math.max(1,...months.map(x=>x.count));
+  const rangeLabel=analyticsRange==='all'?'تمام سوابق':analyticsRange==='30'?'۳۰ روز اخیر':analyticsRange==='90'?'۹۰ روز اخیر':'یک سال اخیر';
+  return head('گزارش تحلیلی','تحلیل داده‌های ثبت‌شده در سامانه؛ بدون برآورد یا امتیازدهی غیرمستند')+
+    `<div class="analytics-page"><div class="feature-toolbar"><label>بازه تحلیل <select id="analyticsRange" onchange="analyticsRange=this.value;go('analytics')"><option value="30" ${analyticsRange==='30'?'selected':''}>۳۰ روز اخیر</option><option value="90" ${analyticsRange==='90'?'selected':''}>۹۰ روز اخیر</option><option value="365" ${analyticsRange==='365'?'selected':''}>یک سال اخیر</option><option value="all" ${analyticsRange==='all'?'selected':''}>تمام سوابق</option></select></label><button class="btn soft" onclick="printAnalytics()">چاپ گزارش</button></div>
+    <div class="analytics-grid">
+      <div class="analytics-card"><small>کل رکوردهای این بازه</small><strong>${faNum(data.length)}</strong><span class="hint">${rangeLabel}</span></div>
+      <div class="analytics-card"><small>جلسات ثبت‌شده</small><strong>${faNum(meetings.length)}</strong><span class="hint">در کل سوابق: ${faNum(all.filter(r=>r._kind==='meetings').length)}</span></div>
+      <div class="analytics-card"><small>مصوبات باز</small><strong>${faNum(active)}</strong><span class="hint">بسته یا لغوشده: ${faNum(closed)}</span></div>
+      <div class="analytics-card"><small>موارد معوق</small><strong>${faNum(overdue)}</strong><span class="hint">مصوبات و کارهای پیگیری</span></div>
+    </div>
+    <div class="analytics-panels">
+      ${panel('حجم فعالیت به تفکیک بخش',kinds.length?`<div class="analytics-bars">${kinds.map(x=>analyticsBar(modules[x.k]?.title||x.k,x.n,maxKind)).join('')}</div>`:'<div class="analytics-empty">در این بازه رکوردی برای تحلیل وجود ندارد.</div>')}
+      ${panel('توزیع وضعیت رکوردها',statusRows.length?`<div class="analytics-bars">${statusRows.map(x=>analyticsBar(x[0],x[1],maxStatus)).join('')}</div>`:'<div class="analytics-empty">رکورد دارای وضعیت ثبت نشده است.</div>')}
+    </div>
+    <div class="analytics-panels">
+      ${panel('روند ثبت و به‌روزرسانی در شش ماه اخیر',`<div class="analytics-bars">${months.map(x=>analyticsBar(x.label,x.count,maxMonth)).join('')}</div><small class="muted">مبنای این نمودار زمان آخرین به‌روزرسانی رکوردهاست.</small>`)}
+      ${panel('وضعیت شاخص‌های اجرایی',`<div class="rows"><div class="row"><div><b>مصوبات بسته‌شده</b><small>از مجموع ${faNum(decisions.length)} مصوبه</small></div><b>${faNum(closed)}</b></div><div class="row"><div><b>کارهای انجام‌شده</b><small>از مجموع ${faNum(tasks.length)} کار</small></div><b>${faNum(tasks.filter(r=>r.status==='انجام‌شده').length)}</b></div><div class="row"><div><b>گزارش‌های واحدها</b><small>تعداد گزارش‌های ثبت‌شده در کل سوابق</small></div><b>${faNum(reports.length)}</b></div><div class="row"><div><b>مصوبات معوق</b><small>نیازمند پیگیری</small></div><b>${faNum(decisions.filter(r=>r.status==='معوق').length)}</b></div></div>`)}
+    </div>
+    <p class="footnote">این گزارش صرفاً شمارش و تحلیل رکوردهای قابل‌مشاهده برای حساب فعلی است. داده‌های فاقد تاریخ به‌روزرسانی در نمودار روند ماهانه لحاظ نمی‌شوند و هیچ امتیاز عملکردی برای واحدها محاسبه نمی‌شود.</p></div>`;
+}
+function printAnalytics(){
+  const data=analyticsRecords(),counts={};data.forEach(r=>counts[modules[r._kind]?.title||r._kind]=(counts[modules[r._kind]?.title||r._kind]||0)+1);
+  const rows=Object.entries(counts).map(([k,n])=>`<tr><td>${esc(k)}</td><td>${faNum(n)}</td></tr>`).join('');
+  const body=`<h1 class="doc-title">گزارش تحلیلی سامانه بصائر</h1><p>بازه گزارش: ${analyticsRange==='all'?'تمام سوابق':analyticsRange==='30'?'۳۰ روز اخیر':analyticsRange==='90'?'۹۰ روز اخیر':'یک سال اخیر'}</p><table class="tbl"><thead><tr><th>بخش</th><th>تعداد رکورد</th></tr></thead><tbody>${rows||'<tr><td colspan="2">داده‌ای ثبت نشده است.</td></tr>'}</tbody></table><p style="margin-top:18px">این گزارش بر اساس اطلاعات ثبت‌شده و قابل‌مشاهده برای کاربر تهیه شده است.</p>`;
+  openPrintWindow('گزارش تحلیلی بصائر',body);
+}
+const WORKFLOW_KINDS=['proposals','decisions','requests','reports','tasks'];
+function workflowStage(r){
+  const s=r.status||'';
+  if(['بررسی‌شده','تحویل‌شده','انجام‌شده','بسته','مختومه','ردشده','ردشده با دلیل','لغوشده','رفع‌شده'].includes(s))return 3;
+  if(['تصویب‌شده','پذیرفته‌شده','در حال اجرا','در حال انجام','معوق','منتظر راهبری','نیازمند اصلاح'].includes(s))return 2;
+  if(['نیازمند تکمیل','آماده دستورکار','در انتظار پاسخ','ارسال‌شده','در حال بررسی'].includes(s))return 1;
+  return 0;
+}
+function workflowPage(){
+  const stages=['ثبت و آغاز','بررسی و پاسخ','تصمیم و اجرا','پایان‌یافته'];
+  const items=WORKFLOW_KINDS.filter(k=>canView(k)).flatMap(k=>records(k).map(r=>({...r,_kind:k}))).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const columns=stages.map((label,i)=>{const group=items.filter(r=>workflowStage(r)===i);return `<section class="workflow-column"><h3>${label}<b>${faNum(group.length)}</b></h3>${group.length?group.map(r=>{
+    const f=modules[r._kind].fields.find(x=>x[0]==='status');const opts=f?.[3]||[];const writable=canWrite(r._kind);
+    return `<article class="workflow-item"><strong>${esc(r.title||'بدون عنوان')}</strong><div class="workflow-meta"><span>${esc(modules[r._kind].title)}</span>${r.code?`<span>${esc(r.code)}</span>`:''}${r.owner?`<span>${esc(r.owner)}</span>`:''}${r.due?`<span>موعد: ${esc(r.due)}</span>`:''}</div><div class="workflow-controls"><select aria-label="تغییر وضعیت" ${writable?'':'disabled'} onchange="workflowSetStatus('${r._kind}','${r.id}',this.value)">${opts.map(o=>`<option value="${esc(o)}" ${r.status===o?'selected':''}>${esc(o)}</option>`).join('')}</select><button class="mini" onclick="detail('${r._kind}','${r.id}')">مشاهده</button></div></article>`;
+  }).join(''):'<div class="analytics-empty">موردی در این مرحله نیست.</div>'}</section>`}).join('');
+  return head('گردش کار','مسیر پیشرفت پیشنهادها، مصوبات، درخواست‌ها، گزارش‌ها و کارها')+
+    `<div class="feature-toolbar"><span class="muted">${faNum(items.length)} پرونده در گردش · تغییر وضعیت بر اساس دسترسی هر بخش</span><button class="btn soft" onclick="go('followup')">مشاهده موعدها و پیگیری‌ها</button></div><div class="workflow-board">${columns}</div><p class="footnote">تغییر وضعیت هر پرونده مستقیماً روی همان رکورد ذخیره و در تاریخچه فعالیت ثبت می‌شود. برای حساب‌های مشاهده‌گر، کنترل تغییر وضعیت غیرفعال است.</p>`;
+}
+function workflowSetStatus(kind,id,status){
+  if(!WORKFLOW_KINDS.includes(kind)||!canWrite(kind))return toast('اجازه تغییر وضعیت این بخش را ندارید.');
+  const item=records(kind).find(r=>String(r.id)===String(id));if(!item)return toast('پرونده پیدا نشد.');
+  const field=modules[kind].fields.find(x=>x[0]==='status');if(!field||!field[3].includes(status))return toast('وضعیت انتخاب‌شده معتبر نیست.');
+  if(item.status===status)return;
+  item.status=status;item.updatedAt=Date.now();item.updated=new Date().toLocaleString('fa-IR');
+  save('ویرایش',kind,item);toast('مرحله گردش کار به‌روزرسانی شد.');go('workflow');
+}
 function dashboard(){
   let open=records('decisions').filter(r=>!['بسته','لغوشده'].includes(r.status)).length;
   let overdue=records('decisions').filter(r=>r.status==='معوق').length;
@@ -2317,24 +2471,26 @@ function nextCode(k){
   return `${p}-${year}-${seq}`;
 }
 
-function submitRecord(e){
+async function submitRecord(e){
   e.preventDefault();
   if(!requireWrite(current)) return;
   let k=current;if(!modules[k]) return;
-  let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
-  let old=editId?records(k).find(x=>x.id===editId):null;
-  r.id=old?.id||crypto.randomUUID?.()||('id'+Date.now()+Math.random());
-  r.code=old?.code||nextCode(k);
-  r.created=old?.created||now.toLocaleString('fa-IR');
-  r.updated=now.toLocaleString('fa-IR');
-  r.updatedAt=Date.now();
-  if(old){
-    let i=records(k).findIndex(x=>x.id===old.id);
-    db.records[k][i]=r;save('ویرایش',k,r);
-  }else{
-    db.records[k].unshift(r);save('ثبت',k,r);
-  }
-  closeModal();toast('ذخیره شد · شناسه: '+(r.code||''));go(k);
+  const submit=$('#recordSubmitBtn');if(submit?.disabled)return;
+  if(submit){submit.disabled=true;submit.classList.add('btn-loading');submit.textContent='در حال ذخیره…'}
+  try{
+    let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
+    let old=editId?records(k).find(x=>x.id===editId):null;
+    r.id=old?.id||crypto.randomUUID?.()||('id'+Date.now()+Math.random());
+    r.code=old?.code||nextCode(k);
+    r.created=old?.created||now.toLocaleString('fa-IR');
+    r.updated=now.toLocaleString('fa-IR');
+    r.updatedAt=Date.now();
+    if(old){let i=records(k).findIndex(x=>x.id===old.id);db.records[k][i]=r;save('ویرایش',k,r)}
+    else{db.records[k].unshift(r);save('ثبت',k,r)}
+    if(cloudSyncReady&&navigator.onLine) await cloudWriteQueue;
+    closeModal();toast('ذخیره شد · شناسه: '+(r.code||''));go(k);
+  }catch(err){console.error('Record save failed:',err);toast('ذخیره انجام نشد؛ دوباره تلاش کنید.')}
+  finally{if(submit){submit.disabled=false;submit.classList.remove('btn-loading');submit.textContent='ذخیره اطلاعات'}}
 }
 
 async function removeRecord(k,id){
@@ -2698,7 +2854,7 @@ function resetDB(){
   go('home');
 }
 
-const labels={home:'داشبورد',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند'};
+const labels={home:'داشبورد',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
 
 function openMenu(){
   $('#side').classList.add('open');
@@ -2728,7 +2884,7 @@ function limitedHome(){
    هر بخش یک مسیر Hash دارد؛ بدون بارگذاری مجدد صفحه و بدون نیاز به تنظیم سرور. */
 function routeKeyFromUrl(){
   const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''));
-  const valid=new Set(['home','units','settings','audit','followup','conflicts','calendar','finance','ref',...Object.keys(modules)]);
+  const valid=new Set(['home','units','settings','audit','followup','conflicts','calendar','finance','ref','analytics','workflow',...Object.keys(modules)]);
   return valid.has(raw)?raw:'home';
 }
 function syncRouteFromUrl(){
@@ -2760,6 +2916,8 @@ function go(k,routeOptions={}){
     k==='calendar'?calendarPage():
     k==='finance'?financePage():
     k==='ref'?refPage():
+    k==='analytics'?analyticsPage():
+    k==='workflow'?workflowPage():
     modules[k]?listPage(k):dashboard();
   const view=$('#view');
   view.classList.remove('view-anim');
@@ -2951,7 +3109,7 @@ function refreshNotif(first){const c=classify(),n=c.overdue.length+c.soon.length
 const faPlain=n=>Number(n).toLocaleString('fa-IR',{useGrouping:false});
 const fmtJ=j=>faPlain(j.y)+'/'+faNum(String(j.m).padStart(2,'0'))+'/'+faNum(String(j.d).padStart(2,'0'));
 function fuTable(arr,t){if(!arr.length)return '<div class="empty"><b>موردی نیست.</b></div>';return `<div class="tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>موعد</th><th>فاصله</th><th>وضعیت</th><th></th></tr></thead><tbody>${arr.map(x=>{const d=x.n-t;return `<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${fmtJ(x.j)}</td><td>${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</td><td><span class="pill ${statusClass(x.st)}">${esc(x.st||'—')}</span></td><td><button class="mini" onclick="detail('${x.k}','${x.r.id}')">مشاهده</button></td></tr>`}).join('')}</tbody></table></div>`}
-function followupPage(){const c=classify();return head('مرکز پیگیری','کارها، مصوبات و موعدهای باز بر اساس نزدیکی به موعد')+`<div class="grid">${stat('معوق',faNum(c.overdue.length),'نیازمند اقدام فوری','!','')}${stat('تا ۷ روز آینده',faNum(c.soon.length),'نزدیک به موعد','◷','')}${stat('باز (دورتر)',faNum(c.later.length),'در برنامه','▤','')}${stat('تکمیل‌شده',faNum(c.done.length),'بسته یا انجام‌شده','✓','')}</div>`+panel('معوق',fuTable(c.overdue,c.t))+panel('نزدیک به موعد',fuTable(c.soon,c.t))+panel('باز و دورتر',fuTable(c.later,c.t))}
+function followupPage(){const c=classify();return head('مرکز پیگیری','کارها، مصوبات و موعدهای باز بر اساس نزدیکی به موعد')+`<div class="grid">${stat('معوق',faNum(c.overdue.length),'نیازمند اقدام فوری','!','')}${stat('تا ۷ روز آینده',faNum(c.soon.length),'نزدیک به موعد','◷','')}${stat('باز (دورتر)',faNum(c.later.length),'در برنامه','▤','')}${stat('تکمیل‌شده',faNum(c.done.length),'بسته یا انجام‌شده','✓','')}</div><div class="followup-panels">${panel('معوق',fuTable(c.overdue,c.t))}${panel('نزدیک به موعد',fuTable(c.soon,c.t))}${panel('باز و دورتر',fuTable(c.later,c.t))}</div>`}
 let calY=0,calM=0;
 function calendarPage(){const t=todayJ();if(!calY){calY=t.y;calM=t.m}return `<div id="calBox">${calGrid()}</div>`+listPage('calendar')}
 function calNav(d){calM+=d;if(calM>12){calM=1;calY++}if(calM<1){calM=12;calY--}document.getElementById('calBox').innerHTML=calGrid()}
@@ -2996,8 +3154,8 @@ function printFinanceReport(){
 let busyN=0;
 function showBusy(text){
   busyN++;let el=document.getElementById('busyOv');
-  if(!el){el=document.createElement('div');el.id='busyOv';el.setAttribute('role','alert');el.setAttribute('aria-live','assertive');
-    el.innerHTML='<div class="bx"><div class="sp"></div><b></b><small>لطفاً صفحه را نبندید…</small></div>';document.body.appendChild(el)}
+  if(!el){el=document.createElement('div');el.id='busyOv';el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+    el.innerHTML='<div class="bx"><div class="sp"></div><b></b></div>';document.body.appendChild(el)}
   el.querySelector('b').textContent=text||'در حال انجام…';el.classList.add('show');
 }
 function hideBusy(){busyN=Math.max(0,busyN-1);if(!busyN){const el=document.getElementById('busyOv');if(el)el.classList.remove('show')}}
@@ -3036,7 +3194,7 @@ async function printRecord(k,id){
   }
   try{printRecordCore(k,id)}finally{window.__finImgs=''}
 }
-(function(){const st=document.createElement('style');st.textContent='#busyOv{position:fixed;inset:0;z-index:400;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}#busyOv.show{display:flex}#busyOv .bx{background:var(--card,#fff);color:inherit;padding:22px 28px;border-radius:16px;display:grid;gap:10px;justify-items:center;text-align:center;max-width:min(360px,90vw);border:1px solid rgb(var(--a2)/.4)}#busyOv .sp{width:38px;height:38px;border-radius:50%;border:4px solid rgb(var(--a2)/.25);border-top-color:rgb(var(--a2));animation:busyspin .8s linear infinite}#busyOv small{opacity:.65}@keyframes busyspin{to{transform:rotate(360deg)}}';document.head.appendChild(st)})();
+(function(){const st=document.createElement('style');st.textContent='#busyOv{position:fixed;inset:12px 0 auto;z-index:400;display:none;align-items:center;justify-content:center;pointer-events:none;background:transparent}#busyOv.show{display:flex}#busyOv .bx{display:flex;align-items:center;gap:9px;background:var(--surface-solid);color:var(--ink);padding:8px 13px;border-radius:999px;box-shadow:0 8px 28px rgb(0 0 0/.13);border:1px solid var(--surface-border);font-size:11px;max-width:min(92vw,360px)}#busyOv .bx b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#busyOv .sp{flex:0 0 15px;width:15px;height:15px;border-radius:50%;border:2px solid rgb(var(--a1)/.2);border-top-color:rgb(var(--a1));animation:busyspin .75s linear infinite}@keyframes busyspin{to{transform:rotate(360deg)}}';document.head.appendChild(st)})();
 </script>
 </body>
 
