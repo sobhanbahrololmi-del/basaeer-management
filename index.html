@@ -1120,6 +1120,11 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 
 <style id="finance-layout-fixes">
 .finance-stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0 0 22px}
+.finance-cap-stat .finance-stat-detail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.finance-cap-stat .finance-stat-detail b{font-size:12px;color:var(--text)}
+.finance-cap-stat .finance-stat-detail.is-danger span,.finance-cap-stat .finance-stat-detail.is-danger b{color:var(--danger,#d94b4b)}
+.finance-cap-stat .finance-stat-detail.is-danger{color:var(--danger,#d94b4b)}
+
 .finance-overview{display:grid;gap:20px;margin-top:26px}
 .finance-overview .panel{margin:0}
 .finance-disabled{margin-top:2px;order:5;opacity:.92}
@@ -2975,12 +2980,16 @@ function financePage(){
   const paid=sum(payments),received=sum(receipts);
   const auth=records('decisions').filter(d=>parseMoney(d.authorizedAmount)>0&&d.status!=='لغوشده');
   const approvedTotal=auth.reduce((n,d)=>n+parseMoney(d.authorizedAmount),0),variance=paid-approvedTotal;
-  const varianceStat=variance>0
-    ?stat('عبور از سقف مصوب',fmtMoney(variance),'بیش از مجموع سقف مصوبات','⚠','danger')
-    :stat('مانده تا سقف مصوب',fmtMoney(approvedTotal-paid),variance===0?'پرداخت برابر با سقف مصوبات':'پرداخت کمتر از سقف مصوبات','✓','');
+  const capStatusTitle=variance>0?'عبور از سقف مصوب':'مانده تا سقف مصوب';
+  const capStatusAmount=variance>0?variance:approvedTotal-paid;
+  const cashBalance=received-paid;
+  const cashTitle=cashBalance<0?'کسری موجودی نقدی':cashBalance>0?'مانده وجه نقد':'تراز دریافت و پرداخت';
+  const cashClass=cashBalance<0?'danger':'';
   const authRows=auth.map(d=>{const used=sum(payments.filter(p=>p.linkedDecisionId===d.id));const cap=parseMoney(d.authorizedAmount);return `<tr><td>${esc(d.code||'—')} · ${esc(d.title||'')}</td><td>${fmtMoney(cap)} تومان</td><td>${fmtMoney(used)} تومان</td><td>${fmtMoney(cap-used)} تومان</td><td>${used>cap?'<span class="pill danger">بیش از سقف</span>':'<span class="pill">در محدوده</span>'}</td></tr>`}).join('');
   const unlinked=payments.filter(p=>!p.linkedDecisionId).length,over=auth.filter(d=>sum(payments.filter(p=>p.linkedDecisionId===d.id))>parseMoney(d.authorizedAmount)).length,missing=arr.filter(r=>!r.invoice&&!r.attachments?.length).length;
-  const stats=`<div class="grid finance-stats">${stat('جمع پرداخت قطعی',fmtMoney(paid),'تومان','↗','')}${stat('جمع دریافت قطعی',fmtMoney(received),'تومان','↙','')}${stat('جمع سقف مصوبات معتبر',fmtMoney(approvedTotal),'مجموع مبالغ مصوب · تومان','◈','')}${varianceStat}${stat('تعداد تراکنش‌ها',faNum(arr.length),'پرداخت و دریافت','▤','')}</div>`;
+  const capStat=`<div class="card stat finance-cap-stat"><div><label>سقف مصوبات معتبر</label><strong>${fmtMoney(approvedTotal)}</strong><small>مجموع مبالغ مصوب · تومان</small><div class="finance-stat-detail ${variance>0?'is-danger':''}"><span>${capStatusTitle}</span><b>${fmtMoney(capStatusAmount)} تومان</b></div></div><i>◈</i></div>`;
+  const cashStat=stat(cashTitle,fmtMoney(Math.abs(cashBalance)),'مانده دریافت پس از کسر پرداخت · تومان',cashBalance<0?'−':cashBalance>0?'＋':'＝',cashClass);
+  const stats=`<div class="grid finance-stats">${stat('جمع پرداخت قطعی',fmtMoney(paid),'تومان','↗','')}${stat('جمع دریافت قطعی',fmtMoney(received),'تومان','↙','')}${capStat}${cashStat}${stat('تعداد تراکنش‌ها',faNum(arr.length),'پرداخت و دریافت','▤','')}</div>`;
   const recent=arr.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tx=recent.length?`<div class="tblbox"><table class="tbl"><thead><tr><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${recent.map(r=>`<tr><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(moneyOf(r))}</td><td>${esc(r.unit||r.category||'—')}</td><td>${esc(r.status||'—')}</td><td><button class="mini" onclick="detail('finance','${r.id}')">جزئیات</button></td></tr>`).join('')}</tbody></table></div>`:empty('هنوز پرداخت یا دریافتی ثبت نشده است.');
   return head('امور مالی','ثبت ساده و مستقل هر پرداخت و دریافت؛ پیوند اختیاری به مصوبه و کنترل سقف مجوزها.',canWrite('finance')?`<div class="actions"><button class="btn primary" onclick="financeQuick('پرداخت')">＋ ثبت پرداخت</button><button class="btn" onclick="financeQuick('دریافت')">＋ ثبت دریافت</button></div>`:'')+
@@ -3551,10 +3560,11 @@ function printFinanceReport(){
   const payments=arr.filter(r=>r.direction==='پرداخت'||(!r.direction&&r.direction!=='درآمد / منبع')),receipts=arr.filter(r=>r.direction==='دریافت'||r.direction==='درآمد / منبع');
   const moneyOf=r=>(r.direction==='پرداخت'||r.direction==='دریافت'||r.direction==='درآمد / منبع')?parseMoney(r.amount):parseMoney(r.spentAmount);const sm=a=>a.reduce((n,r)=>n+moneyOf(r),0),paid=sm(payments),received=sm(receipts),rial=n=>fmtMoney(n*10);
   const validAuthorizations=records('decisions').filter(d=>parseMoney(d.authorizedAmount)>0&&d.status!=='لغوشده');
-  const approvedTotal=validAuthorizations.reduce((n,d)=>n+parseMoney(d.authorizedAmount),0),variance=paid-approvedTotal;
-  const varianceTitle=variance>0?'مبلغ عبور از سقف مصوب':'مانده تا سقف مصوب',varianceAmount=variance>0?variance:approvedTotal-paid;
+  const approvedTotal=validAuthorizations.reduce((n,d)=>n+parseMoney(d.authorizedAmount),0),variance=paid-approvedTotal,cashBalance=received-paid;
+  const varianceTitle=variance>0?'عبور از سقف مصوب':'مانده تا سقف مصوب',varianceAmount=variance>0?variance:approvedTotal-paid;
+  const cashTitle=cashBalance<0?'کسری موجودی نقدی':cashBalance>0?'مانده وجه نقد':'تراز دریافت و پرداخت',cashAmount=Math.abs(cashBalance);
   const body=printLetterhead('گزارش مالی',[['تعداد تراکنش‌ها',faNum(arr.length)],['تاریخ چاپ',printDate()]])+`<h1 class="doc-title">گزارش مالی شورا</h1>
-  <div class="sum"><div><small>پرداخت قطعی</small><b>${fmtMoney(paid)} تومان</b><small>معادل ${rial(paid)} ریال</small></div><div><small>دریافت قطعی</small><b>${fmtMoney(received)} تومان</b><small>معادل ${rial(received)} ریال</small></div><div><small>مجموع سقف مصوبات معتبر</small><b>${fmtMoney(approvedTotal)} تومان</b><small>معادل ${rial(approvedTotal)} ریال</small></div><div><small>${varianceTitle}</small><b>${fmtMoney(varianceAmount)} تومان</b><small>معادل ${rial(varianceAmount)} ریال</small></div></div>
+  <div class="sum"><div><small>پرداخت قطعی</small><b>${fmtMoney(paid)} تومان</b><small>معادل ${rial(paid)} ریال</small></div><div><small>دریافت قطعی</small><b>${fmtMoney(received)} تومان</b><small>معادل ${rial(received)} ریال</small></div><div><small>سقف مصوبات معتبر</small><b>${fmtMoney(approvedTotal)} تومان</b><small>${varianceTitle}: ${fmtMoney(varianceAmount)} تومان · ${rial(varianceAmount)} ریال</small></div><div><small>${cashTitle}</small><b>${fmtMoney(cashAmount)} تومان</b><small>معادل ${rial(cashAmount)} ریال</small></div></div>
   <table class="tbl"><thead><tr><th>ردیف</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>معادل (ریال)</th><th>واحد</th><th>مصوبه مرتبط</th></tr></thead><tbody>${arr.map((r,i)=>{const n=moneyOf(r);const d=records('decisions').find(x=>x.id===r.linkedDecisionId);return `<tr><td>${faNum(i+1)}</td><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(n)}</td><td>${rial(n)}</td><td>${esc(r.unit||'—')}</td><td>${esc(d?.code||d?.title||'بدون پیوند')}</td></tr>`}).join('')}</tbody></table>
   <p style="font-size:10px;margin-top:10px">تمام مبالغ در سامانه به تومان ذخیره می‌شوند. معادل ریالی در این گزارش با ضریب ثابت ۱۰ محاسبه شده است.</p>
   <div class="signs"><div><b>مدیر شورا</b><small>نام، امضا و تاریخ</small></div><div><b>دبیر شورا</b><small>نام، امضا و تاریخ</small></div></div>`;
