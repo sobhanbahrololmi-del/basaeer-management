@@ -1366,7 +1366,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <div class="nav">
       <button data-p="home" class="active"><span>⌂</span>داشبورد</button>
       <button data-p="tasks"><span>◷</span>کارها و پیگیری‌ها</button>
-      <button data-p="followup"><span>◉</span>مرکز پیگیری<b id="followBadge" style="display:none;margin-inline-start:auto;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
+      <button data-p="followup"><span>◉</span>مرکز پیگیری<b id="followBadge" class="nav-count-badge" style="display:none"></b></button>
       <button data-p="calendar"><span>▦</span>تقویم و موعدها</button>
     </div>
   </div>
@@ -1414,7 +1414,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       <button data-p="settings"><span>⚙</span>تنظیمات و پشتیبان</button>
       <button data-p="access"><span>♙</span>مدیریت دسترسی کاربران</button>
       <button data-p="conflicts"><span>⇆</span>تعارض‌های ذخیره</button>
-      <button data-p="trash"><span>♲</span>سطل بازیافت<b id="trashBadge" style="display:none;margin-inline-start:auto;background:#64748b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
+      <button data-p="trash"><span>▤</span>سطل زباله<b id="trashBadge" style="display:none;margin-inline-start:auto;background:#64748b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
       <button data-p="audit"><span>≡</span>تاریخچه تغییرات</button>
     </div>
   </div>
@@ -1610,7 +1610,7 @@ cases:{
   title:'تغییر مسئولیت‌ها',
   desc:'انتصاب، استعفا، عزل، سرپرستی، جانشینی و تحویل‌وتحول — ماده ۱۹',
   fields:[
-    ['title','عنوان پرونده و شخص','text',1],
+    ['personId','فرد مرتبط از فهرست افراد','personRef',1],
     ['kind','نوع پرونده','select',['انتصاب','استعفا','عزل','سرپرستی موقت','جانشینی','پایان دوره','تحویل‌وتحول'],1],
     ['basis','مبنای قانونی / ماده سند','text'],
     ['evaluation','ارزیابی مکتوب و فرصت اصلاح','textarea'],
@@ -2147,7 +2147,7 @@ async function persistCloud(action,kind,item,auditEntry){
 }
 function save(action,kind,item){
   if(action==='پاک‌سازی'||kind==='settings'){if(!requireAdmin())return;}
-  else if(['حذف','حذف پیوست','انتقال به سطل بازیافت'].includes(action)){if(!requireDelete(kind))return;}
+  else if(['حذف','حذف پیوست','انتقال به سطل زباله'].includes(action)){if(!requireDelete(kind))return;}
   else if(!requireWrite(kind)) return;
 
   const auditEntry={at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||'',actor_name:window.BASAAER_DISPLAY_NAME||'کاربر سامانه'};
@@ -2539,16 +2539,22 @@ function fieldHtml(f,r){
 
 const JALALI_DATE_KEYS=new Set(['date','due','notified','closed','started','sent','start','end','effective']);
 function isJalaliDateField(f){return JALALI_DATE_KEYS.has(f[0])&&f[2]==='text'}
+function personMembership(p){
+  if(p.membership)return p.membership;
+  const unit=String(p.unit||'');
+  if(unit==='راهبری')return 'عضو شورای راهبری';
+  if(['شورا','شورا و دبیرخانه','دبیرخانه'].includes(unit))return 'عضو شورای مجموعه';
+  return 'عضو واحد';
+}
 function meetingPeople(){
-  return records('people').filter(p=>{
-    if(p.status==='غیرفعال'||!p.title)return false;
-    const m=p.membership||(p.unit==='راهبری'?'عضو شورای راهبری':p.unit==='شورا'?'عضو شورای مجموعه':'عضو واحد');
-    return ['عضو شورای مجموعه','عضو شورای راهبری'].includes(m);
-  }).sort((a,b)=>{
-    const ma=a.membership||(a.unit==='راهبری'?'عضو شورای راهبری':'عضو شورای مجموعه');
-    const mb=b.membership||(b.unit==='راهبری'?'عضو شورای راهبری':'عضو شورای مجموعه');
-    return ma.localeCompare(mb,'fa')||a.title.localeCompare(b.title,'fa');
-  });
+  return records('people').filter(p=>p.status!=='غیرفعال'&&p.title&&['عضو شورای مجموعه','عضو شورای راهبری'].includes(personMembership(p)))
+    .sort((a,b)=>personMembership(a).localeCompare(personMembership(b),'fa')||a.title.localeCompare(b.title,'fa'));
+}
+function personReferenceField(r){
+  const people=records('people').filter(p=>p.title).sort((a,b)=>a.title.localeCompare(b.title,'fa'));
+  const legacy=people.find(p=>p.title===r.title);
+  const selected=r.personId||legacy?.id||'';
+  return `<select name="personId" required><option value="">انتخاب فرد از افراد و جایگاه‌ها</option>${people.map(p=>`<option value="${esc(p.id)}" ${selected===p.id?'selected':''}>${esc(p.title)}${p.position?' · '+esc(p.position):''}${p.status==='غیرفعال'?' · غیرفعال':''}</option>`).join('')}</select><small class="field-hint">فقط افرادی که در بخش «افراد و جایگاه‌ها» ثبت شده‌اند قابل انتخاب هستند.</small>`;
 }
 function meetingAttendeesField(value){
   const people=meetingPeople();
@@ -2557,10 +2563,7 @@ function meetingAttendeesField(value){
   return `<div class="meeting-roster"><div class="roster-note">فهرست بر اساس نوع عضویت سازمانی افراد فعال تنظیم شده است.</div>${['عضو شورای مجموعه','عضو شورای راهبری'].map((membership,idx)=>{const arr=people.filter(p=>(p.membership||(p.unit==='راهبری'?'عضو شورای راهبری':'عضو شورای مجموعه'))===membership);return arr.length?`<section><b>${idx?'شورای راهبری':'شورای مجموعه'}</b><div class="roster-checks">${arr.map(p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.title)}" ${chosen.includes(p.title)?'checked':''}><span>${esc(p.title)}</span></label>`).join('')}</div></section>`:''}).join('')}</div>`;
 }
 function meetingVotesField(value){
-  const people=meetingPeople();
-  if(!people.length)return `<textarea name="votes" placeholder="نتیجه رأی‌گیری را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای رأی‌گیری ساختاریافته، ابتدا افراد فعال شورا و راهبری را ثبت کنید.</small>`;
-  const old={};String(value||'').split(/\n+/).forEach(line=>{const m=line.match(/^(.+?)(?:\s+\([^)]+\))?\s*(?:—|:|：)\s*(موافق|مخالف|ممتنع|عدم رأی)$/);if(m)old[m[1].trim()]=m[2]});
-  return `<div class="meeting-roster" id="meetingVotes"><div class="roster-note">رأی هر عضو را جداگانه ثبت کنید؛ افراد فقط از شورا و راهبری نمایش داده می‌شوند.</div>${['شورا','راهبری'].map(unit=>{const arr=people.filter(p=>p.unit===unit);return arr.length?`<section><b>${unit}</b><div class="vote-rows">${arr.map((p,i)=>`<label><span>${esc(p.title)}</span><select data-vote-person="${esc(p.title)}" data-vote-unit="${unit}"><option value="">ثبت نشده</option>${['موافق','مخالف','ممتنع','عدم رأی'].map(v=>`<option ${old[p.title]===v?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')}</div></section>`:''}).join('')}</div>`;
+  return `<div class="meeting-roster"><div class="roster-note">رأی‌گیری و ثبت آرای هر موضوع را از طریق «دفتر مصوبات» انجام دهید.</div><input type="hidden" name="votes" value="${esc(value||'')}"></div>`;
 }
 function heldMeetings(){return records('meetings').filter(m=>['برگزارشده','صورت‌جلسه ناقص'].includes(m.status)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''),'fa'));}
 function decisionMeetingField(r){
@@ -2642,20 +2645,31 @@ async function submitRecord(e){
   if(submit){submit.disabled=true;submit.classList.add('btn-loading');submit.textContent='در حال ذخیره…'}
   try{
     let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
+    let old=editId?records(k).find(x=>x.id===editId):null;
     if(k==='decisions'){
       const previous=editId?records('decisions').find(x=>x.id===editId):null;
       const meeting=records('meetings').find(m=>m.id===r.meetingId);
       r.meeting=meeting?`${meeting.title||'جلسه'} · ${meeting.date||'بدون تاریخ'}`:(previous?.meeting||'');
       r.vote=decisionVoteValues()||previous?.vote||'';
     }
+    if(k==='cases'){
+      const person=records('people').find(p=>p.id===r.personId);
+      if(!person){toast('برای ثبت تغییر مسئولیت، ابتدا فرد را در بخش افراد و جایگاه‌ها ثبت و انتخاب کنید.');return}
+      r.title=person.title;
+      r.personName=person.title;
+      r.personPosition=person.position||'';
+    }
     if(k==='meetings'){
       const picks=[...e.target.querySelectorAll('input[name="meeting_attendee"]:checked')].map(x=>x.value);
-      if(e.target.querySelector('[name="meeting_attendee"]'))r.attendees=picks.join('، ');
-      const votes=[...e.target.querySelectorAll('[data-vote-person]')].filter(x=>x.value).map(x=>`${x.dataset.votePerson} (${x.dataset.voteUnit}) — ${x.value}`);
-      if(e.target.querySelector('[data-vote-person]'))r.votes=votes.join('\n');
+      if(e.target.querySelector('[name="meeting_attendee"]')){
+        const oldNames=String(old?.attendees||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
+        const selectable=new Set(meetingPeople().map(p=>p.title));
+        const preserved=oldNames.filter(name=>!selectable.has(name));
+        r.attendees=[...new Set([...preserved,...picks])].join('، ');
+      }
+      if(!r.votes&&old?.votes)r.votes=old.votes;
       delete r.meeting_attendee;
     }
-    let old=editId?records(k).find(x=>x.id===editId):null;
     if(k==='finance'&&r.direction==='پرداخت'&&r.category!=='هزینه خرد و روزمره'){
       if(!r.linkedDecisionId){toast('برای پرداخت‌های مصوبه‌دار، انتخاب مصوبه یا مجوز الزامی است.');return}
       const d=records('decisions').find(x=>x.id===r.linkedDecisionId),cap=parseMoney(d?.authorizedAmount);
@@ -2685,10 +2699,10 @@ async function removeRecord(k,id){
     save('ابطال ثبت مالی','finance',r);toast('ثبت مالی با حفظ سابقه باطل شد.');go('finance');return;
   }
   if(!requireDelete(k)) return;
-  if(!confirm('این رکورد به سطل بازیافت منتقل شود؟ تا زمان حذف دائمی قابل بازیابی است.')) return;
+  if(!confirm('این رکورد به سطل زباله منتقل شود؟ تا زمان حذف دائمی قابل بازیابی است.')) return;
   const r=records(k).find(x=>x.id===id);if(!r) return;
   r.deletedAt=Date.now();r.deletedBy=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';r.updatedAt=Date.now();
-  save('انتقال به سطل بازیافت',k,r);toast('رکورد به سطل بازیافت منتقل شد');go(k);
+  save('انتقال به سطل زباله',k,r);toast('رکورد به سطل زباله منتقل شد');go(k);
 }
 
 /* ===== خروجی چاپ / PDF — سربرگ رسمی بصائر ===== */
@@ -2993,7 +3007,7 @@ function settingsPage(){
 
 
 const ACCESS_SECTIONS=[
-  ['home','داشبورد'],['meetings','جلسات'],['proposals','پیشنهادها'],['decisions','دفتر مصوبات'],['disputes','اختلافات و ارجاع‌ها'],['reports','گزارش‌های واحدها'],['requests','درخواست‌های بین‌واحدی'],['people','افراد و جایگاه‌ها'],['cases','تغییر مسئولیت‌ها'],['guidance','گزارش به راهبری'],['evaluation','ارزیابی عملکرد'],['archive','بایگانی اسناد'],['structure','اسناد ساختاری'],['finance','امور مالی'],['incidents','رخدادها و تصمیم فوری'],['tasks','کارها و پیگیری‌ها'],['calendar','تقویم و موعدها'],['followup','مرکز پیگیری'],['units','واحدها'],['analytics','گزارش تحلیلی'],['workflow','گردش کار'],['ref','مرجع سریع سند'],['settings','تنظیمات و پشتیبان'],['conflicts','تعارض‌های ذخیره'],['trash','سطل بازیافت'],['audit','تاریخچه تغییرات']
+  ['home','داشبورد'],['meetings','جلسات'],['proposals','پیشنهادها'],['decisions','دفتر مصوبات'],['disputes','اختلافات و ارجاع‌ها'],['reports','گزارش‌های واحدها'],['requests','درخواست‌های بین‌واحدی'],['people','افراد و جایگاه‌ها'],['cases','تغییر مسئولیت‌ها'],['guidance','گزارش به راهبری'],['evaluation','ارزیابی عملکرد'],['archive','بایگانی اسناد'],['structure','اسناد ساختاری'],['finance','امور مالی'],['incidents','رخدادها و تصمیم فوری'],['tasks','کارها و پیگیری‌ها'],['calendar','تقویم و موعدها'],['followup','مرکز پیگیری'],['units','واحدها'],['analytics','گزارش تحلیلی'],['workflow','گردش کار'],['ref','مرجع سریع سند'],['settings','تنظیمات و پشتیبان'],['conflicts','تعارض‌های ذخیره'],['trash','سطل زباله'],['audit','تاریخچه تغییرات']
 ];
 let ACCESS_USERS=[],ACCESS_ROWS=[],ACCESS_SELECTED='',ACCESS_FORM={role:'viewer',display_name:'',is_active:true},ACCESS_DRAFT={};
 function accessPage(){return head('مدیریت دسترسی کاربران','کنترل مستقل مشاهده، ثبت و ویرایش، حذف و فعال‌بودن هر حساب')+`<div id="accessManager" class="card panel"><div class="empty">در حال بارگذاری حساب‌ها و مجوزها…</div></div>`}
@@ -3121,7 +3135,7 @@ function resetDB(){
   go('home');
 }
 
-const labels={home:'داشبورد',access:'مدیریت دسترسی کاربران',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل بازیافت',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
+const labels={home:'داشبورد',access:'مدیریت دسترسی کاربران',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل زباله',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
 
 function openMenu(){
   $('#side').classList.add('open');
@@ -3595,18 +3609,33 @@ async function printRecord(k,id){
 #pplSug button.on,#pplSug button:hover{background:rgb(var(--a2)/.14)}
 #pplSug small{opacity:.6;font-size:11px}
 .draft-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:9px 12px;margin-bottom:10px;border-radius:10px;background:rgb(217 119 6/.14);border:1px solid rgb(217 119 6/.4);font-size:12.5px}
+
+/* نشانگر تعداد موارد پیگیری در انتهای ردیف منو و جدا از سنجاق */
+.side .nav button[data-p="followup"] .nav-count-badge{
+  order:5; margin-inline-start:auto; margin-inline-end:2px;
+  flex:0 0 auto; min-width:20px; height:20px; padding:0 6px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:999px; background:#dc2626; color:#fff;
+  font-size:11px!important; line-height:1; font-weight:800;
+  box-shadow:0 0 0 2px var(--side,#102b2a);
+}
+.side .nav button[data-p="followup"] .pin{order:4;margin-inline-start:0}
+.side .nav button[data-p="trash"]>span{
+  color:rgb(var(--a1))!important; opacity:1!important;
+  filter:drop-shadow(0 0 5px rgb(var(--a1)/.22));
+}
 </style>
 <script>
-/* ===== سطل بازیافت ===== */
+/* ===== سطل زباله ===== */
 function trashItems(){const out=[];Object.keys(modules).forEach(k=>rawRecords(k).forEach(r=>{if(r.deletedAt)out.push({k,r})}));return out.sort((a,b)=>b.r.deletedAt-a.r.deletedAt)}
 function refreshTrashBadge(){const b=document.getElementById('trashBadge');if(!b)return;const n=trashItems().length;b.textContent=faNum(n);b.style.display=n?'':'none'}
 function trashPage(){
   const L=trashItems();
-  return head('سطل بازیافت','رکوردهای حذف‌شده تا زمانی که حذف دائمی نکنید قابل بازیابی‌اند')+(L.length?
+  return head('سطل زباله','رکوردهای حذف‌شده تا زمانی که حذف دائمی نکنید قابل بازیابی‌اند')+(L.length?
   `<section class="card tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>حذف‌کننده</th><th>زمان حذف</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${esc(x.r.deletedBy||'—')}</td><td>${new Date(x.r.deletedAt).toLocaleString('fa-IR')}</td><td>${canWrite(x.k)?`<button class="mini" onclick="trashRestore('${x.k}','${x.r.id}')">بازیابی</button>`:''} ${canDelete(x.k)?`<button class="mini" onclick="trashPurge('${x.k}','${x.r.id}')">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`
-  :`<section class="card"><div class="empty"><b>سطل بازیافت خالی است.</b></div></section>`);
+  :`<section class="card"><div class="empty"><b>سطل زباله خالی است.</b></div></section>`);
 }
-function trashRestore(k,id){if(!requireWrite(k))return;const r=rawRecords(k).find(x=>x.id===id);if(!r)return;delete r.deletedAt;delete r.deletedBy;r.updatedAt=Date.now();save('بازیابی از سطل بازیافت',k,r);toast('رکورد بازیابی شد');go('trash')}
+function trashRestore(k,id){if(!requireWrite(k))return;const r=rawRecords(k).find(x=>x.id===id);if(!r)return;delete r.deletedAt;delete r.deletedBy;r.updatedAt=Date.now();save('بازیابی از سطل زباله',k,r);toast('رکورد بازیابی شد');go('trash')}
 async function trashPurge(k,id){
   if(!requireDelete(k))return;
   if(!confirm('این رکورد و پیوست‌هایش برای همیشه حذف می‌شود و بازگشتی ندارد. ادامه می‌دهید؟'))return;
