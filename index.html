@@ -851,10 +851,8 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 #loginGate .login-error{min-height:22px;margin-top:10px;color:#dc2626;font-size:12px}
 #loginGate .login-hint{margin-top:15px;color:var(--muted,#71817f);font-size:11px}
 body.auth-locked .app,body.auth-locked .modalbg,body.auth-locked .toast{display:none!important}
-body.auth-guest button[onclick*="openForm"],body.auth-guest button[onclick*="removeRecord"],body.auth-guest button[onclick*="createTaskFromDecision"],body.auth-guest button[onclick*="triggerUpload"],body.auth-guest button[onclick*="deleteAttach"],body.auth-guest button[onclick*="resetDB"],body.auth-guest #recordform button[type="submit"]{display:none!important}
-body.auth-guest #recordform input,body.auth-guest #recordform textarea,body.auth-guest #recordform select{pointer-events:none}
+body.auth-guest .brand{flex-wrap:nowrap}
 .brand{flex-wrap:nowrap}
-body.auth-nodel button[onclick*="removeRecord"],body.auth-nodel button[onclick*="deleteAttach"],body.auth-nodel button[onclick*="createTaskFromDecision"],body.auth-nodel button[onclick*="resetDB"]{display:none!important}
 body.sec-ro button[onclick*="openForm"],body.sec-ro button[onclick*="triggerUpload"],body.sec-ro #recordform button[type="submit"]{display:none!important}
 #authTools{position:relative;display:flex;align-items:center;flex:0 0 auto;min-width:0}
 .auth-account-toggle{height:36px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-solid);color:var(--ink);font:inherit;font-size:11px;font-weight:700;white-space:nowrap}
@@ -1255,7 +1253,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     try{
       const {error:signOutError}=await sb.auth.signOut();
       if(signOutError) throw signOutError;
-      window.BASAAER_ROLE=null;window.BASAAER_USER=null;
+      window.BASAAER_ROLE=null;window.BASAAER_USER=null;window.BASAAER_IS_SUPER=false;window.BASAAER_PERMISSIONS={};
       document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
       const app=document.querySelector('.app');if(app)app.style.display='none';
       document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;gate.style.display='flex';input.value='';error.textContent='';
@@ -1265,50 +1263,61 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       error.textContent='خروج از حساب انجام نشد: '+(err?.message||'خطای ارتباط');
     }
   };
-  /* ===== سطوح دسترسی =====
-     admin   : همه‌چیز (مشاهده، ثبت، ویرایش، حذف)
-     guest   : مشاهده همه بخش‌ها، بدون تغییر (نقش viewer در دیتابیس)
-     manager : مدیران واحد — ثبت/ویرایش بدون حذف در ۳ بخش، مشاهده‌ی ۵ بخش دیگر، بقیه مخفی
-     finance : مدیر مالی — همه‌ی موارد مدیران واحد + امور مالی */
+  /* ===== دسترسی‌های پویا؛ نقش پایه + مجوز اختصاصی هر کاربر ===== */
   const MGR_WRITE=['reports','proposals','requests'];
-  const MGR_VIEW_ONLY=['people','decisions','structure','evaluation','disputes'];
-  function allowedWrite(){const r=window.BASAAER_ROLE;if(r==='manager')return MGR_WRITE;if(r==='finance')return MGR_WRITE.concat('finance');return []}
-  window.isLimitedRole=function(){return ['manager','finance'].includes(window.BASAAER_ROLE)};
-  window.canView=function(k){
-    const r=window.BASAAER_ROLE;
-    if(r==='admin'||r==='guest') return true;
-    if(k==='home'||['analytics','workflow'].includes(k)) return true;
-    if(r==='manager'||r==='finance') return allowedWrite().concat(MGR_VIEW_ONLY).includes(k);
+  window.BASAAER_PERMISSIONS=window.BASAAER_PERMISSIONS||{};
+  window.BASAAER_IS_SUPER=false;
+  function permKey(k){return k==='settings'?'_settings':k}
+  function roleDefault(role,k,action){
+    if(k==='access') return false;
+    if(action==='view'){
+      if(role==='admin'||role==='viewer') return true;
+      if(k==='home') return true;
+      if(role==='manager') return MGR_WRITE.includes(k);
+      if(role==='finance') return MGR_WRITE.concat('finance').includes(k);
+      return false;
+    }
+    if(action==='write'){
+      if(role==='admin') return true;
+      if(role==='manager') return MGR_WRITE.includes(k);
+      if(role==='finance') return MGR_WRITE.concat('finance').includes(k);
+      return false;
+    }
+    if(action==='delete') return role==='admin';
     return false;
+  }
+  window.permKey=permKey;
+  window.roleDefault=roleDefault;
+  function effectivePermission(k,action){
+    const role=window.BASAAER_ROLE;
+    if(window.BASAAER_IS_SUPER) return true;
+    const row=window.BASAAER_PERMISSIONS?.[permKey(k)];
+    const col=action==='view'?'can_view':action==='write'?'can_write':'can_delete';
+    if(row && row[col]!==null && row[col]!==undefined) return !!row[col];
+    if(action==='view' && row?.can_write===true) return true;
+    return roleDefault(role,k,action);
+  }
+  window.isLimitedRole=function(){return !['admin'].includes(window.BASAAER_ROLE)&&!window.BASAAER_IS_SUPER};
+  window.canView=function(k){
+    if(!window.BASAAER_ROLE) return false;
+    if(k==='access') return !!window.BASAAER_IS_SUPER;
+    return effectivePermission(k,'view');
   };
-  window.canWrite=function(k){
-    const r=window.BASAAER_ROLE;
-    if(r==='admin') return true;
-    return allowedWrite().includes(k);
-  };
+  window.canWrite=function(k){return !!window.BASAAER_ROLE && effectivePermission(k,'write')};
+  window.canDelete=function(k){return !!window.BASAAER_ROLE && effectivePermission(k,'delete') && window.canView(k)};
   function applyNav(){
     document.querySelectorAll('.nav button[data-p]').forEach(b=>{b.style.display=window.canView(b.dataset.p)?'':'none'});
     document.querySelectorAll('.navgroup').forEach(g=>{
       const items=[...g.querySelectorAll('.nav button')];
-      // گروه‌های مستقل مثل «حساب کاربری» دکمه ناوبری ندارند و نباید مخفی شوند.
       if(items.length) g.style.display=items.some(b=>b.style.display!=='none')?'':'none';
       else g.style.display='';
     });
   }
-  function denyMsg(txt){
-    if(typeof window.toast==='function') window.toast(txt);
-    else error.textContent=txt;
-  }
-  window.requireWrite=function(k){
-    if(window.canWrite(k)) return true;
-    denyMsg(window.BASAAER_ROLE==='guest'?'در حالت مشاهده امکان تغییر اطلاعات وجود ندارد':'شما اجازه ثبت یا ویرایش در این بخش را ندارید');
-    return false;
-  };
-  window.requireAdmin=function(){
-    if(window.BASAAER_ROLE==='admin') return true;
-    denyMsg(window.BASAAER_ROLE==='guest'?'در حالت مشاهده امکان تغییر اطلاعات وجود ندارد':'این عملیات (مثل حذف) فقط برای مدیر سامانه مجاز است');
-    return false;
-  };
+  function denyMsg(txt){if(typeof window.toast==='function')window.toast(txt);else error.textContent=txt}
+  window.requireWrite=function(k){if(window.canWrite(k))return true;denyMsg('شما اجازه ثبت یا ویرایش در این بخش را ندارید.');return false};
+  window.requireDelete=function(k){if(window.canDelete(k))return true;denyMsg('اجازه حذف در این بخش برای حساب شما فعال نیست.');return false};
+  window.requireAdmin=function(){if(window.BASAAER_ROLE==='admin'||window.BASAAER_IS_SUPER)return true;denyMsg('این عملیات فقط برای حساب‌های دارای دسترسی کامل مجاز است.');return false};
+  window.requireSuperAdmin=function(){if(window.BASAAER_IS_SUPER)return true;denyMsg('مدیریت حساب‌ها فقط در اختیار مدیر اصلی سامانه است.');return false};
   form.addEventListener('submit',async function(e){
     e.preventDefault();
     const entered=email.value.trim();
@@ -1403,6 +1412,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <div class="nav">
       <button data-p="ref"><span>☰</span>مرجع سریع سند</button>
       <button data-p="settings"><span>⚙</span>تنظیمات و پشتیبان</button>
+      <button data-p="access"><span>♙</span>مدیریت دسترسی کاربران</button>
       <button data-p="conflicts"><span>⇆</span>تعارض‌های ذخیره</button>
       <button data-p="trash"><span>🗑</span>سطل بازیافت<b id="trashBadge" style="display:none;margin-inline-start:auto;background:#64748b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
       <button data-p="audit"><span>≡</span>تاریخچه تغییرات</button>
@@ -1491,11 +1501,11 @@ meetings:{
     ['title','عنوان جلسه','text',1],
     ['date','تاریخ و ساعت','text',1],
     ['kind','نوع جلسه','select',['هفتگی','فوق‌العاده','رأی‌گیری مکتوب']],
-    ['attendees','حاضران و نمایندگان','textarea'],
+    ['attendees','حاضران و نمایندگان','attendees'],
     ['quorum','وضعیت نصاب','select',['احراز شد (بیش از نصف اعضا)','احراز نشد','بررسی نشده']],
     ['agenda','دستور جلسه','textarea'],
     ['conflicts','تعارض منافع اعلام‌شده','textarea'],
-    ['votes','نتیجه رأی‌گیری‌ها','textarea'],
+    ['votes','نتیجه رأی‌گیری‌ها','votes'],
     ['minutes','خلاصه صورت‌جلسه','textarea'],
     ['status','وضعیت','select',['برنامه‌ریزی‌شده','برگزارشده','صورت‌جلسه ناقص','لغوشده']]
   ]
@@ -1685,7 +1695,7 @@ finance:{
     ['category','دسته هزینه','select',['هزینه جاری و دوره‌ای','برنامه و مناسبت','هزینه خرد و روزمره','تجهیزات و پروژه','سایر'],1],
     ['incomeType','نوع درآمد','select',['کمک و مشارکت عمومی','کمک اعضا و خیرین','نذورات و کمک مناسبتی','درآمد برنامه','استرداد وجه','سایر'],1],
     ['unit','واحد / برنامه مرتبط','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی'],1],
-    ['linkedDecisionId','مصوبه / مجوز مرتبط','decision'],
+    ['linkedDecisionId','مصوبه / مجوز مرتبط (برای پرداخت‌های مصوبه‌دار)','decision',1],
     ['authorityBasis','مبنای مجاز بودن پرداخت','select',['مصوبه شورا','اختیار تفویض‌شده مدیر واحد','اختیار مدیر شورا','سایر مبانی معتبر','نامشخص']],
     ['payee','دریافت‌کننده وجه','text'],
     ['source','منبع / پرداخت‌کننده درآمد','text'],
@@ -1853,7 +1863,7 @@ async function downloadAttachCore(fid,name){
   setTimeout(()=>URL.revokeObjectURL(u),2000);
 }
 async function deleteAttachCore(k,recordId,fid){
-  if(!requireAdmin()) return;
+  if(!requireDelete(k)) return;
   if(!confirm('این نسخه از فایل حذف شود؟')) return;
   const list=db.records[k]||[];
   const idx=list.findIndex(x=>x.id===recordId);
@@ -1901,7 +1911,7 @@ function attachmentsHtml(k,r){
           <div class="actions">
             <button class="mini" onclick="downloadAttach('${a.id}','${esc(a.name)}')">دانلود</button>
             <button class="mini soft" onclick="triggerUpload('${k}','${r.id}','${a.id}')">نسخه جدید</button>
-            <button class="mini red" onclick="deleteAttach('${k}','${r.id}','${a.id}')">حذف</button>
+            ${canDelete(k)?`<button class="mini red" onclick="deleteAttach('${k}','${r.id}','${a.id}')">حذف</button>`:''}
           </div>
         </div>`).join('')+`</div>`;
     }
@@ -1915,7 +1925,7 @@ function attachmentsHtml(k,r){
             </div>
             <div class="actions">
               <button class="mini" onclick="downloadAttach('${a.id}','${esc(a.name)}')">دانلود</button>
-              <button class="mini red" onclick="deleteAttach('${k}','${r.id}','${a.id}')">حذف</button>
+              ${canDelete(k)?`<button class="mini red" onclick="deleteAttach('${k}','${r.id}','${a.id}')">حذف</button>`:''}
             </div>
           </div>`).join('')+`</div></details>`;
     }
@@ -2062,14 +2072,23 @@ async function applyCloudDb(cloud){
   db=next;
   localStorage.setItem(DBKEY,JSON.stringify(db));
 }
+window.addEventListener('focus',async()=>{
+  if(!window.BASAAER_USER?.id||!window.BASAAER_ROLE)return;
+  try{const {data,error}=await sb.from('basaeer_profiles').select('is_active').eq('user_id',window.BASAAER_USER.id).single();if(!error&&data?.is_active===false)await window.authLogout()}catch(e){}
+});
 window.BASAAER_START_SESSION=async function(user){
-  const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role,display_name').eq('user_id',user.id).single();
+  const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role,display_name,email,is_active').eq('user_id',user.id).single();
   if(pe||!profile) throw new Error('پروفایل کاربری پیدا نشد. اجرای ساخت جدول کاربران و ساخت حساب را بررسی کنید.');
+  if(profile.is_active===false) throw new Error('این حساب توسط مدیر سامانه غیرفعال شده است.');
   window.BASAAER_DISPLAY_NAME=profile.display_name||({admin:'مدیر سامانه',viewer:'حساب مهمان',manager:'مدیر واحد',finance:'مسئول مالی'}[profile.role]||'کاربر سامانه');
   const ROLE_MAP={admin:'admin',viewer:'guest',manager:'manager',finance:'finance'};
   if(!ROLE_MAP[profile.role]) throw new Error('نقش کاربری معتبر نیست.');
   window.BASAAER_ROLE=ROLE_MAP[profile.role];
   window.BASAAER_USER=user;
+  window.BASAAER_IS_SUPER=String(user.email||profile.email||'').toLowerCase()==='sobhanbahrololmi@gmail.com';
+  const {data:ownPerms,error:permError}=await sb.from('basaeer_permissions').select('section,can_view,can_write,can_delete').eq('user_id',user.id);
+  if(permError) throw new Error('بارگذاری سطح دسترسی حساب ناموفق بود: '+permError.message);
+  window.BASAAER_PERMISSIONS={};(ownPerms||[]).forEach(x=>window.BASAAER_PERMISSIONS[x.section]=x);
   const cloud=await readCloudDb();
   if(cloud.rows.length===0 && window.BASAAER_ROLE==='admin'){
     if(localRecordCount()>0){
@@ -2126,7 +2145,8 @@ async function persistCloud(action,kind,item,auditEntry){
   if(auditEntry){const {error}=await sb.from('basaeer_audit').insert({data:auditEntry});if(error) throw error;}
 }
 function save(action,kind,item){
-  if(['حذف','حذف پیوست','پاک‌سازی'].includes(action)||kind==='settings'){ if(!requireAdmin()) return; }
+  if(action==='پاک‌سازی'||kind==='settings'){if(!requireAdmin())return;}
+  else if(['حذف','حذف پیوست','انتقال به سطل بازیافت'].includes(action)){if(!requireDelete(kind))return;}
   else if(!requireWrite(kind)) return;
 
   const auditEntry={at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||'',actor_name:window.BASAAER_DISPLAY_NAME||'کاربر سامانه'};
@@ -2372,14 +2392,14 @@ function detail(k,id){
   if(k==='decisions'){
     extra=decisionCycle(r)+
       `<div class="actions" style="margin-bottom:14px">
-        <button class="btn soft" onclick="createTaskFromDecision('${id}')">＋ ایجاد کار پیگیری از این مصوبه</button>
+        ${canWrite('tasks')?`<button class="btn soft" onclick="createTaskFromDecision('${id}')">＋ ایجاد کار پیگیری از این مصوبه</button>`:''}
       </div>`;
   }
   let html=head(modules[k].title+' / جزئیات',`شناسه ${r.code||r.id}`,
     `<div class="actions">
       <button class="btn" onclick="go('${k}')">بازگشت</button>
       <button class="btn" onclick="printRecord('${k}','${id}')">چاپ</button>
-      ${!(k==='finance'&&r.voided)?`<button class="btn primary" onclick="openForm('${k}','${id}')">ویرایش</button>`:''}
+      ${canWrite(k)&&!(k==='finance'&&r.voided)?`<button class="btn primary" onclick="openForm('${k}','${id}')">ویرایش</button>`:''}
     </div>`)+
   `<section class="card detail">
     <h2>${esc(r.title)}</h2>
@@ -2393,7 +2413,7 @@ function detail(k,id){
     </div>
     ${attachmentsHtml(k,r)}
     <div class="actions" style="margin-top:20px">
-      <button class="btn danger" onclick="removeRecord('${k}','${id}')">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>
+      ${(k==='finance'?canWrite(k):canDelete(k))?`<button class="btn danger" onclick="removeRecord('${k}','${id}')">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>`:''}
     </div>
   </section>`;
   $('#view').innerHTML=html;
@@ -2401,7 +2421,7 @@ function detail(k,id){
 }
 
 function createTaskFromDecision(id){
-  if(!requireAdmin()) return;
+  if(!requireWrite('tasks')) return;
   let r=records('decisions').find(x=>x.id===id);
   if(!r) return;
   openForm('tasks');
@@ -2443,6 +2463,7 @@ function financeFieldsFor(direction){
     ['invoice','شماره فاکتور / سند هزینه','text'],...tail];
 }
 
+function isRequiredFormField(f){return f[2]==='select'?f[4]===1:f[3]===1}
 function openForm(k,id=null,financeDirection=null){
   if(!requireWrite(k)) return;
   current=k;editId=id;
@@ -2460,35 +2481,28 @@ function openForm(k,id=null,financeDirection=null){
       {leg:'اجرا و پیگیری',keys:['owner','due','status','evidence','closed']},
       {leg:'توضیحات',keys:['notes']}
     ];
-    groups.forEach(g=>{
-      html+=`<fieldset class="fieldset"><legend>${g.leg}</legend>`;
-      g.keys.forEach(key=>{
-        let f=m.fields.find(x=>x[0]===key);
-        if(f) html+=fieldHtml(f,r);
-      });
-      html+=`</fieldset>`;
-    });
+    const renderGroup=g=>{let out=`<fieldset class="fieldset"><legend>${g.leg}</legend>`;g.keys.forEach(key=>{let f=m.fields.find(x=>x[0]===key);if(f)out+=fieldHtml(f,r)});return out+'</fieldset>'};
+    html=renderGroup(groups[0]);
+    if(groups.length>1)html+=`<details class="form-more"><summary>اطلاعات تکمیلی مصوبه و پیگیری</summary><div class="form-more-grid">${groups.slice(1).map(renderGroup).join('')}</div></details>`;
   }else if(k==='finance'){
     const selected=financeFieldsFor(activeFinanceDirection);
-    html=`<input type="hidden" name="direction" value="${activeFinanceDirection}">`+selected.map(f=>fieldHtml(f,r)).join('');
+    const req=selected.filter(isRequiredFormField),opt=selected.filter(f=>!isRequiredFormField(f));
+    html=`<input type="hidden" name="direction" value="${activeFinanceDirection}">`+req.map(f=>fieldHtml(f,r)).join('')+(opt.length?`<details class="form-more"><summary>اطلاعات تکمیلی و جزئیات ${faNum(opt.length)} فیلد</summary><div class="form-more-grid">${opt.map(f=>fieldHtml(f,r)).join('')}</div></details>`:'');
   }else if(k==='guidance'){
     const groups=[
       {leg:'مشخصات گزارش',keys:['title','type','period','sent','status']},
       {leg:'محتوای گزارش (قالب ۵الف)',keys:['summary','decisions','pending','exec','issues','finance','needs','plan']},
       {leg:'پاسخ',keys:['reply']}
     ];
-    groups.forEach(g=>{
-      html+=`<fieldset class="fieldset"><legend>${g.leg}</legend>`;
-      g.keys.forEach(key=>{
-        let f=m.fields.find(x=>x[0]===key);
-        if(f) html+=fieldHtml(f,r);
-      });
-      html+=`</fieldset>`;
-    });
+    const renderGroup=g=>{let out=`<fieldset class="fieldset"><legend>${g.leg}</legend>`;g.keys.forEach(key=>{let f=m.fields.find(x=>x[0]===key);if(f)out+=fieldHtml(f,r)});return out+'</fieldset>'};
+    html=renderGroup(groups[0]);
+    if(groups.length>1)html+=`<details class="form-more"><summary>محتوای تکمیلی و پاسخ راهبری</summary><div class="form-more-grid">${groups.slice(1).map(renderGroup).join('')}</div></details>`;
   }else{
-    html=m.fields.map(f=>fieldHtml(f,r)).join('');
+    const req=m.fields.filter(isRequiredFormField),opt=m.fields.filter(f=>!isRequiredFormField(f));
+    html=req.map(f=>fieldHtml(f,r)).join('')+(opt.length?`<details class="form-more"><summary>اطلاعات تکمیلی و جزئیات ${faNum(opt.length)} فیلد</summary><div class="form-more-grid">${opt.map(f=>fieldHtml(f,r)).join('')}</div></details>`:'');
   }
   $('#fields').innerHTML=html;
+  if(k==='finance') bindFinanceLinkRule();
   $('#modalbg').classList.add('show');
 }
 
@@ -2498,14 +2512,44 @@ function fieldHtml(f,r){
   const req=f[2]==='select' ? f[4]===1 : f[3]===1;
   let inp=f[2]==='decision'
     ?`<select name="${f[0]}"><option value="">بدون پیوند به مصوبه</option>${records('decisions').filter(d=>!['لغوشده'].includes(d.status)).map(d=>`<option value="${esc(d.id)}" ${r[f[0]]===d.id?'selected':''}>${esc(d.code||'')} — ${esc(d.title||'مصوبه بدون عنوان')}${d.authorizedAmount?` · سقف ${fmtMoney(d.authorizedAmount)} تومان`:''}</option>`).join('')}</select>`
+    :f[2]==='attendees'?meetingAttendeesField(r[f[0]]||'')
+    :f[2]==='votes'?meetingVotesField(r[f[0]]||'')
     :f[2]==='textarea'
     ?`<textarea name="${f[0]}" ${req?'required':''}>${val}</textarea>`
     :f[2]==='select'
       ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${f[3].map(o=>`<option value="${esc(o)}" ${r[f[0]]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
       :f[2]==='money'
         ?`<input name="${f[0]}" value="${fmtMoneyStr(r[f[0]])}" inputmode="numeric" autocomplete="off" data-money="1" placeholder="مثلاً 1,000,000" ${req?'required':''}>`
+      :isJalaliDateField(f)
+        ?`<div class="jalali-input-wrap"><input name="${f[0]}" value="${val}" placeholder="۱۴۰۵/۰۹/۱۹" autocomplete="off" data-jdate="1" ${req?'required':''}><button type="button" class="jalali-open" aria-label="انتخاب تاریخ" onclick="openJalaliPicker(this)">▦</button></div>`
       :`<input name="${f[0]}" value="${val}" ${req?'required':''}>`;
-  return `<div class="field ${f[2]==='textarea'?'full':''}"><label>${esc(f[1])}${req?' <span class="req">*</span>':''}</label>${inp}</div>`;
+  const dateClass=isJalaliDateField(f)?' date-field':'';
+  const specialClass=['attendees','votes'].includes(f[2])?' full':'';
+  const dataAttr=(f[0]==='linkedDecisionId'&&current==='finance')?' data-finance-link="1"':'';
+  return `<div class="field ${f[2]==='textarea'?'full':''}${dateClass}${specialClass}"${dataAttr}><label>${esc(f[1])}${req?' <span class="req">*</span>':''}</label>${inp}</div>`;
+}
+
+
+const JALALI_DATE_KEYS=new Set(['date','due','notified','closed','started','sent','start','end','effective']);
+function isJalaliDateField(f){return JALALI_DATE_KEYS.has(f[0])&&f[2]==='text'}
+function meetingPeople(){return records('people').filter(p=>p.status!=='غیرفعال'&&p.title&&['شورا','راهبری'].includes(p.unit)).sort((a,b)=>(a.unit||'').localeCompare(b.unit||'','fa')||a.title.localeCompare(b.title,'fa'))}
+function meetingAttendeesField(value){
+  const people=meetingPeople();
+  if(!people.length)return `<textarea name="attendees" placeholder="نام حاضران را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای انتخاب از فهرست، ابتدا افراد را در واحد «شورا» یا «راهبری» ثبت کنید.</small>`;
+  const chosen=String(value||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
+  return `<div class="meeting-roster"><div class="roster-note">فهرست فقط از اعضای فعال شورا و راهبری ساخته می‌شود.</div>${['شورا','راهبری'].map(unit=>{const arr=people.filter(p=>p.unit===unit);return arr.length?`<section><b>${unit}</b><div class="roster-checks">${arr.map(p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.title)}" ${chosen.includes(p.title)?'checked':''}><span>${esc(p.title)}</span></label>`).join('')}</div></section>`:''}).join('')}</div>`;
+}
+function meetingVotesField(value){
+  const people=meetingPeople();
+  if(!people.length)return `<textarea name="votes" placeholder="نتیجه رأی‌گیری را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای رأی‌گیری ساختاریافته، ابتدا افراد فعال شورا و راهبری را ثبت کنید.</small>`;
+  const old={};String(value||'').split(/\n+/).forEach(line=>{const m=line.match(/^(.+?)(?:\s+\([^)]+\))?\s*(?:—|:|：)\s*(موافق|مخالف|ممتنع|عدم رأی)$/);if(m)old[m[1].trim()]=m[2]});
+  return `<div class="meeting-roster" id="meetingVotes"><div class="roster-note">رأی هر عضو را جداگانه ثبت کنید؛ افراد فقط از شورا و راهبری نمایش داده می‌شوند.</div>${['شورا','راهبری'].map(unit=>{const arr=people.filter(p=>p.unit===unit);return arr.length?`<section><b>${unit}</b><div class="vote-rows">${arr.map((p,i)=>`<label><span>${esc(p.title)}</span><select data-vote-person="${esc(p.title)}" data-vote-unit="${unit}"><option value="">ثبت نشده</option>${['موافق','مخالف','ممتنع','عدم رأی'].map(v=>`<option ${old[p.title]===v?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')}</div></section>`:''}).join('')}</div>`;
+}
+function bindFinanceLinkRule(){
+  const cat=document.querySelector('#recordform [name=category]'),wrap=document.querySelector('#recordform [data-finance-link]');
+  if(!cat||!wrap)return;
+  const apply=()=>{const small=cat.value==='هزینه خرد و روزمره';wrap.hidden=small;wrap.style.display=small?'none':'';const sel=wrap.querySelector('select');if(sel)sel.required=!small;};
+  cat.addEventListener('change',apply);apply();
 }
 
 function closeModal(){$('#modalbg').classList.remove('show');$('#recordform').reset();editId=null}
@@ -2566,7 +2610,19 @@ async function submitRecord(e){
   if(submit){submit.disabled=true;submit.classList.add('btn-loading');submit.textContent='در حال ذخیره…'}
   try{
     let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
+    if(k==='meetings'){
+      const picks=[...e.target.querySelectorAll('input[name="meeting_attendee"]:checked')].map(x=>x.value);
+      if(e.target.querySelector('[name="meeting_attendee"]'))r.attendees=picks.join('، ');
+      const votes=[...e.target.querySelectorAll('[data-vote-person]')].filter(x=>x.value).map(x=>`${x.dataset.votePerson} (${x.dataset.voteUnit}) — ${x.value}`);
+      if(e.target.querySelector('[data-vote-person]'))r.votes=votes.join('\n');
+      delete r.meeting_attendee;
+    }
     let old=editId?records(k).find(x=>x.id===editId):null;
+    if(k==='finance'&&r.direction==='پرداخت'&&r.category!=='هزینه خرد و روزمره'){
+      if(!r.linkedDecisionId){toast('برای پرداخت‌های مصوبه‌دار، انتخاب مصوبه یا مجوز الزامی است.');return}
+      const d=records('decisions').find(x=>x.id===r.linkedDecisionId),cap=parseMoney(d?.authorizedAmount);
+      if(cap>0){const used=records('finance').filter(x=>x.direction==='پرداخت'&&!x.voided&&x.linkedDecisionId===r.linkedDecisionId&&x.id!==old?.id).reduce((n,x)=>n+parseMoney(x.amount),0);if(used+parseMoney(r.amount)>cap&&!confirm('هشدار: مبلغ این پرداخت از سقف مصوب عبور می‌کند. آیا با ثبت آن ادامه می‌دهید؟'))return}
+    }
     r.id=old?.id||crypto.randomUUID?.()||('id'+Date.now()+Math.random());
     r.attachments=old?.attachments||[];
     r.code=old?.code||nextCode(k);
@@ -2590,7 +2646,7 @@ async function removeRecord(k,id){
     r.voided=true;r.voidReason=reason.trim();r.voidedAt=new Date().toLocaleString('fa-IR');r.status='باطل‌شده';r.updatedAt=Date.now();r.updated=new Date().toLocaleString('fa-IR');
     save('ابطال ثبت مالی','finance',r);toast('ثبت مالی با حفظ سابقه باطل شد.');go('finance');return;
   }
-  if(!requireAdmin()) return;
+  if(!requireDelete(k)) return;
   if(!confirm('این رکورد به سطل بازیافت منتقل شود؟ تا زمان حذف دائمی قابل بازیابی است.')) return;
   const r=records(k).find(x=>x.id===id);if(!r) return;
   r.deletedAt=Date.now();r.deletedBy=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';r.updatedAt=Date.now();
@@ -2810,7 +2866,7 @@ function financePage(){
   const stats=`<div class="grid finance-stats">${stat('جمع پرداخت قطعی',fmtMoney(paid),'تومان','↗','')}${stat('جمع دریافت قطعی',fmtMoney(received),'تومان','↙','')}${stat('خالص ثبت‌شده',fmtMoney(received-paid),'تومان · نه مانده حساب','◈','')}${stat('تعداد تراکنش‌ها',faNum(arr.length),'پرداخت و دریافت','▤','')}</div>`;
   const recent=arr.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tx=recent.length?`<div class="tblbox"><table class="tbl"><thead><tr><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${recent.map(r=>`<tr><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(moneyOf(r))}</td><td>${esc(r.unit||r.category||'—')}</td><td>${esc(r.status||'—')}</td><td><button class="mini" onclick="detail('finance','${r.id}')">جزئیات</button></td></tr>`).join('')}</tbody></table></div>`:empty('هنوز پرداخت یا دریافتی ثبت نشده است.');
-  return head('امور مالی','ثبت ساده و مستقل هر پرداخت و دریافت؛ پیوند اختیاری به مصوبه و کنترل سقف مجوزها.',`<div class="actions"><button class="btn primary" onclick="financeQuick('پرداخت')">＋ ثبت پرداخت</button><button class="btn" onclick="financeQuick('دریافت')">＋ ثبت دریافت</button></div>`)+
+  return head('امور مالی','ثبت ساده و مستقل هر پرداخت و دریافت؛ پیوند اختیاری به مصوبه و کنترل سقف مجوزها.',canWrite('finance')?`<div class="actions"><button class="btn primary" onclick="financeQuick('پرداخت')">＋ ثبت پرداخت</button><button class="btn" onclick="financeQuick('دریافت')">＋ ثبت دریافت</button></div>`:'')+
   `<section class="finance-overview">${stats}
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">${stat('پرداخت بدون پیوند به مصوبه',faNum(unlinked),'برای بررسی مبنای مجوز','!',unlinked?'warn':'')}${stat('مصوبات دارای عبور از سقف',faNum(over),'نیازمند تعیین‌تکلیف','⚠',over?'danger':'')}${stat('اسناد فاقد شماره رسید',faNum(missing),'در صورت نیاز تکمیل شود','▧',missing?'warn':'')}</div>
   ${panel('آخرین تراکنش‌ها',tx,`<button class="mini" onclick="go('finance')">نمایش همه</button>`)}
@@ -2897,6 +2953,77 @@ function settingsPage(){
   <button class="btn danger" style="margin-top:14px" onclick="resetDB()">پاک‌سازی کامل داده‌ها</button>`;
 }
 
+
+const ACCESS_SECTIONS=[
+  ['home','داشبورد'],['meetings','جلسات'],['proposals','پیشنهادها'],['decisions','دفتر مصوبات'],['disputes','اختلافات و ارجاع‌ها'],['reports','گزارش‌های واحدها'],['requests','درخواست‌های بین‌واحدی'],['people','افراد و جایگاه‌ها'],['cases','تغییر مسئولیت‌ها'],['guidance','گزارش به راهبری'],['evaluation','ارزیابی عملکرد'],['archive','بایگانی اسناد'],['structure','اسناد ساختاری'],['finance','امور مالی'],['incidents','رخدادها و تصمیم فوری'],['tasks','کارها و پیگیری‌ها'],['calendar','تقویم و موعدها'],['followup','مرکز پیگیری'],['units','واحدها'],['analytics','گزارش تحلیلی'],['workflow','گردش کار'],['ref','مرجع سریع سند'],['settings','تنظیمات و پشتیبان'],['conflicts','تعارض‌های ذخیره'],['trash','سطل بازیافت'],['audit','تاریخچه تغییرات']
+];
+let ACCESS_USERS=[],ACCESS_ROWS=[],ACCESS_SELECTED='',ACCESS_FORM={role:'viewer',display_name:'',is_active:true},ACCESS_DRAFT={};
+function accessPage(){return head('مدیریت دسترسی کاربران','کنترل مستقل مشاهده، ثبت و ویرایش، حذف و فعال‌بودن هر حساب')+`<div id="accessManager" class="card panel"><div class="empty">در حال بارگذاری حساب‌ها و مجوزها…</div></div>`}
+async function loadAccessAdmin(){
+  if(!requireSuperAdmin())return;
+  const host=document.getElementById('accessManager');if(!host)return;
+  try{
+    const [u,p]=await Promise.all([sb.from('basaeer_profiles').select('user_id,email,role,display_name,is_active,created_at').order('created_at'),sb.from('basaeer_permissions').select('user_id,section,can_view,can_write,can_delete')]);
+    if(u.error)throw u.error;if(p.error)throw p.error;
+    ACCESS_USERS=u.data||[];ACCESS_ROWS=p.data||[];
+    if(!ACCESS_SELECTED||!ACCESS_USERS.some(x=>x.user_id===ACCESS_SELECTED))ACCESS_SELECTED=ACCESS_USERS.find(x=>x.user_id!==window.BASAAER_USER.id)?.user_id||ACCESS_USERS[0]?.user_id||'';
+    const selected=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);ACCESS_FORM=selected?{role:selected.role,display_name:selected.display_name||'',is_active:selected.is_active!==false}:{role:'viewer',display_name:'',is_active:true};
+    renderAccessAdmin();
+  }catch(e){host.innerHTML=`<div class="notice warn">بارگذاری مدیریت دسترسی ناموفق بود: ${esc(e.message||'خطای ارتباط')}</div>`}
+}
+function accessDefault(user,section,action){
+  const role=ACCESS_FORM.role||user?.role||'viewer';
+  if(action==='view')return window.roleDefault(role,section,'view');
+  if(action==='write')return window.roleDefault(role,section,'write');
+  return window.roleDefault(role,section,'delete');
+}
+function accessCurrentValue(section,action){
+  const row=ACCESS_DRAFT[section]||ACCESS_ROWS.find(x=>x.user_id===ACCESS_SELECTED&&x.section===window.permKey(section));
+  const key=action==='view'?'can_view':action==='write'?'can_write':'can_delete';
+  if(row&&row[key]!==null&&row[key]!==undefined)return !!row[key];
+  const u=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);return accessDefault(u,section,action);
+}
+function accessToggle(section,action,value){
+  if(!ACCESS_DRAFT[section])ACCESS_DRAFT[section]={section:window.permKey(section),can_view:accessCurrentValue(section,'view'),can_write:accessCurrentValue(section,'write'),can_delete:accessCurrentValue(section,'delete')};
+  const key=action==='view'?'can_view':action==='write'?'can_write':'can_delete';ACCESS_DRAFT[section][key]=!!value;
+  if(action==='write'&&value)ACCESS_DRAFT[section].can_view=true;
+  if(action==='view'&&!value){ACCESS_DRAFT[section].can_write=false;ACCESS_DRAFT[section].can_delete=false}
+  if(action==='delete'&&value)ACCESS_DRAFT[section].can_view=true;
+  renderAccessAdmin();
+}
+function accessProfileChange(key,value){ACCESS_FORM[key]=key==='is_active'?!!value:value;if(key==='role'){ACCESS_DRAFT={};renderAccessAdmin()}}
+function renderAccessAdmin(){
+  const host=document.getElementById('accessManager');if(!host)return;
+  const user=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!user){host.innerHTML='<div class="empty">حسابی برای مدیریت پیدا نشد.</div>';return}
+  const roleLabels={admin:'دسترسی کامل',viewer:'مهمان / مشاهده',manager:'مدیر واحد',finance:'مدیر مالی'};
+  host.innerHTML=`<div class="access-head"><div><span class="eyebrow">حساب‌های ثبت‌شده</span><h2>انتخاب حساب</h2></div><span class="pill ${user.is_active===false?'red':'green'}">${user.is_active===false?'غیرفعال':'فعال'}</span></div>
+  <div class="access-user-list">${ACCESS_USERS.map(u=>`<button type="button" class="access-user ${u.user_id===ACCESS_SELECTED?'active':''}" onclick="selectAccessUser('${u.user_id}')"><b>${esc(u.display_name||u.email||'کاربر')}</b><small>${esc(u.email||'بدون ایمیل')} · ${roleLabels[u.role]||u.role}${u.is_active===false?' · غیرفعال':''}</small></button>`).join('')}</div>
+  <div class="access-profile-grid"><label>نام نمایشی<input id="accessDisplayName" value="${esc(ACCESS_FORM.display_name)}" onchange="accessProfileChange('display_name',this.value)"></label><label>نقش پایه<select id="accessRole" onchange="accessProfileChange('role',this.value)"><option value="viewer" ${ACCESS_FORM.role==='viewer'?'selected':''}>مهمان / مشاهده</option><option value="manager" ${ACCESS_FORM.role==='manager'?'selected':''}>مدیر واحد</option><option value="finance" ${ACCESS_FORM.role==='finance'?'selected':''}>مدیر مالی</option><option value="admin" ${ACCESS_FORM.role==='admin'?'selected':''}>دسترسی کامل</option></select></label><label class="access-active"><input type="checkbox" ${ACCESS_FORM.is_active?'checked':''} onchange="accessProfileChange('is_active',this.checked)"> حساب فعال باشد</label></div>
+  <div class="access-section-title"><h2>مجوزهای بخش‌ها</h2><p>ثبت و ویرایش یک سطح مشترک است؛ حذف جداگانه کنترل می‌شود.</p></div>
+  <div class="tblbox access-table-wrap"><table class="tbl access-table"><thead><tr><th>بخش</th><th>مشاهده</th><th>ثبت و ویرایش</th><th>حذف</th></tr></thead><tbody>${ACCESS_SECTIONS.map(([k,label])=>`<tr><td><b>${label}</b></td>${['view','write','delete'].map(a=>`<td><input type="checkbox" aria-label="${label} ${a}" ${accessCurrentValue(k,a)?'checked':''} onchange="accessToggle('${k}','${a}',this.checked)"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="actions access-actions"><button class="btn" onclick="resetAccessDefaults()">بازگشت به پیش‌فرض نقش</button><button class="btn primary" onclick="saveAccessChanges()">ذخیره تغییرات دسترسی</button></div>
+  <p class="footnote">حساب اصلی مدیر سامانه از محدودیت‌های این جدول مستثناست. حساب دبیر به‌صورت پیش‌فرض دسترسی کامل دارد و در صورت نیاز می‌توانید دسترسی بخش‌هایش را جداگانه محدود کنید. غیرفعال‌کردن حساب، دسترسی دیتابیس آن را نیز مسدود می‌کند.</p>`;
+}
+function selectAccessUser(id){ACCESS_SELECTED=id;ACCESS_DRAFT={};const u=ACCESS_USERS.find(x=>x.user_id===id);ACCESS_FORM=u?{role:u.role,display_name:u.display_name||'',is_active:u.is_active!==false}:{role:'viewer',display_name:'',is_active:true};renderAccessAdmin()}
+async function saveAccessChanges(){
+  if(!requireSuperAdmin())return;
+  const u=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!u)return;
+  if(u.user_id===window.BASAAER_USER.id){toast('برای جلوگیری از قفل‌شدن حساب اصلی، تغییر نقش و دسترسی حساب خودتان از این صفحه مجاز نیست.');return}
+  try{
+    const {error:pe}=await sb.from('basaeer_profiles').update({role:ACCESS_FORM.role,display_name:ACCESS_FORM.display_name,is_active:ACCESS_FORM.is_active}).eq('user_id',u.user_id);if(pe)throw pe;
+    const rows=ACCESS_SECTIONS.map(([section])=>{const v=ACCESS_DRAFT[section]||{can_view:accessCurrentValue(section,'view'),can_write:accessCurrentValue(section,'write'),can_delete:accessCurrentValue(section,'delete')};return{user_id:u.user_id,section:window.permKey(section),can_view:!!v.can_view,can_write:!!v.can_write,can_delete:!!v.can_delete,updated_at:new Date().toISOString(),updated_by:window.BASAAER_USER.id}});
+    const {error:ue}=await sb.from('basaeer_permissions').upsert(rows,{onConflict:'user_id,section'});if(ue)throw ue;
+    const entry={at:new Date().toLocaleString('fa-IR'),action:'به‌روزرسانی دسترسی حساب',kind:'access',title:u.email||u.display_name||'حساب کاربری',id:u.user_id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه'};
+    const {error:ae}=await sb.from('basaeer_audit').insert({data:entry,actor:window.BASAAER_USER.id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه'});if(ae)throw ae;
+    ACCESS_DRAFT={};toast('سطح دسترسی حساب ذخیره شد.');await loadAccessAdmin();
+  }catch(e){toast('ذخیره دسترسی ناموفق بود: '+(e.message||'خطای ارتباط'))}
+}
+async function resetAccessDefaults(){
+  if(!requireSuperAdmin())return;const u=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!u||u.user_id===window.BASAAER_USER.id)return;
+  if(!confirm('تمام مجوزهای اختصاصی این حساب حذف و پیش‌فرض نقش آن اعمال شود؟'))return;
+  const {error}=await sb.from('basaeer_permissions').delete().eq('user_id',u.user_id);if(error){toast('بازنشانی مجوزها انجام نشد: '+error.message);return}ACCESS_DRAFT={};toast('مجوزهای اختصاصی پاک شد؛ پیش‌فرض نقش اعمال می‌شود.');await loadAccessAdmin();
+}
+
 function auditPage(){
   return head('تاریخچه تغییرات','ثبت زمان، انجام‌دهنده و نوع تغییرات')+
   `<section class="card tblbox"><table class="tbl"><thead><tr>
@@ -2956,7 +3083,7 @@ function resetDB(){
   go('home');
 }
 
-const labels={home:'داشبورد',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل بازیافت',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
+const labels={home:'داشبورد',access:'مدیریت دسترسی کاربران',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل بازیافت',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
 
 function openMenu(){
   $('#side').classList.add('open');
@@ -2986,7 +3113,7 @@ function limitedHome(){
    هر بخش یک مسیر Hash دارد؛ بدون بارگذاری مجدد صفحه و بدون نیاز به تنظیم سرور. */
 function routeKeyFromUrl(){
   const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''));
-  const valid=new Set(['home','units','settings','audit','followup','conflicts','trash','calendar','finance','ref','analytics','workflow',...Object.keys(modules)]);
+  const valid=new Set(['home','units','settings','access','audit','followup','conflicts','trash','calendar','finance','ref','analytics','workflow',...Object.keys(modules)]);
   return valid.has(raw)?raw:'home';
 }
 function syncRouteFromUrl(){
@@ -3054,6 +3181,7 @@ function go(k,routeOptions={}){
     k==='home'?(isLimitedRole()?limitedHome():dashboard()):
     k==='units'?unitsPage():
     k==='settings'?settingsPage():
+    k==='access'?accessPage():
     k==='audit'?auditPage():
     k==='followup'?followupPage():
     k==='conflicts'?conflictsPage():
@@ -3068,6 +3196,7 @@ function go(k,routeOptions={}){
   const view=$('#view');
   view.classList.remove('view-anim');
   view.innerHTML=html;
+  if(k==='access') loadAccessAdmin();
   void view.offsetWidth;
   view.classList.add('view-anim');
   window.scrollTo({top:0,behavior:'auto'});
@@ -3247,6 +3376,15 @@ function parseDate(t){t=String(t||'').replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776
 function todayJ(){const n=new Date(),j=g2j(n.getFullYear(),n.getMonth()+1,n.getDate());return{y:j[0],m:j[1],d:j[2]}}
 function jDayNum(j){const g=j2g(j.y,j.m,j.d);return dayNum(g[0],g[1],g[2])}
 function jMonthLen(y,m){const ny=m===12?y+1:y,nm=m===12?1:m+1;return jDayNum({y:ny,m:nm,d:1})-jDayNum({y,m,d:1})}
+let jpYear=0,jpMonth=0,jpTarget=null;
+function jpRender(){const box=document.getElementById('jalaliPicker');if(!box)return;const today=todayJ(),len=jMonthLen(jpYear,jpMonth),g=j2g(jpYear,jpMonth,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;let html=`<div class="jp-head"><button type="button" onclick="jpNav(-1)">‹</button><b class="jp-title">${FA_MONTHS[jpMonth-1]} ${faPlain(jpYear)}</b><button type="button" onclick="jpNav(1)">›</button></div><div class="jp-grid">${FA_DAYS.map(d=>`<span class="jp-dayname">${d.slice(0,1)}</span>`).join('')}`;for(let i=0;i<first;i++)html+='<span></span>';for(let d=1;d<=len;d++){const selected=jpTarget&&parseDate(jpTarget.value),isSel=selected&&selected.y===jpYear&&selected.m===jpMonth&&selected.d===d,isToday=today.y===jpYear&&today.m===jpMonth&&today.d===d;html+=`<button type="button" class="jp-day${isSel?' selected':''}${isToday?' today':''}" onclick="jpChoose(${d})">${faNum(d)}</button>`}html+=`</div><div class="jp-foot"><button type="button" onclick="jpToday()">امروز</button><button type="button" onclick="closeJalaliPicker()">بستن</button></div>`;box.innerHTML=html}
+window.openJalaliPicker=function(btn){const input=btn?.previousElementSibling;if(!input)return;jpTarget=input;const parsed=parseDate(input.value)||todayJ();jpYear=parsed.y;jpMonth=parsed.m;jpRender();const box=document.getElementById('jalaliPicker');box.classList.add('open');const r=btn.getBoundingClientRect();const left=Math.max(10,Math.min(r.left,innerWidth-box.offsetWidth-10));const top=r.bottom+8+box.offsetHeight<innerHeight?r.bottom+8:Math.max(10,r.top-box.offsetHeight-8);box.style.left=left+'px';box.style.top=top+'px'};
+window.jpNav=function(d){jpMonth+=d;if(jpMonth>12){jpMonth=1;jpYear++}if(jpMonth<1){jpMonth=12;jpYear--}jpRender()};
+window.jpChoose=function(d){if(!jpTarget)return;const time=(jpTarget.value.match(/(\s+\d{1,2}:\d{2}.*)$/)||[])[1]||'';jpTarget.value=fmtJ({y:jpYear,m:jpMonth,d})+time;jpTarget.dispatchEvent(new Event('input',{bubbles:true}));jpTarget.dispatchEvent(new Event('change',{bubbles:true}));window.closeJalaliPicker()};
+window.jpToday=function(){const t=todayJ();jpYear=t.y;jpMonth=t.m;jpChoose(t.d)};
+window.closeJalaliPicker=function(){document.getElementById('jalaliPicker')?.classList.remove('open');jpTarget=null};
+document.addEventListener('pointerdown',e=>{const b=document.getElementById('jalaliPicker');if(b?.classList.contains('open')&&!b.contains(e.target)&&!e.target.closest('.jalali-open'))window.closeJalaliPicker()});
+
 const CLOSED=/انجام‌شده|بسته|لغو|برگزارشده|مختومه|حل‌شده|دریافت شد|نهایی/;
 const DATED=['calendar','meetings','tasks','decisions','reports','requests','proposals','disputes','incidents','evaluation'];
 function collectDated(){const out=[];DATED.forEach(k=>{if(!modules[k]||!canView(k))return;records(k).forEach(r=>{let j=null;for(const f of ['due','deadline','dueDate','date']){if(r[f]){j=parseDate(r[f]);if(j)break}}if(!j)return;const st=r.status||r.state||'';out.push({k,r,j,n:jDayNum(j),closed:CLOSED.test(st),st})})});return out}
@@ -3312,7 +3450,7 @@ async function attachFile(k,recordId,file,replaceOf){
 }
 async function downloadAttach(fid,name){return withBusy('در حال دریافت فایل…',()=>downloadAttachCore(fid,name))}
 async function deleteAttach(k,recordId,fid){
-  if(!requireAdmin()) return;
+  if(!requireDelete(k)) return;
   return withBusy('در حال حذف پیوست…',()=>deleteAttachCore(k,recordId,fid));
 }
 function blobToDataUrl(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
@@ -3427,12 +3565,12 @@ function refreshTrashBadge(){const b=document.getElementById('trashBadge');if(!b
 function trashPage(){
   const L=trashItems();
   return head('سطل بازیافت','رکوردهای حذف‌شده تا زمانی که حذف دائمی نکنید قابل بازیابی‌اند')+(L.length?
-  `<section class="card tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>حذف‌کننده</th><th>زمان حذف</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${esc(x.r.deletedBy||'—')}</td><td>${new Date(x.r.deletedAt).toLocaleString('fa-IR')}</td><td><button class="mini" onclick="trashRestore('${x.k}','${x.r.id}')">بازیابی</button> <button class="mini" onclick="trashPurge('${x.k}','${x.r.id}')">حذف دائمی</button></td></tr>`).join('')}</tbody></table></section>`
+  `<section class="card tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>حذف‌کننده</th><th>زمان حذف</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${esc(x.r.deletedBy||'—')}</td><td>${new Date(x.r.deletedAt).toLocaleString('fa-IR')}</td><td>${canWrite(x.k)?`<button class="mini" onclick="trashRestore('${x.k}','${x.r.id}')">بازیابی</button>`:''} ${canDelete(x.k)?`<button class="mini" onclick="trashPurge('${x.k}','${x.r.id}')">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`
   :`<section class="card"><div class="empty"><b>سطل بازیافت خالی است.</b></div></section>`);
 }
-function trashRestore(k,id){if(!requireAdmin())return;const r=rawRecords(k).find(x=>x.id===id);if(!r)return;delete r.deletedAt;delete r.deletedBy;r.updatedAt=Date.now();save('بازیابی از سطل بازیافت',k,r);toast('رکورد بازیابی شد');go('trash')}
+function trashRestore(k,id){if(!requireWrite(k))return;const r=rawRecords(k).find(x=>x.id===id);if(!r)return;delete r.deletedAt;delete r.deletedBy;r.updatedAt=Date.now();save('بازیابی از سطل بازیافت',k,r);toast('رکورد بازیابی شد');go('trash')}
 async function trashPurge(k,id){
-  if(!requireAdmin())return;
+  if(!requireDelete(k))return;
   if(!confirm('این رکورد و پیوست‌هایش برای همیشه حذف می‌شود و بازگشتی ندارد. ادامه می‌دهید؟'))return;
   const r=rawRecords(k).find(x=>x.id===id);if(!r)return;
   await withBusy('در حال حذف دائمی…',async()=>{
@@ -3520,6 +3658,20 @@ function pplPick(i){
 }
 document.addEventListener('scroll',pplHide,true);
 </script>
+
+<style id="basaeer-final-polish">
+.form-more{grid-column:1/-1;border:1px solid var(--line);border-radius:13px;background:var(--surface);padding:0 13px;margin:4px 0 13px;min-width:0}
+.form-more>summary{cursor:pointer;list-style:none;padding:12px 2px;font-size:12px;font-weight:800;color:var(--primary);display:flex;align-items:center;justify-content:space-between}
+.form-more>summary::-webkit-details-marker{display:none}.form-more>summary:after{content:'＋';font-size:17px;opacity:.7}.form-more[open]>summary:after{content:'−'}
+.form-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;padding:5px 0 10px;border-top:1px solid var(--line)}
+.jalali-input-wrap{display:flex;align-items:stretch;gap:6px}.jalali-input-wrap input{flex:1;min-width:0}.jalali-open{width:44px;flex:0 0 44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--primary);font-size:17px;cursor:pointer}
+#jalaliPicker{position:fixed;z-index:10080;display:none;width:min(330px,calc(100vw - 20px));background:var(--modal-bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 55px rgba(0,0,0,.28);padding:13px}
+#jalaliPicker.open{display:block;animation:popIn .14s ease-out}.jp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.jp-head button,.jp-foot button{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:8px;padding:5px 10px;cursor:pointer}.jp-title{font-weight:800;font-size:13px}.jp-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.jp-dayname{text-align:center;color:var(--muted);font-size:10px;padding:4px 0}.jp-day{height:34px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}.jp-day:hover,.jp-day.selected{background:var(--primary);color:#fff}.jp-day.today{outline:1px solid var(--primary)}.jp-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
+.meeting-roster{border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--surface);display:grid;gap:12px}.roster-note,.field-hint{font-size:10.5px;color:var(--muted);line-height:1.8}.meeting-roster section>b{display:block;font-size:11px;margin-bottom:7px;color:var(--primary)}.roster-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.roster-checks label{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;font-size:11px;background:var(--surface-solid)}.roster-checks input{accent-color:var(--primary)}.vote-rows{display:grid;gap:6px}.vote-rows label{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:8px;font-size:11px}.vote-rows select{min-width:0;padding:6px;border-radius:8px}
+.access-head,.access-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.access-head h2,.access-section-title h2{margin:2px 0;font-size:16px}.access-user-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0 18px}.access-user{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:inherit;cursor:pointer;min-width:0}.access-user.active{border-color:var(--primary);background:var(--primary-soft)}.access-user b,.access-user small{max-width:100%;overflow-wrap:anywhere}.access-user b{font-size:12px}.access-user small{font-size:10px;color:var(--muted)}.access-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.access-profile-grid>label{display:grid;gap:6px;font-size:11px;font-weight:700}.access-profile-grid input:not([type=checkbox]),.access-profile-grid select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:inherit;font:inherit}.access-active{display:flex!important;align-items:center;gap:8px}.access-section-title{margin:10px 0}.access-section-title p{font-size:10px;color:var(--muted);margin:0}.access-table th,.access-table td{text-align:center}.access-table th:first-child,.access-table td:first-child{text-align:right}.access-table input{width:18px;height:18px;accent-color:var(--primary)}.access-actions{justify-content:flex-end;margin:14px 0}.access-actions .btn{min-width:150px}
+@media(max-width:600px){.form-more-grid,.roster-checks,.access-profile-grid{grid-template-columns:minmax(0,1fr)}.vote-rows label{grid-template-columns:minmax(0,1fr) 105px}.access-table{min-width:490px}.access-user-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div id="jalaliPicker" role="dialog" aria-label="انتخاب تاریخ شمسی"></div>
 </body>
 
 </html>
