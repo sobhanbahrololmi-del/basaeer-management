@@ -3342,6 +3342,68 @@ async function printRecord(k,id){
 }
 (function(){const st=document.createElement('style');st.textContent='#busyOv{position:fixed;inset:12px 0 auto;z-index:400;display:none;align-items:center;justify-content:center;pointer-events:none;background:transparent}#busyOv.show{display:flex}#busyOv .bx{display:flex;align-items:center;gap:9px;background:var(--surface-solid);color:var(--ink);padding:8px 13px;border-radius:999px;box-shadow:0 8px 28px rgb(0 0 0/.13);border:1px solid var(--surface-border);font-size:11px;max-width:min(92vw,360px)}#busyOv .bx b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#busyOv .sp{flex:0 0 15px;width:15px;height:15px;border-radius:50%;border:2px solid rgb(var(--a1)/.2);border-top-color:rgb(var(--a1));animation:busyspin .75s linear infinite}@keyframes busyspin{to{transform:rotate(360deg)}}';document.head.appendChild(st)})();
 </script>
+<style>
+/* ===== منوی کناری آکاردئونی + سنجاق ===== */
+.navgroup>label.ng-head{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:7px 8px;border-radius:9px;user-select:none;transition:background .18s}
+.navgroup>label.ng-head:hover{background:rgb(var(--a1)/.12)}
+.navgroup>label.ng-head::after{content:'‹';font-size:15px;line-height:1;transition:transform .22s;transform:rotate(-90deg)}
+.navgroup.ng-open>label.ng-head::after{transform:rotate(90deg)}
+.navgroup.ng-closed>.nav{display:none}
+.navgroup .nav{animation:ngIn .18s ease-out}
+@keyframes ngIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.nav button .pin{margin-inline-start:auto;opacity:0;font-style:normal;font-size:13px;padding:0 4px;color:rgb(var(--a1));transition:opacity .15s}
+.nav button{display:flex;align-items:center}
+.nav button:hover .pin,.nav button .pin.on{opacity:.9}
+@media(hover:none){.nav button .pin{opacity:.5}}
+.ng-hidden{display:none!important}
+@media(prefers-reduced-motion:reduce){.navgroup .nav{animation:none}}
+</style>
+<script>
+(function(){
+  const KEY='basaeer_nav_state_v1',PKEY='basaeer_nav_pins_v1';
+  const CLOSED_BY_DEFAULT=['مدیریت سامانه','تحلیل و ابزارهای هوشمند','نظارت و اسناد','واحدها و افراد'];
+  const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+  const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  let state=load(KEY,{}),pins=load(PKEY,[]);
+  const side=document.querySelector('.side');if(!side)return;
+  const groups=[...side.querySelectorAll('.navgroup')].filter(g=>!g.classList.contains('sidebar-account-group')&&g.querySelector(':scope>.nav'));
+  const name=g=>g.querySelector(':scope>label').textContent.trim();
+  function setOpen(g,open,persist){g.classList.toggle('ng-open',open);g.classList.toggle('ng-closed',!open);const h=g.querySelector('.ng-head');if(h)h.setAttribute('aria-expanded',open);if(persist){state[name(g)]=open;save(KEY,state)}}
+  groups.forEach(g=>{
+    const l=g.querySelector(':scope>label');l.classList.add('ng-head');l.setAttribute('role','button');l.tabIndex=0;
+    const n=name(g);setOpen(g,n in state?state[n]:!CLOSED_BY_DEFAULT.includes(n),false);
+    const tg=()=>setOpen(g,g.classList.contains('ng-closed'),true);
+    l.addEventListener('click',tg);l.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}});
+  });
+  /* ---- سنجاق ---- */
+  let pg=document.createElement('div');pg.className='navgroup ng-pins';pg.innerHTML='<label>سنجاق‌شده</label><div class="nav"></div>';
+  groups[0].parentNode.insertBefore(pg,groups[0]);
+  function addPinButtons(){side.querySelectorAll('.navgroup:not(.ng-pins) .nav button[data-p]').forEach(b=>{
+    if(b.querySelector('.pin'))return;const i=document.createElement('i');i.className='pin';i.title='سنجاق به بالای منو';i.textContent='☆';
+    i.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const k=b.dataset.p;pins=pins.includes(k)?pins.filter(x=>x!==k):[...pins,k];save(PKEY,pins);renderPins()});b.appendChild(i)})}
+  function renderPins(){
+    const box=pg.querySelector('.nav');box.innerHTML='';
+    const act=document.querySelector('.nav button.active')?.dataset.p;
+    pins.forEach(k=>{const o=side.querySelector('.navgroup:not(.ng-pins) .nav button[data-p="'+k+'"]');if(!o||o.style.display==='none')return;
+      const c=document.createElement('button');c.type='button';c.dataset.p=k;c.innerHTML=o.innerHTML.replace(/ id="[^"]*"/g,'').replace(/☆/g,'★');
+      c.classList.toggle('active',k===act);
+      c.addEventListener('click',()=>{if(typeof go==='function')go(k);if(typeof closeMenu==='function')closeMenu()});
+      const pin=c.querySelector('.pin');if(pin){pin.textContent='★';pin.classList.add('on');pin.addEventListener('click',e=>{e.stopPropagation();pins=pins.filter(x=>x!==k);save(PKEY,pins);renderPins()})}
+      box.appendChild(c)});
+    pg.classList.toggle('ng-hidden',!box.children.length);
+    side.querySelectorAll('.navgroup:not(.ng-pins) .nav button .pin').forEach(i=>{const on=pins.includes(i.closest('button').dataset.p);i.classList.toggle('on',on);i.textContent=on?'★':'☆'});
+  }
+  /* گروه‌های بدون آیتم قابل‌مشاهده (طبق نقش) پنهان شوند؛ گروه آیتم فعال باز شود */
+  function sync(){
+    groups.forEach(g=>{const any=[...g.querySelectorAll('.nav button')].some(b=>b.style.display!=='none');g.classList.toggle('ng-hidden',!any);
+      const a=g.querySelector('.nav button.active');if(a&&g.classList.contains('ng-closed'))setOpen(g,true,false)});
+    addPinButtons();renderPins();
+  }
+  let t=0;const mo=new MutationObserver(()=>{clearTimeout(t);t=setTimeout(sync,60)});
+  groups.forEach(g=>mo.observe(g,{subtree:true,attributes:true,attributeFilter:['style','class']}));
+  sync();
+})();
+</script>
 </body>
 
 </html>
