@@ -1414,7 +1414,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       <button data-p="settings"><span>⚙</span>تنظیمات و پشتیبان</button>
       <button data-p="access"><span>♙</span>مدیریت دسترسی کاربران</button>
       <button data-p="conflicts"><span>⇆</span>تعارض‌های ذخیره</button>
-      <button data-p="trash"><span>🗑</span>سطل بازیافت<b id="trashBadge" style="display:none;margin-inline-start:auto;background:#64748b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
+      <button data-p="trash"><span>♲</span>سطل بازیافت<b id="trashBadge" style="display:none;margin-inline-start:auto;background:#64748b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
       <button data-p="audit"><span>≡</span>تاریخچه تغییرات</button>
     </div>
   </div>
@@ -1531,12 +1531,12 @@ decisions:{
   fields:[
     ['title','عنوان مصوبه','text',1],
     ['text','متن دقیق و قابل اجرا (۱ تا ۳ جمله)','textarea',1],
-    ['meeting','جلسه / مرجع تصویب','text'],
+    ['meetingId','جلسه مرجع تصویب','meetingRef'],
     ['level','سطح مصوبه','select',['جزئی','کلان','مغایر با چارچوب'],1],
     ['authorizedAmount','سقف مبلغ مصوب (تومان)','money'],
     ['financeUnit','واحد مرتبط با اعتبار','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی']],
     ['financeScope','موضوع / محدوده هزینه‌کرد','text'],
-    ['vote','نتیجه رأی و نصاب','textarea'],
+    ['vote','آرای اعضای حاضر در جلسه','decisionVotes'],
     ['owner','مسئول اجرا','text',1],
     ['due','مهلت اجرا','text',1],
     ['notified','تاریخ ابلاغ','text'],
@@ -1597,7 +1597,8 @@ people:{
   fields:[
     ['title','نام و نام خانوادگی','text',1],
     ['position','جایگاه / مسئولیت','text'],
-    ['unit','واحد مرتبط','select',['شورا','راهبری','فرهنگی','رسانه','ورزشی','مالی','بدون واحد']],
+    ['membership','نوع عضویت','select',['عضو شورای مجموعه','عضو شورای راهبری','عضو واحد','بدون عضویت سازمانی']],
+    ['unit','واحد مرتبط','select',['شورا و دبیرخانه','فرهنگی','رسانه','ورزشی','مالی','بدون واحد']],
     ['phone','راه ارتباطی (اختیاری)','text'],
     ['start','تاریخ شروع مسئولیت','text'],
     ['end','تاریخ پایان / دوره','text'],
@@ -2475,7 +2476,7 @@ function openForm(k,id=null,financeDirection=null){
   let html='';
   if(k==='decisions'){
     const groups=[
-      {leg:'اطلاعات اصلی',keys:['title','text','meeting','level']},
+      {leg:'اطلاعات اصلی',keys:['title','text','meetingId','level']},
       {leg:'اطلاعات مالی مصوبه (در صورت وجود)',keys:['authorizedAmount','financeUnit','financeScope']},
       {leg:'رأی و ابلاغ',keys:['vote','notified']},
       {leg:'اجرا و پیگیری',keys:['owner','due','status','evidence','closed']},
@@ -2503,28 +2504,34 @@ function openForm(k,id=null,financeDirection=null){
   }
   $('#fields').innerHTML=html;
   if(k==='finance') bindFinanceLinkRule();
+  if(k==='decisions') bindDecisionMeeting();
   $('#modalbg').classList.add('show');
 }
 
 function fieldHtml(f,r){
-  const val=esc(r[f[0]]??'');
+  let fieldValue=r[f[0]]??'';
+  if(current==='people'&&f[0]==='membership'&&!fieldValue)fieldValue=r.unit==='شورا'?'عضو شورای مجموعه':r.unit==='راهبری'?'عضو شورای راهبری':r.unit?'عضو واحد':'بدون عضویت سازمانی';
+  if(current==='people'&&f[0]==='unit'&&['شورا','راهبری'].includes(fieldValue)){const pos=String(r.position||'');fieldValue=/رسانه/.test(pos)?'رسانه':/فرهنگی/.test(pos)?'فرهنگی':/ورزشی/.test(pos)?'ورزشی':/مالی/.test(pos)?'مالی':'بدون واحد';}
+  const val=esc(fieldValue);
   // آرایه گزینه‌های select در خانه چهارم است؛ اجباری بودن select در خانه پنجم تعریف می‌شود.
   const req=f[2]==='select' ? f[4]===1 : f[3]===1;
   let inp=f[2]==='decision'
     ?`<select name="${f[0]}"><option value="">بدون پیوند به مصوبه</option>${records('decisions').filter(d=>!['لغوشده'].includes(d.status)).map(d=>`<option value="${esc(d.id)}" ${r[f[0]]===d.id?'selected':''}>${esc(d.code||'')} — ${esc(d.title||'مصوبه بدون عنوان')}${d.authorizedAmount?` · سقف ${fmtMoney(d.authorizedAmount)} تومان`:''}</option>`).join('')}</select>`
+    :f[2]==='meetingRef'?decisionMeetingField(r)
+    :f[2]==='decisionVotes'?`<div id="decisionVoteWrap">${decisionVotesField(r.meetingId,r.vote||'')}</div>`
     :f[2]==='attendees'?meetingAttendeesField(r[f[0]]||'')
     :f[2]==='votes'?meetingVotesField(r[f[0]]||'')
     :f[2]==='textarea'
     ?`<textarea name="${f[0]}" ${req?'required':''}>${val}</textarea>`
     :f[2]==='select'
-      ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${f[3].map(o=>`<option value="${esc(o)}" ${r[f[0]]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+      ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${f[3].map(o=>`<option value="${esc(o)}" ${fieldValue===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
       :f[2]==='money'
         ?`<input name="${f[0]}" value="${fmtMoneyStr(r[f[0]])}" inputmode="numeric" autocomplete="off" data-money="1" placeholder="مثلاً 1,000,000" ${req?'required':''}>`
       :isJalaliDateField(f)
         ?`<div class="jalali-input-wrap"><input name="${f[0]}" value="${val}" placeholder="۱۴۰۵/۰۹/۱۹" autocomplete="off" data-jdate="1" ${req?'required':''}><button type="button" class="jalali-open" aria-label="انتخاب تاریخ" onclick="openJalaliPicker(this)">▦</button></div>`
       :`<input name="${f[0]}" value="${val}" ${req?'required':''}>`;
   const dateClass=isJalaliDateField(f)?' date-field':'';
-  const specialClass=['attendees','votes'].includes(f[2])?' full':'';
+  const specialClass=['attendees','votes','decisionVotes'].includes(f[2])?' full':'';
   const dataAttr=(f[0]==='linkedDecisionId'&&current==='finance')?' data-finance-link="1"':'';
   return `<div class="field ${f[2]==='textarea'?'full':''}${dateClass}${specialClass}"${dataAttr}><label>${esc(f[1])}${req?' <span class="req">*</span>':''}</label>${inp}</div>`;
 }
@@ -2532,12 +2539,22 @@ function fieldHtml(f,r){
 
 const JALALI_DATE_KEYS=new Set(['date','due','notified','closed','started','sent','start','end','effective']);
 function isJalaliDateField(f){return JALALI_DATE_KEYS.has(f[0])&&f[2]==='text'}
-function meetingPeople(){return records('people').filter(p=>p.status!=='غیرفعال'&&p.title&&['شورا','راهبری'].includes(p.unit)).sort((a,b)=>(a.unit||'').localeCompare(b.unit||'','fa')||a.title.localeCompare(b.title,'fa'))}
+function meetingPeople(){
+  return records('people').filter(p=>{
+    if(p.status==='غیرفعال'||!p.title)return false;
+    const m=p.membership||(p.unit==='راهبری'?'عضو شورای راهبری':p.unit==='شورا'?'عضو شورای مجموعه':'عضو واحد');
+    return ['عضو شورای مجموعه','عضو شورای راهبری'].includes(m);
+  }).sort((a,b)=>{
+    const ma=a.membership||(a.unit==='راهبری'?'عضو شورای راهبری':'عضو شورای مجموعه');
+    const mb=b.membership||(b.unit==='راهبری'?'عضو شورای راهبری':'عضو شورای مجموعه');
+    return ma.localeCompare(mb,'fa')||a.title.localeCompare(b.title,'fa');
+  });
+}
 function meetingAttendeesField(value){
   const people=meetingPeople();
-  if(!people.length)return `<textarea name="attendees" placeholder="نام حاضران را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای انتخاب از فهرست، ابتدا افراد را در واحد «شورا» یا «راهبری» ثبت کنید.</small>`;
+  if(!people.length)return `<textarea name="attendees" placeholder="نام حاضران را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای حضور در جلسات، نوع عضویت فرد را «عضو شورای مجموعه» یا «عضو شورای راهبری» انتخاب کنید.</small>`;
   const chosen=String(value||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
-  return `<div class="meeting-roster"><div class="roster-note">فهرست فقط از اعضای فعال شورا و راهبری ساخته می‌شود.</div>${['شورا','راهبری'].map(unit=>{const arr=people.filter(p=>p.unit===unit);return arr.length?`<section><b>${unit}</b><div class="roster-checks">${arr.map(p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.title)}" ${chosen.includes(p.title)?'checked':''}><span>${esc(p.title)}</span></label>`).join('')}</div></section>`:''}).join('')}</div>`;
+  return `<div class="meeting-roster"><div class="roster-note">فهرست بر اساس نوع عضویت سازمانی افراد فعال تنظیم شده است.</div>${['عضو شورای مجموعه','عضو شورای راهبری'].map((membership,idx)=>{const arr=people.filter(p=>(p.membership||(p.unit==='راهبری'?'عضو شورای راهبری':'عضو شورای مجموعه'))===membership);return arr.length?`<section><b>${idx?'شورای راهبری':'شورای مجموعه'}</b><div class="roster-checks">${arr.map(p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.title)}" ${chosen.includes(p.title)?'checked':''}><span>${esc(p.title)}</span></label>`).join('')}</div></section>`:''}).join('')}</div>`;
 }
 function meetingVotesField(value){
   const people=meetingPeople();
@@ -2545,6 +2562,21 @@ function meetingVotesField(value){
   const old={};String(value||'').split(/\n+/).forEach(line=>{const m=line.match(/^(.+?)(?:\s+\([^)]+\))?\s*(?:—|:|：)\s*(موافق|مخالف|ممتنع|عدم رأی)$/);if(m)old[m[1].trim()]=m[2]});
   return `<div class="meeting-roster" id="meetingVotes"><div class="roster-note">رأی هر عضو را جداگانه ثبت کنید؛ افراد فقط از شورا و راهبری نمایش داده می‌شوند.</div>${['شورا','راهبری'].map(unit=>{const arr=people.filter(p=>p.unit===unit);return arr.length?`<section><b>${unit}</b><div class="vote-rows">${arr.map((p,i)=>`<label><span>${esc(p.title)}</span><select data-vote-person="${esc(p.title)}" data-vote-unit="${unit}"><option value="">ثبت نشده</option>${['موافق','مخالف','ممتنع','عدم رأی'].map(v=>`<option ${old[p.title]===v?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')}</div></section>`:''}).join('')}</div>`;
 }
+function heldMeetings(){return records('meetings').filter(m=>['برگزارشده','صورت‌جلسه ناقص'].includes(m.status)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''),'fa'));}
+function decisionMeetingField(r){
+ const legacy=r.meeting&&!r.meetingId?`<option value="" selected>مرجع قدیمی: ${esc(r.meeting)}</option>`:'';
+ return `<select name="meetingId" id="decisionMeetingSelect"><option value="">انتخاب جلسه برگزارشده</option>${legacy}${heldMeetings().map(m=>`<option value="${esc(m.id)}" ${r.meetingId===m.id?'selected':''}>${esc(m.title||'جلسه بدون عنوان')} · ${esc(m.date||'بدون تاریخ')}${m.code?' · '+esc(m.code):''}</option>`).join('')}</select><small class="field-hint">فقط جلسات برگزارشده یا دارای صورت‌جلسه ناقص نمایش داده می‌شوند.</small>`;
+}
+function decisionVoteValues(){return [...document.querySelectorAll('#decisionVoteWrap [data-decision-vote-person]')].filter(x=>x.value).map(x=>`${x.dataset.decisionVotePerson} — ${x.value}`).join('\n');}
+function decisionVotesField(meetingId,value){
+ const meeting=records('meetings').find(m=>m.id===meetingId);
+ if(!meeting)return `<div class="meeting-roster"><div class="roster-note">ابتدا جلسه مرجع را انتخاب کنید؛ سپس فهرست حاضران همان جلسه برای ثبت رأی نمایش داده می‌شود.</div></div>`;
+ const names=String(meeting.attendees||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
+ if(!names.length)return `<div class="meeting-roster"><div class="roster-note">برای این جلسه حاضری ثبت نشده است. ابتدا حاضران را در فرم همان جلسه مشخص کنید.</div></div>`;
+ const old={};String(value||'').split(/\n+/).forEach(line=>{const m=line.match(/^(.+?)\s*(?:—|:|：)\s*(موافق|مخالف|ممتنع|عدم رأی)$/);if(m)old[m[1].trim()]=m[2]});
+ return `<div class="meeting-roster decision-vote-roster"><div class="roster-note">رأی اعضای حاضر در «${esc(meeting.title||'جلسه')}» · ${esc(meeting.date||'بدون تاریخ')}</div><div class="vote-rows">${names.map(name=>`<label><span>${esc(name)}</span><select data-decision-vote-person="${esc(name)}"><option value="">ثبت نشده</option>${['موافق','مخالف','ممتنع','عدم رأی'].map(v=>`<option ${old[name]===v?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')}</div></div>`;
+}
+function bindDecisionMeeting(){const sel=document.getElementById('decisionMeetingSelect'),wrap=document.getElementById('decisionVoteWrap');if(!sel||!wrap)return;sel.addEventListener('change',()=>{wrap.innerHTML=decisionVotesField(sel.value,'');});}
 function bindFinanceLinkRule(){
   const cat=document.querySelector('#recordform [name=category]'),wrap=document.querySelector('#recordform [data-finance-link]');
   if(!cat||!wrap)return;
@@ -2610,6 +2642,12 @@ async function submitRecord(e){
   if(submit){submit.disabled=true;submit.classList.add('btn-loading');submit.textContent='در حال ذخیره…'}
   try{
     let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
+    if(k==='decisions'){
+      const previous=editId?records('decisions').find(x=>x.id===editId):null;
+      const meeting=records('meetings').find(m=>m.id===r.meetingId);
+      r.meeting=meeting?`${meeting.title||'جلسه'} · ${meeting.date||'بدون تاریخ'}`:(previous?.meeting||'');
+      r.vote=decisionVoteValues()||previous?.vote||'';
+    }
     if(k==='meetings'){
       const picks=[...e.target.querySelectorAll('input[name="meeting_attendee"]:checked')].map(x=>x.value);
       if(e.target.querySelector('[name="meeting_attendee"]'))r.attendees=picks.join('، ');
@@ -3667,9 +3705,10 @@ document.addEventListener('scroll',pplHide,true);
 .jalali-input-wrap{display:flex;align-items:stretch;gap:6px}.jalali-input-wrap input{flex:1;min-width:0}.jalali-open{width:44px;flex:0 0 44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--primary);font-size:17px;cursor:pointer}
 #jalaliPicker{position:fixed;z-index:10080;display:none;width:min(330px,calc(100vw - 20px));background:var(--modal-bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 55px rgba(0,0,0,.28);padding:13px}
 #jalaliPicker.open{display:block;animation:popIn .14s ease-out}.jp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.jp-head button,.jp-foot button{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:8px;padding:5px 10px;cursor:pointer}.jp-title{font-weight:800;font-size:13px}.jp-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.jp-dayname{text-align:center;color:var(--muted);font-size:10px;padding:4px 0}.jp-day{height:34px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}.jp-day:hover,.jp-day.selected{background:var(--primary);color:#fff}.jp-day.today{outline:1px solid var(--primary)}.jp-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
-.meeting-roster{border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--surface);display:grid;gap:12px}.roster-note,.field-hint{font-size:10.5px;color:var(--muted);line-height:1.8}.meeting-roster section>b{display:block;font-size:11px;margin-bottom:7px;color:var(--primary)}.roster-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.roster-checks label{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;font-size:11px;background:var(--surface-solid)}.roster-checks input{accent-color:var(--primary)}.vote-rows{display:grid;gap:6px}.vote-rows label{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:8px;font-size:11px}.vote-rows select{min-width:0;padding:6px;border-radius:8px}
+.meeting-roster{border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--surface);display:grid;gap:12px}.roster-note,.field-hint{font-size:10.5px;color:var(--muted);line-height:1.8}.meeting-roster section>b{display:block;font-size:11px;margin-bottom:7px;color:var(--primary)}.roster-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.roster-checks label{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-size:11.5px;background:var(--surface-solid);min-width:0;min-height:40px;cursor:pointer;transition:border-color .15s,background .15s}.roster-checks label:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}.roster-checks label span{min-width:0;line-height:1.7}.roster-checks input{appearance:none;-webkit-appearance:none;width:15px;height:15px;min-width:15px;min-height:15px;margin:0;border:1.5px solid var(--muted);border-radius:4px;background:transparent;display:grid;place-content:center;cursor:pointer}.roster-checks input:checked{background:var(--primary);border-color:var(--primary)}.roster-checks input:checked:before{content:'✓';font-size:11px;font-weight:900;line-height:1;color:#fff}.roster-checks input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}.vote-rows{display:grid;gap:6px}.vote-rows label{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:8px;font-size:11px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-solid);min-width:0}.vote-rows label span{min-width:0;overflow-wrap:anywhere}.vote-rows select{min-width:0;width:100%;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--input-bg);color:inherit;font:inherit}
 .access-head,.access-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.access-head h2,.access-section-title h2{margin:2px 0;font-size:16px}.access-user-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0 18px}.access-user{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:inherit;cursor:pointer;min-width:0}.access-user.active{border-color:var(--primary);background:var(--primary-soft)}.access-user b,.access-user small{max-width:100%;overflow-wrap:anywhere}.access-user b{font-size:12px}.access-user small{font-size:10px;color:var(--muted)}.access-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.access-profile-grid>label{display:grid;gap:6px;font-size:11px;font-weight:700}.access-profile-grid input:not([type=checkbox]),.access-profile-grid select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:inherit;font:inherit}.access-active{display:flex!important;align-items:center;gap:8px}.access-section-title{margin:10px 0}.access-section-title p{font-size:10px;color:var(--muted);margin:0}.access-table th,.access-table td{text-align:center}.access-table th:first-child,.access-table td:first-child{text-align:right}.access-table input{width:18px;height:18px;accent-color:var(--primary)}.access-actions{justify-content:flex-end;margin:14px 0}.access-actions .btn{min-width:150px}
-@media(max-width:600px){.form-more-grid,.roster-checks,.access-profile-grid{grid-template-columns:minmax(0,1fr)}.vote-rows label{grid-template-columns:minmax(0,1fr) 105px}.access-table{min-width:490px}.access-user-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.form-more-grid,.roster-checks,.access-profile-grid{grid-template-columns:minmax(0,1fr)}.roster-checks label{min-height:42px;padding:9px 11px}.vote-rows label{grid-template-columns:minmax(0,1fr) 105px}.access-table{min-width:490px}.access-user-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.side .nav button[data-p="trash"] span{font-family:Arial,sans-serif;font-size:17px!important;font-weight:700;filter:grayscale(1);color:var(--primary)!important}
 </style>
 <div id="jalaliPicker" role="dialog" aria-label="انتخاب تاریخ شمسی"></div>
 </body>
