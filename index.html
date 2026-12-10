@@ -1488,6 +1488,14 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     </form>
   </div>
 </div>
+<div class="person-picker-backdrop" id="personPickerModal" aria-hidden="true">
+  <section class="person-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="personPickerTitle">
+    <header class="person-picker-head"><div><h2 id="personPickerTitle">انتخاب فرد</h2><p>از فهرست افراد و جایگاه‌های ثبت‌شده انتخاب کنید.</p></div><button type="button" class="person-picker-close" data-person-picker-close aria-label="بستن">×</button></header>
+    <label class="person-picker-search-wrap"><span aria-hidden="true">⌕</span><input class="person-picker-search" type="search" placeholder="جست‌وجوی نام یا جایگاه…" autocomplete="off"></label>
+    <div class="person-picker-list"></div>
+    <footer class="person-picker-foot"><span>برای انتخاب، روی نام فرد بزنید.</span><button type="button" class="btn" data-person-picker-close>انصراف</button></footer>
+  </section>
+</div>
 <div class="toast" id="toast"></div>
 <input type="file" id="importfile" accept=".json,application/json" hidden>
 
@@ -1980,31 +1988,47 @@ async function flushOutbox(){
   if(flushing||!cloudSyncReady||!window.BASAAER_USER)return;
   if(!navigator.onLine){setSyncState('offline','تغییرات در انتظار اتصال هستند');return}
   flushing=true;
+  let flushFailed=false;
   try{
-    let q=outboxLoad();
-    while(q.length){
+    while(true){
+      // صف را در هر دور تازه بخوان؛ هرگز snapshot قدیمی را روی تغییرات تازه overwrite نکن.
+      const q=outboxLoad();
+      if(!q.length)break;
       setSyncState('syncing');
       const op=q[0];
-      if(!op.recordDone){await persistCloud(op.action,op.kind,op.item,null);op.recordDone=true;outboxSave(q)}
-      if(op.audit){await persistCloud(null,null,null,op.audit)}
-      q.shift();outboxSave(q);
+      if(!op.recordDone){
+        await persistCloud(op.action,op.kind,op.item,null);
+        const latest=outboxLoad();
+        const current=latest.find(x=>x.oid===op.oid);
+        if(current){current.recordDone=true;outboxSave(latest)}
+      }
+      if(op.audit)await persistCloud(null,null,null,op.audit);
+      const latest=outboxLoad();
+      const index=latest.findIndex(x=>x.oid===op.oid);
+      if(index>-1){latest.splice(index,1);outboxSave(latest)}
     }
     retryN=0;setSyncState('synced');
   }catch(err){
+    flushFailed=true;
     if(err&&err.conflict){
       const q2=outboxLoad(),bad=q2.shift();outboxSave(q2);
       try{const c=JSON.parse(localStorage.getItem('basaeer_conflicts_v1')||'[]');c.push({at:Date.now(),op:bad});localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(c))}catch(e){}
       setSyncState('conflict','رکورد هم‌زمان توسط کاربر دیگری تغییر کرده بود');
       toast('این رکورد هم‌زمان توسط کاربر دیگری تغییر کرده بود؛ نسخه سرور بارگذاری شد و تغییر شما در بخش تعارض‌ها نگه‌داری شد.');
       try{const cl=await readCloudDb();await applyCloudDb(cl);reapplyOutbox();go(current)}catch(e){}
-      flushing=false;if(outboxLoad().length)setTimeout(flushOutbox,500);return;
+      if(outboxLoad().length)setTimeout(flushOutbox,500);
+      return;
     }
     console.error('Supabase sync error:',err);
     const denied=/row-level security|permission|42501|JWT/i.test(err?.message||err?.code||'');
     setSyncState(denied?'conflict':'error',err?.message||'خطا در ارسال تغییرات');
     toast(denied?'دسترسی شما برای این تغییر در سرور مجاز نیست؛ تغییر در صف مانده است.':'ارسال آنلاین ناموفق بود؛ تغییرات حفظ شده‌اند و دوباره تلاش می‌شود.');
-    clearTimeout(retryTimer);retryTimer=setTimeout(flushOutbox,Math.min(60000,2000*Math.pow(2,retryN++)));
-  }finally{flushing=false}
+    clearTimeout(retryTimer);retryTimer=setTimeout(()=>{retryTimer=null;flushOutbox()},Math.min(60000,2000*Math.pow(2,retryN++)));
+  }finally{
+    flushing=false;
+    // اگر عملیاتی هنگام پایان flush به صف اضافه شده باشد، همان لحظه دور بعدی را اجرا کن.
+    if(!flushFailed&&outboxLoad().length)queueMicrotask(()=>flushOutbox());
+  }
 }
 window.addEventListener('beforeunload',e=>{if(outboxLoad().length){e.preventDefault();e.returnValue=''}});
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='syncStatus'){retryN=0;flushOutbox()}});
@@ -2519,7 +2543,7 @@ function fieldHtml(f,r){
     ?`<select name="${f[0]}"><option value="">بدون پیوند به مصوبه</option>${records('decisions').filter(d=>!['لغوشده'].includes(d.status)).map(d=>`<option value="${esc(d.id)}" ${r[f[0]]===d.id?'selected':''}>${esc(d.code||'')} — ${esc(d.title||'مصوبه بدون عنوان')}${d.authorizedAmount?` · سقف ${fmtMoney(d.authorizedAmount)} تومان`:''}</option>`).join('')}</select>`
     :f[2]==='meetingRef'?decisionMeetingField(r)
     :f[2]==='decisionVotes'?`<div id="decisionVoteWrap">${decisionVotesField(r.meetingId,r.vote||'')}</div>`
-    :f[2]==='attendees'?meetingAttendeesField(r[f[0]]||'')
+    :f[2]==='attendees'?meetingAttendeesField(r)
     :f[2]==='votes'?meetingVotesField(r[f[0]]||'')
     :f[2]==='personRef'?personReferenceField(r,f[0])
     :f[2]==='textarea'
@@ -2551,23 +2575,39 @@ function meetingPeople(){
   return records('people').filter(p=>p.status!=='غیرفعال'&&p.title&&['عضو شورای مجموعه','عضو شورای راهبری'].includes(personMembership(p)))
     .sort((a,b)=>personMembership(a).localeCompare(personMembership(b),'fa')||a.title.localeCompare(b.title,'fa'));
 }
+function personSubtitle(p){
+  const bits=[];
+  const membership=personMembership(p);
+  if(membership&&membership!=='بدون عضویت سازمانی')bits.push(membership);
+  if(p.unit&&p.unit!=='بدون واحد')bits.push('واحد '+p.unit);
+  if(p.position)bits.push(p.position);
+  if(p.status&&p.status!=='فعال')bits.push(p.status);
+  return bits.join(' · ')||'بدون جایگاه ثبت‌شده';
+}
 function personReferenceField(r,name='personId'){
   const people=records('people').filter(p=>p.title).sort((a,b)=>a.title.localeCompare(b.title,'fa'));
   const legacyTitle=name==='ownerPersonId'?(r.owner||''):(r.title||'');
   const legacy=people.find(p=>p.title===legacyTitle);
   const selected=name==='ownerPersonId'?(r.ownerPersonId||legacy?.id||''):(r.personId||legacy?.id||'');
-  return `<select name="${name}" required><option value="">انتخاب فرد از افراد و جایگاه‌ها</option>${people.map(p=>`<option value="${esc(p.id)}" ${selected===p.id?'selected':''}>${esc(p.title)}${p.position?' · '+esc(p.position):''}${p.status==='غیرفعال'?' · غیرفعال':''}</option>`).join('')}</select><small class="field-hint">فقط افرادی که در بخش «افراد و جایگاه‌ها» ثبت شده‌اند قابل انتخاب هستند.</small>`;
+  const person=people.find(p=>String(p.id)===String(selected));
+  return `<div class="person-picker-field" data-person-picker-field="${name}">
+    <input type="hidden" name="${name}" value="${esc(selected)}" required>
+    <button type="button" class="person-picker-trigger" data-person-picker="${name}" aria-haspopup="dialog" aria-expanded="false">
+      <span class="person-picker-current"><b>${esc(person?.title||'برای انتخاب فرد کلیک کنید')}</b><small>${esc(person?personSubtitle(person):'فهرست افراد و جایگاه‌ها')}</small></span>
+      <span class="person-picker-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <small class="field-hint">فرد را از فهرست ثبت‌شده در «افراد و جایگاه‌ها» انتخاب کنید.</small>
+  </div>`;
 }
-function meetingAttendeesField(value){
+function meetingAttendeesField(record){
+  const value=typeof record==='string'?record:(record?.attendees||'');
   const people=meetingPeople();
   const chosen=String(value||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
-  const currentNames=new Set(people.map(p=>p.title));
-  const previousOnly=chosen.filter(name=>!currentNames.has(name));
-  if(!people.length&&!previousOnly.length)return `<textarea name="attendees" placeholder="نام حاضران را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای حضور در جلسات، نوع عضویت فرد را «عضو شورای مجموعه» یا «عضو شورای راهبری» انتخاب کنید.</small>`;
-  const renderPerson=p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.title)}" ${chosen.includes(p.title)?'checked':''}><span>${esc(p.title)}</span></label>`;
+  const ids=new Set(Array.isArray(record?.attendeeIds)?record.attendeeIds.map(String):[]);
+  if(!people.length)return `<textarea name="attendees" placeholder="نام حاضران را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای حضور در جلسات، نوع عضویت فرد را «عضو شورای مجموعه» یا «عضو شورای راهبری» انتخاب کنید.</small>`;
+  const renderPerson=p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.id)}" data-person-name="${esc(p.title)}" ${(ids.size?ids.has(String(p.id)):chosen.includes(p.title))?'checked':''}><span>${esc(p.title)}</span></label>`;
   const sections=['عضو شورای مجموعه','عضو شورای راهبری'].map((membership,idx)=>{const arr=people.filter(p=>personMembership(p)===membership);return arr.length?`<section><b>${idx?'شورای راهبری':'شورای مجموعه'}</b><div class="roster-checks">${arr.map(renderPerson).join('')}</div></section>`:''}).join('');
-  const previous=previousOnly.length?`<section><b>حاضران قبلی (عضویت یا وضعیت فعلی متفاوت)</b><div class="roster-checks">${previousOnly.map(name=>renderPerson({title:name})).join('')}</div></section>`:'';
-  return `<div class="meeting-roster"><div class="roster-note">حاضران قبلی نیز برای ویرایش در فهرست نگه داشته شده‌اند؛ برداشتن تیک، فرد را از فهرست حاضران حذف می‌کند.</div>${sections}${previous}</div>`;
+  return `<div class="meeting-roster">${sections}</div>`;
 }
 function meetingVotesField(value){
   return `<div class="meeting-roster"><div class="roster-note">رأی‌گیری و ثبت آرای هر موضوع را از طریق «دفتر مصوبات» انجام دهید.</div><input type="hidden" name="votes" value="${esc(value||'')}"></div>`;
@@ -2673,12 +2713,13 @@ async function submitRecord(e){
       r.ownerPersonId=person.id;
     }
     if(k==='meetings'){
-      const picks=[...e.target.querySelectorAll('input[name="meeting_attendee"]:checked')].map(x=>x.value);
+      const checked=[...e.target.querySelectorAll('input[name="meeting_attendee"]:checked')];
       if(e.target.querySelector('[name="meeting_attendee"]')){
-        const oldNames=String(old?.attendees||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
-        const rendered=new Set([...e.target.querySelectorAll('input[name="meeting_attendee"]')].map(x=>x.value));
-        const preserved=oldNames.filter(name=>!rendered.has(name));
-        r.attendees=[...new Set([...preserved,...picks])].join('، ');
+        r.attendeeIds=checked.map(x=>String(x.value));
+        r.attendees=checked.map(x=>x.dataset.personName||records('people').find(p=>String(p.id)===String(x.value))?.title||'').filter(Boolean).join('، ');
+      }else if(typeof r.attendees==='string'){
+        // حالت جایگزین متنی فقط وقتی فهرست افراد واجد شرایط وجود ندارد.
+        r.attendeeIds=[];
       }
       if(!r.votes&&old?.votes)r.votes=old.votes;
       delete r.meeting_attendee;
@@ -3632,6 +3673,19 @@ async function printRecord(k,id){
   box-shadow:0 0 0 2px var(--side,#102b2a);
 }
 .side .nav button[data-p="followup"] .pin{order:5;margin-inline-start:0}
+/* پنجره اختصاصی انتخاب فرد: کارت‌های قابل لمس و واکنش‌گرا */
+.person-picker-field{display:grid;gap:6px;min-width:0}
+.person-picker-trigger{width:100%;min-width:0;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;border:1px solid var(--line);border-radius:13px;background:var(--input-bg);color:var(--ink);text-align:right;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.person-picker-trigger:hover,.person-picker-trigger:focus-visible{border-color:rgb(var(--a1));box-shadow:0 0 0 3px rgb(var(--a1)/.12);outline:none}
+.person-picker-current{display:grid;gap:4px;min-width:0}.person-picker-current b{font-size:13px;font-weight:850;line-height:1.6;overflow-wrap:anywhere}.person-picker-current small{font-size:10.5px;color:var(--muted);line-height:1.6}.person-picker-chevron{flex:0 0 auto;font-size:23px;color:rgb(var(--a1));line-height:1}
+.person-picker-backdrop{position:fixed;inset:0;z-index:11000;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(4,10,15,.58);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.person-picker-backdrop.open{display:flex;animation:popIn .16s ease-out}
+.person-picker-dialog{width:min(540px,100%);max-height:min(760px,88vh);max-height:min(760px,88dvh);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:21px;background:var(--modal-bg);color:var(--ink);box-shadow:0 24px 80px rgba(0,0,0,.32)}
+.person-picker-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 19px 13px;border-bottom:1px solid var(--line)}.person-picker-head h2{margin:0;font-size:16px;font-weight:900}.person-picker-head p{margin:5px 0 0;font-size:11px;color:var(--muted);line-height:1.7}.person-picker-close{width:34px;height:34px;flex:0 0 34px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:22px;cursor:pointer}
+.person-picker-search-wrap{display:flex;align-items:center;gap:9px;margin:13px 16px 8px;padding:0 12px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--input-bg);color:var(--muted)}.person-picker-search-wrap>span{font-size:22px}.person-picker-search{width:100%;min-width:0;border:0!important;outline:0!important;background:transparent!important;color:var(--ink)!important;font:inherit;font-size:12px!important;box-shadow:none!important}
+.person-picker-list{padding:5px 13px 13px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;gap:7px;min-height:90px}.person-picker-option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:62px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:right;cursor:pointer;transition:background .15s,border-color .15s}.person-picker-option:hover,.person-picker-option:focus-visible{border-color:rgb(var(--a1));background:var(--primary-soft);outline:none}.person-picker-option-info{display:grid;gap:4px;min-width:0}.person-picker-option-info b{font-size:13px;font-weight:850;line-height:1.5;overflow-wrap:anywhere}.person-picker-option-info small{font-size:10.5px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}.person-picker-status{flex:0 0 auto;font-size:9.5px;color:var(--muted)}.person-picker-empty{padding:25px 10px;text-align:center;color:var(--muted);font-size:12px}.person-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+body.person-picker-open{overflow:hidden}
+@media(max-width:600px){.person-picker-backdrop{align-items:flex-end;padding:0}.person-picker-dialog{width:100%;max-height:88vh;max-height:88dvh;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}.person-picker-head{padding:16px 16px 11px}.person-picker-list{padding:5px 11px 12px}.person-picker-option{min-height:64px}.person-picker-foot{padding:10px 14px}}
 .side .nav button[data-p="trash"]>span{
   color:rgb(var(--a1))!important; opacity:1!important;
   filter:drop-shadow(0 0 5px rgb(var(--a1)/.22));
@@ -3667,18 +3721,41 @@ async function trashPurge(k,id){
 const DRAFT_TTL=7*864e5;
 const draftKey=(k,id)=>'basaeer_draft_v1_'+k+'_'+(id||'new');
 function draftClear(k,id){try{localStorage.removeItem(draftKey(k,id))}catch(e){}}
-function draftSnapshot(form){const o={};new FormData(form).forEach((v,n)=>{if(typeof v==='string')o[n]=v});return o}
+function draftSnapshot(form){
+  const o={};
+  for(const el of form.elements){
+    if(!el.name||el.disabled||el.type==='file')continue;
+    if(el.type==='checkbox'){
+      if(!Array.isArray(o[el.name]))o[el.name]=[];
+      if(el.checked)o[el.name].push(el.value);
+    }else if(el.type==='radio'){
+      if(el.checked)o[el.name]=el.value;
+    }else if(el.tagName==='SELECT'&&el.multiple){
+      o[el.name]=[...el.selectedOptions].map(x=>x.value);
+    }else if(el.type!=='submit'&&el.type!=='button')o[el.name]=el.value;
+  }
+  return o;
+}
 function draftBind(k,id){
   const form=document.getElementById('recordform');if(!form)return;
   form.querySelector('.draft-bar')?.remove();
   let raw=null;try{raw=JSON.parse(localStorage.getItem(draftKey(k,id)))}catch(e){}
   if(raw&&Date.now()-raw.at<DRAFT_TTL&&Object.values(raw.v||{}).some(x=>String(x).trim())){
     const cur=draftSnapshot(form);
-    if(Object.keys(raw.v).some(n=>n in cur&&n!=='direction'&&String(cur[n])!==String(raw.v[n]))){
+    const differs=Object.keys(raw.v).some(n=>{
+      if(!(n in cur)||n==='direction')return false;
+      return JSON.stringify(cur[n])!==JSON.stringify(raw.v[n]);
+    });
+    if(differs){
       const bar=document.createElement('div');bar.className='draft-bar';
       bar.innerHTML='<span>پیش‌نویس ذخیره‌نشده از '+new Date(raw.at).toLocaleString('fa-IR')+' پیدا شد.</span><span><button type="button" class="mini" data-a="r">بازیابی</button> <button type="button" class="mini" data-a="d">حذف پیش‌نویس</button></span>';
       bar.addEventListener('click',e=>{const a=e.target.dataset?.a;if(!a)return;
-        if(a==='r'){Object.entries(raw.v).forEach(([n,v])=>{const el=form.elements[n];if(el&&el.type!=='file'&&n!=='direction'){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}});}
+        if(a==='r'){Object.entries(raw.v).forEach(([n,v])=>{const els=form.elements[n];if(!els||n==='direction')return;
+          if(Array.isArray(v)){const group=els.length!==undefined&&!els.tagName?[...els]:[els];group.forEach(el=>{if(el.type==='checkbox'||el.type==='radio')el.checked=v.includes(el.value);else if(el.tagName==='SELECT'&&el.multiple)[...el.options].forEach(o=>o.selected=v.includes(o.value))});}
+          else if(els.tagName)els.value=v;
+          else if(els.length!==undefined)[...els].forEach(el=>{if(el.type==='radio')el.checked=el.value===v});
+          if(els.dispatchEvent)els.dispatchEvent(new Event('input',{bubbles:true}));
+        });}
         else draftClear(k,id);
         bar.remove()});
       form.insertBefore(bar,form.firstChild);
@@ -3736,6 +3813,65 @@ function pplPick(i){
   el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();pplHide();
 }
 document.addEventListener('scroll',e=>{if(e.target?.id!=='pplSug'&&!e.target?.closest?.('#pplSug'))pplHide()},true);
+/* ===== پنجره اختصاصی انتخاب فرد؛ مشترک میان تغییر مسئولیت و مسئول اجرای مصوبه ===== */
+let activePersonPicker=null;
+function personPickerNode(){return document.getElementById('personPickerModal')}
+function renderPersonPickerList(query=''){
+  const modal=personPickerNode();if(!modal)return;
+  const list=modal.querySelector('.person-picker-list');
+  const q=pplNorm(query);
+  const people=records('people').filter(p=>p.title&&(!q||pplNorm(p.title+' '+personSubtitle(p)).includes(q)))
+    .sort((a,b)=>a.title.localeCompare(b.title,'fa'));
+  list.innerHTML='';
+  if(!people.length){const empty=document.createElement('div');empty.className='person-picker-empty';empty.textContent='فردی با این مشخصات پیدا نشد.';list.appendChild(empty);return}
+  people.forEach(p=>{
+    const b=document.createElement('button');b.type='button';b.className='person-picker-option';b.dataset.personId=String(p.id);
+    const info=document.createElement('span');info.className='person-picker-option-info';
+    const name=document.createElement('b');name.textContent=p.title;
+    const sub=document.createElement('small');sub.textContent=personSubtitle(p);
+    info.append(name,sub);
+    const status=document.createElement('small');status.className='person-picker-status';status.textContent=p.status==='غیرفعال'?'غیرفعال':(p.status==='مرخصی / جانشین'?'جانشین':'');
+    b.append(info,status);list.appendChild(b);
+  });
+}
+function openPersonPicker(trigger){
+  const modal=personPickerNode();if(!modal)return;
+  const name=trigger.dataset.personPicker;
+  const field=trigger.closest('.person-picker-field');
+  const hidden=field?.querySelector('input[type="hidden"]');
+  if(!hidden)return;
+  activePersonPicker={name,field,hidden,trigger};
+  const search=modal.querySelector('.person-picker-search');search.value='';
+  renderPersonPickerList('');
+  modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+  trigger.setAttribute('aria-expanded','true');
+  document.body.classList.add('person-picker-open');
+  setTimeout(()=>search.focus(),30);
+}
+function closePersonPicker(){
+  const modal=personPickerNode();if(!modal)return;
+  modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
+  document.body.classList.remove('person-picker-open');
+  if(activePersonPicker?.trigger)activePersonPicker.trigger.setAttribute('aria-expanded','false');
+  activePersonPicker=null;
+}
+document.addEventListener('click',e=>{
+  const trigger=e.target.closest('[data-person-picker]');
+  if(trigger){e.preventDefault();openPersonPicker(trigger);return}
+  const option=e.target.closest('.person-picker-option');
+  if(option&&activePersonPicker){
+    const p=records('people').find(x=>String(x.id)===String(option.dataset.personId));
+    if(!p)return;
+    const {hidden,trigger}=activePersonPicker;
+    hidden.value=String(p.id);hidden.dispatchEvent(new Event('change',{bubbles:true}));
+    const current=trigger.querySelector('.person-picker-current');
+    current.innerHTML='';const b=document.createElement('b');b.textContent=p.title;const small=document.createElement('small');small.textContent=personSubtitle(p);current.append(b,small);
+    trigger.classList.add('has-person');closePersonPicker();return;
+  }
+  if(e.target.closest('[data-person-picker-close]')||e.target.classList.contains('person-picker-backdrop'))closePersonPicker();
+});
+document.addEventListener('input',e=>{if(e.target.matches('.person-picker-search'))renderPersonPickerList(e.target.value)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&personPickerNode()?.classList.contains('open'))closePersonPicker()});
 </script>
 
 <style id="basaeer-final-polish">
