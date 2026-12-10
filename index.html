@@ -2628,10 +2628,13 @@ function decisionVotesField(meetingId,value){
 }
 function bindDecisionMeeting(){const sel=document.getElementById('decisionMeetingSelect'),wrap=document.getElementById('decisionVoteWrap');if(!sel||!wrap)return;sel.addEventListener('change',()=>{wrap.innerHTML=decisionVotesField(sel.value,'');});}
 function bindFinanceLinkRule(){
-  const cat=document.querySelector('#recordform [name=category]'),wrap=document.querySelector('#recordform [data-finance-link]');
-  if(!cat||!wrap)return;
-  const apply=()=>{const small=cat.value==='هزینه خرد و روزمره';wrap.hidden=small;wrap.style.display=small?'none':'';const sel=wrap.querySelector('select');if(sel)sel.required=!small;};
-  cat.addEventListener('change',apply);apply();
+  const wrap=document.querySelector('#recordform [data-finance-link]');
+  if(!wrap)return;
+  // پیوند به مصوبه برای همه پرداخت‌ها اختیاری است؛ در صورت انتخاب، سقف مصوبه کنترل می‌شود.
+  wrap.hidden=false;
+  wrap.style.display='';
+  const sel=wrap.querySelector('select');
+  if(sel)sel.required=false;
 }
 
 function closeModal(){$('#modalbg').classList.remove('show');$('#recordform').reset();editId=null}
@@ -2724,10 +2727,13 @@ async function submitRecord(e){
       if(!r.votes&&old?.votes)r.votes=old.votes;
       delete r.meeting_attendee;
     }
-    if(k==='finance'&&r.direction==='پرداخت'&&r.category!=='هزینه خرد و روزمره'){
-      if(!r.linkedDecisionId){toast('برای پرداخت‌های مصوبه‌دار، انتخاب مصوبه یا مجوز الزامی است.');return}
+    if(k==='finance'&&r.direction==='پرداخت'&&r.linkedDecisionId){
+      // اتصال به مصوبه اختیاری است؛ فقط اگر مصوبه‌ای انتخاب شده باشد، سقف آن بررسی می‌شود.
       const d=records('decisions').find(x=>x.id===r.linkedDecisionId),cap=parseMoney(d?.authorizedAmount);
-      if(cap>0){const used=records('finance').filter(x=>x.direction==='پرداخت'&&!x.voided&&x.linkedDecisionId===r.linkedDecisionId&&x.id!==old?.id).reduce((n,x)=>n+parseMoney(x.amount),0);if(used+parseMoney(r.amount)>cap&&!confirm('هشدار: مبلغ این پرداخت از سقف مصوب عبور می‌کند. آیا با ثبت آن ادامه می‌دهید؟'))return}
+      if(cap>0){
+        const used=records('finance').filter(x=>x.direction==='پرداخت'&&!x.voided&&x.linkedDecisionId===r.linkedDecisionId&&x.id!==old?.id).reduce((n,x)=>n+parseMoney(x.amount),0);
+        if(used+parseMoney(r.amount)>cap&&!confirm('هشدار: مبلغ این پرداخت از سقف مصوب عبور می‌کند. آیا با ثبت آن ادامه می‌دهید؟'))return;
+      }
     }
     r.id=old?.id||crypto.randomUUID?.()||('id'+Date.now()+Math.random());
     r.attachments=old?.attachments||[];
