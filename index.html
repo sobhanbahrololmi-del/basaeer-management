@@ -1537,7 +1537,7 @@ decisions:{
     ['financeUnit','واحد مرتبط با اعتبار','select',['شورا و دبیرخانه','رسانه','فرهنگی','ورزشی','مالی','عمومی']],
     ['financeScope','موضوع / محدوده هزینه‌کرد','text'],
     ['vote','آرای اعضای حاضر در جلسه','decisionVotes'],
-    ['owner','مسئول اجرا','text',1],
+    ['ownerPersonId','مسئول اجرا','personRef',1],
     ['due','مهلت اجرا','text',1],
     ['notified','تاریخ ابلاغ','text'],
     ['status','وضعیت','select',['باز','در حال اجرا','معوق','منتظر راهبری','بسته','لغوشده'],1],
@@ -2409,7 +2409,7 @@ function detail(k,id){
     <div class="detailgrid">
       ${fields.map(f=>{
         let isLong=f[2]==='textarea'||(String(r[f[0]]||'').length>70);
-        return `<div class="detailitem ${isLong?'full':''}"><label>${esc(f[1])}</label><div>${esc(r[f[0]]||'—')}</div></div>`;
+        return `<div class="detailitem ${isLong?'full':''}"><label>${esc(f[1])}</label><div>${esc(f[0]==='ownerPersonId'?(r.owner||'—'):(r[f[0]]||'—'))}</div></div>`;
       }).join('')}
     </div>
     ${attachmentsHtml(k,r)}
@@ -2479,7 +2479,7 @@ function openForm(k,id=null,financeDirection=null){
       {leg:'اطلاعات اصلی',keys:['title','text','meetingId','level']},
       {leg:'اطلاعات مالی مصوبه (در صورت وجود)',keys:['authorizedAmount','financeUnit','financeScope']},
       {leg:'رأی و ابلاغ',keys:['vote','notified']},
-      {leg:'اجرا و پیگیری',keys:['owner','due','status','evidence','closed']},
+      {leg:'اجرا و پیگیری',keys:['ownerPersonId','due','status','evidence','closed']},
       {leg:'توضیحات',keys:['notes']}
     ];
     const renderGroup=g=>{let out=`<fieldset class="fieldset"><legend>${g.leg}</legend>`;g.keys.forEach(key=>{let f=m.fields.find(x=>x[0]===key);if(f)out+=fieldHtml(f,r)});return out+'</fieldset>'};
@@ -2521,6 +2521,7 @@ function fieldHtml(f,r){
     :f[2]==='decisionVotes'?`<div id="decisionVoteWrap">${decisionVotesField(r.meetingId,r.vote||'')}</div>`
     :f[2]==='attendees'?meetingAttendeesField(r[f[0]]||'')
     :f[2]==='votes'?meetingVotesField(r[f[0]]||'')
+    :f[2]==='personRef'?personReferenceField(r,f[0])
     :f[2]==='textarea'
     ?`<textarea name="${f[0]}" ${req?'required':''}>${val}</textarea>`
     :f[2]==='select'
@@ -2550,17 +2551,23 @@ function meetingPeople(){
   return records('people').filter(p=>p.status!=='غیرفعال'&&p.title&&['عضو شورای مجموعه','عضو شورای راهبری'].includes(personMembership(p)))
     .sort((a,b)=>personMembership(a).localeCompare(personMembership(b),'fa')||a.title.localeCompare(b.title,'fa'));
 }
-function personReferenceField(r){
+function personReferenceField(r,name='personId'){
   const people=records('people').filter(p=>p.title).sort((a,b)=>a.title.localeCompare(b.title,'fa'));
-  const legacy=people.find(p=>p.title===r.title);
-  const selected=r.personId||legacy?.id||'';
-  return `<select name="personId" required><option value="">انتخاب فرد از افراد و جایگاه‌ها</option>${people.map(p=>`<option value="${esc(p.id)}" ${selected===p.id?'selected':''}>${esc(p.title)}${p.position?' · '+esc(p.position):''}${p.status==='غیرفعال'?' · غیرفعال':''}</option>`).join('')}</select><small class="field-hint">فقط افرادی که در بخش «افراد و جایگاه‌ها» ثبت شده‌اند قابل انتخاب هستند.</small>`;
+  const legacyTitle=name==='ownerPersonId'?(r.owner||''):(r.title||'');
+  const legacy=people.find(p=>p.title===legacyTitle);
+  const selected=name==='ownerPersonId'?(r.ownerPersonId||legacy?.id||''):(r.personId||legacy?.id||'');
+  return `<select name="${name}" required><option value="">انتخاب فرد از افراد و جایگاه‌ها</option>${people.map(p=>`<option value="${esc(p.id)}" ${selected===p.id?'selected':''}>${esc(p.title)}${p.position?' · '+esc(p.position):''}${p.status==='غیرفعال'?' · غیرفعال':''}</option>`).join('')}</select><small class="field-hint">فقط افرادی که در بخش «افراد و جایگاه‌ها» ثبت شده‌اند قابل انتخاب هستند.</small>`;
 }
 function meetingAttendeesField(value){
   const people=meetingPeople();
-  if(!people.length)return `<textarea name="attendees" placeholder="نام حاضران را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای حضور در جلسات، نوع عضویت فرد را «عضو شورای مجموعه» یا «عضو شورای راهبری» انتخاب کنید.</small>`;
   const chosen=String(value||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
-  return `<div class="meeting-roster"><div class="roster-note">فهرست بر اساس نوع عضویت سازمانی افراد فعال تنظیم شده است.</div>${['عضو شورای مجموعه','عضو شورای راهبری'].map((membership,idx)=>{const arr=people.filter(p=>(p.membership||(p.unit==='راهبری'?'عضو شورای راهبری':'عضو شورای مجموعه'))===membership);return arr.length?`<section><b>${idx?'شورای راهبری':'شورای مجموعه'}</b><div class="roster-checks">${arr.map(p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.title)}" ${chosen.includes(p.title)?'checked':''}><span>${esc(p.title)}</span></label>`).join('')}</div></section>`:''}).join('')}</div>`;
+  const currentNames=new Set(people.map(p=>p.title));
+  const previousOnly=chosen.filter(name=>!currentNames.has(name));
+  if(!people.length&&!previousOnly.length)return `<textarea name="attendees" placeholder="نام حاضران را وارد کنید">${esc(value)}</textarea><small class="field-hint">برای حضور در جلسات، نوع عضویت فرد را «عضو شورای مجموعه» یا «عضو شورای راهبری» انتخاب کنید.</small>`;
+  const renderPerson=p=>`<label><input type="checkbox" name="meeting_attendee" value="${esc(p.title)}" ${chosen.includes(p.title)?'checked':''}><span>${esc(p.title)}</span></label>`;
+  const sections=['عضو شورای مجموعه','عضو شورای راهبری'].map((membership,idx)=>{const arr=people.filter(p=>personMembership(p)===membership);return arr.length?`<section><b>${idx?'شورای راهبری':'شورای مجموعه'}</b><div class="roster-checks">${arr.map(renderPerson).join('')}</div></section>`:''}).join('');
+  const previous=previousOnly.length?`<section><b>حاضران قبلی (عضویت یا وضعیت فعلی متفاوت)</b><div class="roster-checks">${previousOnly.map(name=>renderPerson({title:name})).join('')}</div></section>`:'';
+  return `<div class="meeting-roster"><div class="roster-note">حاضران قبلی نیز برای ویرایش در فهرست نگه داشته شده‌اند؛ برداشتن تیک، فرد را از فهرست حاضران حذف می‌کند.</div>${sections}${previous}</div>`;
 }
 function meetingVotesField(value){
   return `<div class="meeting-roster"><div class="roster-note">رأی‌گیری و ثبت آرای هر موضوع را از طریق «دفتر مصوبات» انجام دهید.</div><input type="hidden" name="votes" value="${esc(value||'')}"></div>`;
@@ -2659,12 +2666,18 @@ async function submitRecord(e){
       r.personName=person.title;
       r.personPosition=person.position||'';
     }
+    if(k==='decisions'){
+      const person=records('people').find(p=>p.id===r.ownerPersonId);
+      if(!person){toast('برای تعیین مسئول اجرا، ابتدا فرد را در بخش افراد و جایگاه‌ها ثبت و از فهرست انتخاب کنید.');return}
+      r.owner=person.title;
+      r.ownerPersonId=person.id;
+    }
     if(k==='meetings'){
       const picks=[...e.target.querySelectorAll('input[name="meeting_attendee"]:checked')].map(x=>x.value);
       if(e.target.querySelector('[name="meeting_attendee"]')){
         const oldNames=String(old?.attendees||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
-        const selectable=new Set(meetingPeople().map(p=>p.title));
-        const preserved=oldNames.filter(name=>!selectable.has(name));
+        const rendered=new Set([...e.target.querySelectorAll('input[name="meeting_attendee"]')].map(x=>x.value));
+        const preserved=oldNames.filter(name=>!rendered.has(name));
         r.attendees=[...new Set([...preserved,...picks])].join('، ');
       }
       if(!r.votes&&old?.votes)r.votes=old.votes;
@@ -3441,7 +3454,7 @@ const CLOSED=/انجام‌شده|بسته|لغو|برگزارشده|مختوم�
 const DATED=['calendar','meetings','tasks','decisions','reports','requests','proposals','disputes','incidents','evaluation'];
 function collectDated(){const out=[];DATED.forEach(k=>{if(!modules[k]||!canView(k))return;records(k).forEach(r=>{let j=null;for(const f of ['due','deadline','dueDate','date']){if(r[f]){j=parseDate(r[f]);if(j)break}}if(!j)return;const st=r.status||r.state||'';out.push({k,r,j,n:jDayNum(j),closed:CLOSED.test(st),st})})});return out}
 function classify(){const t=jDayNum(todayJ()),it=collectDated();const open=it.filter(x=>!x.closed);return{t,all:it,overdue:open.filter(x=>x.n<t||x.st==='معوق').sort((a,b)=>a.n-b.n),soon:open.filter(x=>x.n>=t&&x.n-t<=7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),later:open.filter(x=>x.n-t>7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),done:it.filter(x=>x.closed)}}
-function refreshNotif(first){const c=classify(),n=c.overdue.length+c.soon.length,b=document.getElementById('followBadge');if(b){b.textContent=faNum(n);b.style.display=n?'':'none'}if(first&&n)toast(faNum(c.overdue.length)+' مورد معوق و '+faNum(c.soon.length)+' مورد نزدیک به موعد؛ مرکز پیگیری را ببینید.')}
+function refreshNotif(first){const c=classify(),n=c.overdue.length+c.soon.length,b=document.getElementById('followBadge');if(b){b.textContent='';b.style.display=n?'':'none'}if(first&&n)toast(faNum(c.overdue.length)+' مورد معوق و '+faNum(c.soon.length)+' مورد نزدیک به موعد؛ مرکز پیگیری را ببینید.')}
 const faPlain=n=>Number(n).toLocaleString('fa-IR',{useGrouping:false});
 const fmtJ=j=>faPlain(j.y)+'/'+faNum(String(j.m).padStart(2,'0'))+'/'+faNum(String(j.d).padStart(2,'0'));
 function fuTable(arr,t){if(!arr.length)return '<div class="empty"><b>موردی نیست.</b></div>';return `<div class="tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>موعد</th><th>فاصله</th><th>وضعیت</th><th></th></tr></thead><tbody>${arr.map(x=>{const d=x.n-t;return `<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${fmtJ(x.j)}</td><td>${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</td><td><span class="pill ${statusClass(x.st)}">${esc(x.st||'—')}</span></td><td><button class="mini" onclick="detail('${x.k}','${x.r.id}')">مشاهده</button></td></tr>`}).join('')}</tbody></table></div>`}
@@ -3604,7 +3617,7 @@ async function printRecord(k,id){
 .side .sidebar-account-card,.side .sidebar-account-card *{font-size:12.5px}
 .side .sidebar-account-card small,.side .sidebar-account-card label{color:rgb(255 255 255/.8)!important}
 /* ===== تکمیل خودکار نام افراد + پیش‌نویس ===== */
-#pplSug{position:fixed;z-index:500;display:none;min-width:200px;max-width:min(360px,92vw);max-height:240px;overflow:auto;background:var(--card,#fff);color:inherit;border:1px solid rgb(var(--a2)/.4);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#pplSug{position:fixed;z-index:500;display:none;min-width:200px;max-width:min(360px,92vw);max-height:min(280px,45vh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:var(--card,#fff);color:inherit;border:1px solid rgb(var(--a2)/.4);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #pplSug button{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:9px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:right;cursor:pointer}
 #pplSug button.on,#pplSug button:hover{background:rgb(var(--a2)/.14)}
 #pplSug small{opacity:.6;font-size:11px}
@@ -3612,14 +3625,13 @@ async function printRecord(k,id){
 
 /* نشانگر تعداد موارد پیگیری در انتهای ردیف منو و جدا از سنجاق */
 .side .nav button[data-p="followup"] .nav-count-badge{
-  order:5; margin-inline-start:auto; margin-inline-end:2px;
-  flex:0 0 auto; min-width:20px; height:20px; padding:0 6px;
-  display:inline-flex; align-items:center; justify-content:center;
-  border-radius:999px; background:#dc2626; color:#fff;
-  font-size:11px!important; line-height:1; font-weight:800;
+  order:4; margin-inline-start:auto; margin-inline-end:2px;
+  flex:0 0 9px; width:9px; min-width:9px; height:9px; padding:0;
+  border-radius:50%; background:#dc2626; color:transparent;
+  font-size:0!important; line-height:0;
   box-shadow:0 0 0 2px var(--side,#102b2a);
 }
-.side .nav button[data-p="followup"] .pin{order:4;margin-inline-start:0}
+.side .nav button[data-p="followup"] .pin{order:5;margin-inline-start:0}
 .side .nav button[data-p="trash"]>span{
   color:rgb(var(--a1))!important; opacity:1!important;
   filter:drop-shadow(0 0 5px rgb(var(--a1)/.22));
@@ -3707,10 +3719,10 @@ function pplShow(el){
   pplEl=el;let box=document.getElementById('pplSug');if(!box){box=document.createElement('div');box.id='pplSug';document.body.appendChild(box)}
   const tk=pplToken(el),q=pplNorm(tk.text);
   const used=pplNorm(el.value);
-  pplMatches=pplNames().filter(x=>(!q||pplNorm(x.n).includes(q))&&!(q&&pplNorm(x.n)===q)).slice(0,8);
+  pplMatches=pplNames().filter(x=>(!q||pplNorm(x.n).includes(q))&&!(q&&pplNorm(x.n)===q));
   if(!pplMatches.length){pplHide();return}
   box.innerHTML='';pplMatches.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span></span><small></small>';b.children[0].textContent=x.n;b.children[1].textContent=x.p;
-    b.addEventListener('pointerdown',e=>{e.preventDefault();pplPick(i)});box.appendChild(b)});
+    b.addEventListener('click',e=>{e.preventDefault();pplPick(i)});box.appendChild(b)});
   const r=el.getBoundingClientRect();box.style.display='block';box.style.left=Math.max(8,Math.min(r.left,innerWidth-box.offsetWidth-8))+'px';
   const below=innerHeight-r.bottom>box.offsetHeight+10;box.style.top=(below?r.bottom+4:Math.max(8,r.top-box.offsetHeight-4))+'px';pplIdx=-1;
 }
@@ -3723,7 +3735,7 @@ function pplPick(i){
   el.value=el.value.slice(0,tk.start)+(tk.start>0&&!/[\s\n]$/.test(el.value.slice(0,tk.start))?' ':'')+x.n+sep+el.value.slice(tk.end);
   el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();pplHide();
 }
-document.addEventListener('scroll',pplHide,true);
+document.addEventListener('scroll',e=>{if(e.target?.id!=='pplSug'&&!e.target?.closest?.('#pplSug'))pplHide()},true);
 </script>
 
 <style id="basaeer-final-polish">
@@ -3737,7 +3749,7 @@ document.addEventListener('scroll',pplHide,true);
 .meeting-roster{border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--surface);display:grid;gap:12px}.roster-note,.field-hint{font-size:10.5px;color:var(--muted);line-height:1.8}.meeting-roster section>b{display:block;font-size:11px;margin-bottom:7px;color:var(--primary)}.roster-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.roster-checks label{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-size:11.5px;background:var(--surface-solid);min-width:0;min-height:40px;cursor:pointer;transition:border-color .15s,background .15s}.roster-checks label:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}.roster-checks label span{min-width:0;line-height:1.7}.roster-checks input{appearance:none;-webkit-appearance:none;width:15px;height:15px;min-width:15px;min-height:15px;margin:0;border:1.5px solid var(--muted);border-radius:4px;background:transparent;display:grid;place-content:center;cursor:pointer}.roster-checks input:checked{background:var(--primary);border-color:var(--primary)}.roster-checks input:checked:before{content:'✓';font-size:11px;font-weight:900;line-height:1;color:#fff}.roster-checks input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}.vote-rows{display:grid;gap:6px}.vote-rows label{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:8px;font-size:11px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-solid);min-width:0}.vote-rows label span{min-width:0;overflow-wrap:anywhere}.vote-rows select{min-width:0;width:100%;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--input-bg);color:inherit;font:inherit}
 .access-head,.access-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.access-head h2,.access-section-title h2{margin:2px 0;font-size:16px}.access-user-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0 18px}.access-user{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:inherit;cursor:pointer;min-width:0}.access-user.active{border-color:var(--primary);background:var(--primary-soft)}.access-user b,.access-user small{max-width:100%;overflow-wrap:anywhere}.access-user b{font-size:12px}.access-user small{font-size:10px;color:var(--muted)}.access-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.access-profile-grid>label{display:grid;gap:6px;font-size:11px;font-weight:700}.access-profile-grid input:not([type=checkbox]),.access-profile-grid select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:inherit;font:inherit}.access-active{display:flex!important;align-items:center;gap:8px}.access-section-title{margin:10px 0}.access-section-title p{font-size:10px;color:var(--muted);margin:0}.access-table th,.access-table td{text-align:center}.access-table th:first-child,.access-table td:first-child{text-align:right}.access-table input{width:18px;height:18px;accent-color:var(--primary)}.access-actions{justify-content:flex-end;margin:14px 0}.access-actions .btn{min-width:150px}
 @media(max-width:600px){.form-more-grid,.roster-checks,.access-profile-grid{grid-template-columns:minmax(0,1fr)}.roster-checks label{min-height:42px;padding:9px 11px}.vote-rows label{grid-template-columns:minmax(0,1fr) 105px}.access-table{min-width:490px}.access-user-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.side .nav button[data-p="trash"] span{font-family:Arial,sans-serif;font-size:17px!important;font-weight:700;filter:grayscale(1);color:var(--primary)!important}
+.side .nav button[data-p="trash"] span{font-family:Arial,sans-serif;font-size:17px!important;font-weight:700;filter:none!important;color:rgb(var(--a1))!important;opacity:1!important}
 </style>
 <div id="jalaliPicker" role="dialog" aria-label="انتخاب تاریخ شمسی"></div>
 </body>
