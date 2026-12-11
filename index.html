@@ -36,16 +36,40 @@ window.BAS=(function(){
       bgL:hex(hsl2r(h,Math.min(s,32),93)),bgD:hex(hsl2r(h,Math.min(s,40),6)),b:tri(hsl2r(h+34,62,58))}}
   function mq(){return window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null}
   function resolve(){if(st.mode!=='auto')return st.mode;var q=mq();return q&&q.matches?'dark':'light'}
-  function apply(){
+  function paint(){
     var hx=st.accent.charAt(0)==='#'?st.accent:PRESETS[st.accent][1],p=palette(hx),s=root.style;
     s.setProperty('--a1',p.a1);s.setProperty('--a2',p.a2);s.setProperty('--a3',p.a3);
     s.setProperty('--bgL',p.bgL);s.setProperty('--bgD',p.bgD);s.setProperty('--b',p.b);
     root.dataset.theme=resolve();root.dataset.mode=st.mode;root.dataset.fx=st.fx;
     var m=document.querySelector('meta[name=theme-color]');if(m)m.content=root.dataset.theme==='dark'?p.bgD:p.bgL;
   }
-  function set(k,v){st[k]=v;wr(k==='mode'?'basaeer_theme':k==='accent'?'basaeer_accent':'basaeer_fx',v);apply()}
-  var q=mq();if(q){var f=function(){if(st.mode==='auto')apply()};q.addEventListener?q.addEventListener('change',f):q.addListener&&q.addListener(f)}
-  apply();
+  var themeTimer=0;
+  function reduceMotion(){
+    try{return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}
+  }
+  function apply(opts){
+    opts=opts||{};
+    var animate=opts.animate!==false&&!reduceMotion()&&st.fx!=='lite';
+    var run=function(){paint()};
+    if(!animate){run();return}
+    // View Transitions API (کروم/اج جدید) — محو نرم بین تم‌ها
+    if(typeof document.startViewTransition==='function'){
+      try{document.startViewTransition(run);return}catch(e){}
+    }
+    // fallback: کلاس انیمیشن روی سطوح اصلی
+    root.classList.add('theme-anim');
+    run();
+    clearTimeout(themeTimer);
+    themeTimer=setTimeout(function(){root.classList.remove('theme-anim')},420);
+  }
+  function set(k,v){
+    st[k]=v;
+    wr(k==='mode'?'basaeer_theme':k==='accent'?'basaeer_accent':'basaeer_fx',v);
+    // تعویض حالت روشن/تاریک و رنگ تم با فید؛ بقیه بدون اجبار انیمیشن
+    apply({animate:k==='mode'||k==='accent'});
+  }
+  var q=mq();if(q){var f=function(){if(st.mode==='auto')apply({animate:true})};q.addEventListener?q.addEventListener('change',f):q.addListener&&q.addListener(f)}
+  apply({animate:false});
   return{PRESETS:PRESETS,st:st,set:set,apply:apply,palette:palette};
 })();
 </script>
@@ -166,7 +190,7 @@ body{
   color:var(--ink);
   font:13.5px/1.65 "Vazirmatn",Tahoma,Arial,sans-serif;
   -webkit-font-smoothing:antialiased;
-  transition:background-color .35s ease,color .35s ease;
+  transition:background-color .4s ease,color .4s ease;
 }
 /* پس‌زمینه‌ی گرادیانی روی لایه‌ی ثابت جدا (به‌جای background-attachment:fixed که اسکرول را کند می‌کرد) */
 body::before{
@@ -176,6 +200,39 @@ body::before{
     radial-gradient(ellipse 60% 50% at 90% 10%,rgb(var(--b)/var(--glow2)),transparent 50%),
     radial-gradient(ellipse 50% 40% at 50% 100%,rgb(var(--a2)/.07),transparent 50%);
   transform:translateZ(0);
+  transition:opacity .4s ease,filter .4s ease;
+}
+/* فید نرم هنگام تعویض تم روشن/تاریک (fallback وقتی View Transition نباشد) */
+html.theme-anim body,
+html.theme-anim body::before,
+html.theme-anim .top,
+html.theme-anim .side,
+html.theme-anim .card,
+html.theme-anim .panel,
+html.theme-anim .modal,
+html.theme-anim .modalbg,
+html.theme-anim .stat,
+html.theme-anim .btn,
+html.theme-anim input,
+html.theme-anim textarea,
+html.theme-anim select,
+html.theme-anim .thememenu,
+html.theme-anim .toast,
+html.theme-anim #loginGate .login-card{
+  transition:
+    background-color .4s ease,
+    color .4s ease,
+    border-color .4s ease,
+    box-shadow .4s ease,
+    fill .4s ease,
+    opacity .4s ease !important;
+}
+@supports (view-transition-name: none){
+  html{view-transition-name:none}
+  ::view-transition-old(root),::view-transition-new(root){
+    animation-duration:.38s;
+    animation-timing-function:ease;
+  }
 }
 ::selection{background:rgb(var(--a1)/.35)}
 button,input,textarea,select{font:inherit}
