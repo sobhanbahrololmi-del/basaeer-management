@@ -52,20 +52,31 @@ window.BAS=(function(){
     var animate=opts.animate!==false&&!reduceMotion();
     var run=function(){paint()};
     if(!animate){run();return}
-    // همیشه کلاس فید را بگذار تا خود پنجرهٔ تم (به‌خصوص روی موبایل) هم نرم عوض شود
-    root.classList.add('theme-anim');
-    clearTimeout(themeTimer);
-    themeTimer=setTimeout(function(){root.classList.remove('theme-anim')},st.fx==='lite'?260:450);
-    // View Transitions API در کنار کلاس — کل صفحه + لایه‌های fixed
+    // فقط یک لایهٔ فید — نه ده‌ها transition همزمان (همان چیزی که حس پله‌پله می‌داد)
     if(typeof document.startViewTransition==='function'){
-      try{document.startViewTransition(run);return}catch(e){}
+      try{
+        root.classList.add('theme-vt');
+        var vt=document.startViewTransition(run);
+        if(vt&&vt.finished){vt.finished.finally(function(){root.classList.remove('theme-vt')})}
+        else{clearTimeout(themeTimer);themeTimer=setTimeout(function(){root.classList.remove('theme-vt')},500)}
+        return;
+      }catch(e){}
     }
-    run();
+    // fallback: یک محو یکپارچه روی کل سند (شامل پنجرهٔ تم)
+    root.classList.add('theme-fade');
+    clearTimeout(themeTimer);
+    themeTimer=setTimeout(function(){
+      run();
+      requestAnimationFrame(function(){
+        root.classList.remove('theme-fade');
+        root.classList.add('theme-fade-in');
+        setTimeout(function(){root.classList.remove('theme-fade-in')},280);
+      });
+    },180);
   }
   function set(k,v){
     st[k]=v;
     wr(k==='mode'?'basaeer_theme':k==='accent'?'basaeer_accent':'basaeer_fx',v);
-    // تعویض حالت روشن/تاریک و رنگ تم با فید؛ بقیه بدون اجبار انیمیشن
     apply({animate:k==='mode'||k==='accent'});
   }
   var q=mq();if(q){var f=function(){if(st.mode==='auto')apply({animate:true})};q.addEventListener?q.addEventListener('change',f):q.addListener&&q.addListener(f)}
@@ -202,57 +213,28 @@ body::before{
   transform:translateZ(0);
   transition:opacity .4s ease,filter .4s ease;
 }
-/* فید نرم هنگام تعویض تم — شامل خود پنجرهٔ ظاهر (مهم روی موبایل) */
-html.theme-anim body,
-html.theme-anim body::before,
-html.theme-anim .top,
-html.theme-anim .side,
-html.theme-anim .card,
-html.theme-anim .panel,
-html.theme-anim .modal,
-html.theme-anim .modalbg,
-html.theme-anim .stat,
-html.theme-anim .btn,
-html.theme-anim input,
-html.theme-anim textarea,
-html.theme-anim select,
-html.theme-anim .toast,
-html.theme-anim #loginGate .login-card,
-html.theme-anim .thememenu,
-html.theme-anim .thememenu *,
-html.theme-anim .themebtn,
-html.theme-anim .seg,
-html.theme-anim .seg button,
-html.theme-anim .swatches,
-html.theme-anim .fxrow,
-html.theme-anim .custom-color-row{
-  transition:
-    background-color .4s ease,
-    background .4s ease,
-    color .4s ease,
-    border-color .4s ease,
-    box-shadow .4s ease,
-    fill .4s ease,
-    opacity .4s ease !important;
-}
-/* خود پنجرهٔ تم همیشه برای تعویض حالت آمادهٔ فید باشد */
+/*
+  فید تم: فقط یک لایهٔ opacity (نه transition روی ده‌ها رنگ/سایه که پله‌پله به‌نظر می‌رسد).
+  - با View Transition: کراس‌فید نرم کل ریشه (شامل پنجرهٔ تم)
+  - بدون آن: محو کوتاه کل html و برگشت
+*/
+html.theme-fade{opacity:.7;transition:opacity .18s cubic-bezier(.4,0,.2,1)}
+html.theme-fade-in{opacity:1;transition:opacity .3s cubic-bezier(.4,0,.2,1)}
+/* کراس‌فید یک‌لایه برای View Transition (نرم‌تر از transition همزمان روی رنگ/سایه) */
+::view-transition-old(root){animation:basThemeOut .48s cubic-bezier(.4,0,.2,1) both}
+::view-transition-new(root){animation:basThemeIn .48s cubic-bezier(.4,0,.2,1) both}
+@keyframes basThemeOut{from{opacity:1}to{opacity:0}}
+@keyframes basThemeIn{from{opacity:0}to{opacity:1}}
+/* پنجرهٔ تم — فقط رنگ سطح؛ سایه را transition نده (پله‌ای می‌شود) */
 .thememenu{
-  transition:background-color .4s ease,color .4s ease,border-color .4s ease,box-shadow .4s ease;
+  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1),border-color .35s cubic-bezier(.4,0,.2,1);
 }
-.thememenu h4,
 .thememenu .seg,
 .thememenu .seg button,
-.thememenu .fxrow,
-.thememenu .custom-color-row,
+.thememenu h4,
 .thememenu label,
 .thememenu small{
-  transition:background-color .4s ease,color .4s ease,border-color .4s ease,box-shadow .4s ease;
-}
-@supports (view-transition-name: root){
-  ::view-transition-old(root),::view-transition-new(root){
-    animation-duration:.4s;
-    animation-timing-function:ease;
-  }
+  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1);
 }
 ::selection{background:rgb(var(--a1)/.35)}
 button,input,textarea,select{font:inherit}
@@ -443,7 +425,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   box-shadow:var(--shadow-lg);
   display:none;font-size:12px;
   backdrop-filter:none;-webkit-backdrop-filter:none;
-  transition:background-color .4s ease,color .4s ease,border-color .4s ease,box-shadow .4s ease;
+  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1),border-color .35s cubic-bezier(.4,0,.2,1);
 }
 html[data-theme="dark"] .thememenu{
   background:#121c1b;
@@ -454,7 +436,7 @@ html[data-theme="dark"] .thememenu{
 .thememenu h4{font-size:11.5px;font-weight:700;color:var(--muted);margin:0 0 8px}
 .thememenu h4:not(:first-child){margin-top:14px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--neutral-soft);transition:background-color .4s ease}
-.seg button{border:0;background:transparent;color:var(--ink-2);padding:7px 4px;border-radius:9px;font-size:11.5px;font-weight:600;transition:background-color .4s ease,color .4s ease,box-shadow .4s ease}
+.seg button{border:0;background:transparent;color:var(--ink-2);padding:7px 4px;border-radius:9px;font-size:11.5px;font-weight:600;transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1)}
 .seg button.on{background:var(--primary);color:#fff;box-shadow:0 3px 10px var(--primary-glow)}
 html[data-theme="dark"] .seg button.on{color:#06201c}
 .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -1036,7 +1018,7 @@ html[data-dance="on"] .nav button.active{box-shadow:inset 3px 0 0 rgb(var(--a1))
   scrollbar-width:thin;scrollbar-color:rgb(var(--a2)/.35) transparent;
   z-index:10020;border-radius:14px;padding:16px;
   box-shadow:0 22px 60px rgba(0,0,0,.22);
-  transition:background-color .4s ease,color .4s ease,border-color .4s ease,box-shadow .4s ease;
+  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1),border-color .35s cubic-bezier(.4,0,.2,1);
 }
 .thememenu.show{animation:popIn .18s var(--ease)}
 .thememenu::-webkit-scrollbar{width:5px}
