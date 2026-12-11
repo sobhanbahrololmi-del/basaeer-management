@@ -485,6 +485,7 @@ html[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,rgb(var(-
 .tblbox{overflow:auto;border-radius:var(--radius)}
 .tbl{width:100%;border-collapse:collapse;min-width:720px}
 .audit-actor-col{min-width:125px;white-space:nowrap}
+.audit-tbl{min-width:1040px!important}.audit-tbl td:nth-child(1),.audit-tbl td:nth-child(3),.audit-tbl td:nth-child(7){white-space:nowrap}.audit-tbl td:nth-child(5){min-width:160px}.audit-tbl td:nth-child(6){min-width:260px}
 .tbl th{
   text-align:right;background:var(--th-bg);
   color:var(--muted);font-size:11px;font-weight:700;padding:14px;
@@ -827,10 +828,20 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 .sw.on{outline:2px solid var(--primary);outline-offset:2px;transform:none;}
 .fxrow{margin-top:14px;padding-top:13px;}
 
-/* ===== بازشدن پنجره ثبت: یک انیمیشن کوتاه و یکپارچه ===== */
+/* ===== بازشدن پنجره‌ها: بالا آمدن نرم و کوتاه از پایین ===== */
+@keyframes modalRise{from{opacity:0;transform:translate3d(0,26px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes modalRiseM{from{opacity:0;transform:translate3d(0,64px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 .modalbg{transition:none !important;}
-.modalbg.show{animation:fadeIn .16s ease-out both !important;}
-.modal{animation:none !important;transform:none !important;}
+.modalbg.show{animation:fadeIn .22s ease-out both !important;}
+.modalbg.show .modal{animation:modalRise .34s cubic-bezier(.22,.8,.3,1) backwards !important;}
+.person-picker-backdrop.open{animation:fadeIn .2s ease-out both !important;}
+.person-picker-backdrop.open .person-picker-dialog{animation:modalRise .34s cubic-bezier(.22,.8,.3,1) backwards !important;}
+@media(max-width:640px){
+  .modalbg.show .modal,.person-picker-backdrop.open .person-picker-dialog{animation-name:modalRiseM !important;animation-duration:.36s !important}
+}
+@media(prefers-reduced-motion:reduce){
+  .modalbg.show .modal,.person-picker-backdrop.open .person-picker-dialog{animation:none !important}
+}
 
 </style>
 
@@ -1042,7 +1053,7 @@ html,body{overflow-x:hidden;max-width:100%}
 .modal{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .modal::-webkit-scrollbar{width:6px}.modal::-webkit-scrollbar-thumb{background:rgb(var(--a1)/.3);border-radius:10px}
 .tblbox{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-.tbl td{overflow-wrap:anywhere}
+.tbl td{overflow-wrap:break-word;word-break:normal}.tbl th{white-space:nowrap}
 button,.mini,input,select,textarea{touch-action:manipulation}
 @media(max-width:680px){.mini,.nav button,button{min-height:40px}input,select,textarea{font-size:16px!important}}
 #syncStatus[data-state=error],#syncStatus[data-state=conflict]{color:#dc2626;font-weight:700}
@@ -3412,8 +3423,9 @@ function calHoliday(y,m,d){const k=m+'/'+d;return (HOL_YEAR[y]&&HOL_YEAR[y][k])|
       else if(e.key==='Enter'&&document.activeElement.classList.contains('cs-search')){e.preventDefault();it[0]?.click()}
     };
     const out=e=>{if(!el.contains(e.target)&&!s.__cs.b.contains(e.target))close()};
-    pop={el,bg,sel:s,btn:s.__cs.b,out,key,close};
-    document.addEventListener('pointerdown',out,true);document.addEventListener('keydown',key,true);window.addEventListener('resize',close);
+    const w0=innerWidth,rz=()=>{if(Math.abs(innerWidth-w0)>2)close()};
+    pop={el,bg,sel:s,btn:s.__cs.b,out,key,close:rz};
+    document.addEventListener('pointerdown',out,true);document.addEventListener('keydown',key,true);window.addEventListener('resize',rz);
     const sq=el.querySelector('.cs-search');
     if(sq)sq.oninput=()=>{const q=normDigits(sq.value).trim().toLowerCase();el.querySelectorAll('.cs-opt').forEach(o=>o.style.display=normDigits(o.textContent).toLowerCase().includes(q)?'':'none')};
     setTimeout(()=>{const cur=el.querySelector('.cs-opt.on')||items()[0];if(sq&&!mobile)sq.focus();else cur&&cur.focus();cur&&cur.scrollIntoView({block:'nearest'})},30);
@@ -3819,7 +3831,7 @@ async function resetAccessDefaults(){
 
 function auditPage(){
   return head('تاریخچه تغییرات','ثبت زمان، انجام‌دهنده و نوع تغییرات')+
-  `<section class="card tblbox"><table class="tbl"><thead><tr>
+  `<section class="card tblbox"><table class="tbl audit-tbl"><thead><tr>
     <th>زمان</th><th class="audit-actor-col">انجام‌دهنده</th><th>عملیات</th><th>بخش</th><th>عنوان</th><th>تغییرات (قبل ← بعد)</th><th>شناسه</th>
   </tr></thead><tbody>${
     db.audit.map(a=>`<tr><td>${esc(a.at)}</td><td class="audit-actor-col">${esc(a.actor_name||'نام ثبت‌نشده')}</td><td>${esc(a.action)}</td><td>${esc(title(a.kind))}</td>
@@ -4901,6 +4913,39 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
 .cal-hn{display:block;font-size:9.5px;line-height:1.35;color:#dc2626;font-weight:600;margin-top:1px}
 
 </style>
+<script>
+/* ===== بازکردن پنجره‌های انتخاب هنگام باز بودن کیبورد =====
+   لمس دکمه‌ی انتخاب هنگام باز بودن کیبورد باعث جابه‌جایی صفحه و از دست رفتن کلیک می‌شد.
+   اینجا کیبورد اول بسته می‌شود و بعد از جابه‌جایی صفحه، پنجره‌ی انتخاب باز می‌شود. */
+(function(){
+  const vv=window.visualViewport;
+  let base=vv?vv.height:innerHeight,bypass=false,block=0;
+  if(vv){vv.addEventListener('resize',()=>{base=Math.max(base,vv.height)});}
+  window.addEventListener('orientationchange',()=>setTimeout(()=>{base=vv?vv.height:innerHeight},500));
+  const isEditable=el=>el&&(el.tagName==='TEXTAREA'||el.isContentEditable||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|color|range|file|image|hidden)$/i.test(el.type||'')));
+  const keyboardUp=()=>isEditable(document.activeElement)&&(vv?(base-vv.height>90):matchMedia('(pointer:coarse)').matches);
+  const TRIG='.cs-btn,[data-person-picker],.jalali-open';
+  function afterKeyboard(fn){
+    const ae=document.activeElement;let done=false,t;
+    const run=()=>{if(done)return;done=true;clearTimeout(t);vv&&vv.removeEventListener('resize',onr);requestAnimationFrame(()=>setTimeout(fn,40))};
+    const onr=()=>{clearTimeout(t);t=setTimeout(run,140)};
+    t=setTimeout(run,450);
+    vv&&vv.addEventListener('resize',onr);
+    try{ae.blur()}catch(e){}
+  }
+  document.addEventListener('pointerdown',e=>{
+    if(bypass||e.pointerType==='mouse')return;
+    const tr=e.target.closest&&e.target.closest(TRIG);
+    if(!tr||tr.disabled||!keyboardUp())return;
+    e.preventDefault();block=Date.now()+900;
+    afterKeyboard(()=>{bypass=true;try{tr.click()}finally{bypass=false}});
+  },true);
+  document.addEventListener('click',e=>{
+    if(bypass||Date.now()>block)return;
+    if(e.target.closest&&e.target.closest(TRIG)){e.preventDefault();e.stopImmediatePropagation()}
+  },true);
+})();
+</script>
 </body>
 
 </html>
