@@ -1152,7 +1152,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 <style id="basaeer-profile-inbox-mobile-refinement">
 .mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:2}
 .mark.has-profile::before{display:none}
-.side .nav button[data-p="inbox"] .nav-count-badge{order:4;margin-inline-start:auto;min-width:19px;height:18px;padding:0 5px;border-radius:99px;background:rgb(var(--a1));color:#fff;font-size:10px;line-height:18px;text-align:center;font-weight:800}
+.side .nav button[data-p="inbox"] .nav-count-badge{order:4;margin-inline-start:8px;margin-inline-end:0;flex:0 0 auto;min-width:19px;height:18px;padding:0 5px;border-radius:99px;background:rgb(var(--a1));color:#fff;font-size:10px;line-height:18px;text-align:center;font-weight:800}
 .sidebar-account-name{font-size:13px;font-weight:800;color:#fff;padding:0 4px 4px;line-height:1.8;overflow-wrap:anywhere}
 .access-avatar-row{display:flex;align-items:center;gap:14px;margin:14px 0 18px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--soft,var(--surface));min-width:0}
 .access-avatar-preview{width:68px;height:68px;flex:0 0 68px;border-radius:18px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,rgb(var(--a1)/.16),var(--surface));border:1px solid var(--line);color:rgb(var(--a1));font-size:30px;font-weight:800}
@@ -1179,7 +1179,8 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   .wrap{padding:12px 10px 30px}
   .head{align-items:flex-start;gap:9px;flex-wrap:wrap}
   .head h1{font-size:20px;line-height:1.55}
-  .head>div:last-child{display:flex;flex-wrap:wrap;gap:7px;width:100%}
+  .head>.actions{display:flex;flex-wrap:wrap;gap:7px;width:100%}
+  .head>div:first-child{display:block;width:100%}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .formgrid{grid-template-columns:minmax(0,1fr)!important;gap:11px}
   .modalbg{align-items:flex-end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
@@ -1522,7 +1523,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       <button data-p="settings"><span>⚙</span>تنظیمات و پشتیبان</button>
       <button data-p="access"><span>♙</span>مدیریت دسترسی کاربران</button>
       <button data-p="conflicts"><span>⇆</span>تعارض‌های ذخیره</button>
-      <button data-p="trash"><span>▤</span>سطل زباله<b id="trashBadge" style="display:none;margin-inline-start:auto;background:#64748b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
+      <button data-p="trash"><span>▤</span>سطل زباله<b id="trashBadge" style="display:none;margin-inline-start:8px;background:#64748b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px"></b></button>
       <button data-p="audit"><span>≡</span>تاریخچه تغییرات</button>
     </div>
   </div>
@@ -3525,7 +3526,7 @@ function updateInboxBadge(){
 function inboxPage(){
   const items=inboxItems(),high=items.filter(x=>x.priority==='فوری'||x.priority==='بالا').length;
   const content=items.length?`<div class="inbox-list">${items.map(x=>`<button type="button" class="inbox-item" onclick="go('${x.k}');setTimeout(()=>detail('${x.k}','${x.r.id}'),0)"><span class="inbox-icon">${x.kind==='راهبری'?'↗':x.k==='tasks'?'◷':x.k==='requests'?'⇢':x.k==='decisions'?'✓':x.k==='reports'?'▤':x.k==='finance'?'◈':'＋'}</span><span class="inbox-main"><b>${esc(x.r.title||x.r.code||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.reason)}</small><small>وضعیت: ${esc(x.status)}${x.due?' · موعد: '+esc(x.due):''}</small></span><span class="inbox-side"><i class="pill ${x.priority==='فوری'?'red':x.priority==='بالا'?'gold':'gray'}">${esc(x.priority)}</i><b>${esc(x.action)}</b></span></button>`).join('')}</div>`:`<section class="card"><div class="empty"><b>موردی در صندوق ارجاعات شما نیست.</b>با ثبت ارجاع، درخواست یا کار مرتبط، موارد لازم برای اقدام در این بخش نمایش داده می‌شوند.</div></section>`;
-  return head('صندوق ارجاعات','مواردی که بر اساس مسئولیت، واحد یا نقش حساب نیازمند بررسی و اقدام هستند.')+`<div class="grid">${stat('کل موارد',faNum(items.length),'ارجاع‌ها و کارهای باز','↩')}${stat('اولویت بالا و فوری',faNum(high),'نیازمند توجه بیشتر','!')}${stat('در انتظار اقدام',faNum(items.length),'بر اساس اطلاعات ثبت‌شده','◷')}${stat('حساب فعلی',esc(accountRoleTitle({email:window.BASAAER_USER?.email,role:window.BASAAER_ROLE==='guest'?'viewer':window.BASAAER_ROLE})),'مسئولیت فعال','♙')}</div><section class="card panel"><div class="panelhead"><h2>موارد قابل پیگیری</h2><span class="pill">${faNum(items.length)} مورد</span></div>${content}</section><p class="footnote">این صندوق از رکوردها و ارجاعات موجود سامانه ساخته می‌شود؛ منبع اصلی اطلاعات در بخش مربوطه باقی می‌ماند و برای هر مورد می‌توانید پرونده اصلی را باز کنید.</p>`;
+  return head('صندوق ارجاعات','مواردی که بر اساس مسئولیت، واحد یا نقش حساب نیازمند بررسی و اقدام هستند.')+`<div class="grid stats">${stat('کل موارد',faNum(items.length),'ارجاع‌ها و کارهای باز','↩')}${stat('اولویت بالا و فوری',faNum(high),'نیازمند توجه بیشتر','!')}${stat('در انتظار اقدام',faNum(items.length),'بر اساس اطلاعات ثبت‌شده','◷')}${stat('حساب فعلی',esc(accountRoleTitle({email:window.BASAAER_USER?.email,role:window.BASAAER_ROLE==='guest'?'viewer':window.BASAAER_ROLE})),'مسئولیت فعال','♙')}</div><section class="card panel"><div class="panelhead"><h2>موارد قابل پیگیری</h2><span class="pill">${faNum(items.length)} مورد</span></div>${content}</section><p class="footnote">این صندوق از رکوردها و ارجاعات موجود سامانه ساخته می‌شود؛ منبع اصلی اطلاعات در بخش مربوطه باقی می‌ماند و برای هر مورد می‌توانید پرونده اصلی را باز کنید.</p>`;
 }
 function notifData(){
   const t=jDayNum(todayJ()),days=+prefs().notifDays||3,it=collectDated().filter(x=>!x.closed);
@@ -4406,7 +4407,7 @@ async function printRecord(k,id){
 .navgroup.ng-closed>.nav{display:none}
 .navgroup .nav{animation:ngIn .18s ease-out}
 @keyframes ngIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.nav button .pin{margin-inline-start:auto;opacity:0;font-style:normal;font-size:13px;padding:0 4px;color:rgb(var(--a1));transition:opacity .15s}
+.nav button .pin{order:5;margin-inline-start:auto;opacity:0;font-style:normal;font-size:13px;padding:0 4px;color:rgb(var(--a1));transition:opacity .15s}
 .nav button{display:flex;align-items:center}
 .nav button:hover .pin,.nav button .pin.on{opacity:.9}
 @media(hover:none){.nav button .pin{opacity:.5}}
@@ -4871,7 +4872,7 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
 .bell-sec{font-size:11px;font-weight:800;color:var(--muted);padding:10px 8px 5px;display:flex;gap:6px;align-items:center}.bell-sec em{font-style:normal;background:var(--neutral-soft);border-radius:99px;padding:0 7px}
 .bell-it{display:flex;gap:11px;align-items:flex-start;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:start;padding:9px 8px;border-radius:12px;cursor:pointer}
 .bell-it:hover{background:var(--primary-soft)}
-.bell-it i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:#d97706}.bell-it i.r{background:#dc2626}
+.bell-it i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:#d97706}.bell-it i.r{background:#dc2626}.bell-it i.g{background:#94a3b8}
 .bell-it span{min-width:0;display:grid;gap:1px}.bell-it b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bell-it small{font-size:11px;color:var(--muted)}
 .bell-more{border:0;background:none;color:rgb(var(--a2));font:inherit;font-size:11.5px;padding:4px 8px 8px;cursor:pointer}
 .bell-empty{padding:30px 14px;text-align:center;color:var(--muted);font-size:12px}.bell-empty b{display:block;color:var(--ink);font-size:13.5px;margin-bottom:4px}
