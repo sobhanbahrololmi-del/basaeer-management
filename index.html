@@ -88,6 +88,7 @@ window.BAS=(function(){
   --btn-bg:#ffffff; --btn-ink:#2f423d; --btn-border:rgb(var(--a2)/.2);
   --top-bg:rgba(255,255,255,.94);
   --modal-bg:#fff;
+  --card:#fff;
   --overlay:rgb(6 24 22/.5);
   --primary:rgb(var(--a2));
   --primary-dark:rgb(var(--a3));
@@ -97,11 +98,20 @@ window.BAS=(function(){
   --primary-glow:rgb(var(--a1)/.32);
   --shadow:0 6px 22px rgb(15 40 36 /.08);
   --shadow-lg:0 16px 40px rgb(15 40 36 /.14);
+  --shadow-sm:0 4px 14px rgb(15 40 36 /.06);
   /* سایدبار همیشه تیره + ته‌رنگ تم */
   --side-bg:#071210;
   --side-tint:rgb(var(--a3)/.32);
+  --side:var(--side-bg);
   --toast-bg:#0b1a18;
   --glow1:.14; --glow2:.08;
+  /* نام‌های قدیمی / مترادف برای سازگاری تم */
+  --text:var(--ink);
+  --panel:var(--modal-bg);
+  --input:var(--input-bg);
+  --soft:var(--neutral-soft);
+  --danger:var(--red-ink);
+  --accent-2:var(--accent);
   color-scheme:light;
 }
 html[data-theme="dark"]{
@@ -120,6 +130,7 @@ html[data-theme="dark"]{
   --btn-bg:rgb(255 255 255/.06); --btn-ink:#e4efec; --btn-border:rgb(255 255 255/.12);
   --top-bg:rgba(7,18,17,.92);
   --modal-bg:#121c1b;
+  --card:#121c1b;
   --overlay:rgb(0 0 0/.62);
   --primary:rgb(var(--a1));
   --ptext:#b6f0e6;
@@ -129,13 +140,22 @@ html[data-theme="dark"]{
   --primary-glow:rgb(var(--a1)/.26);
   --shadow:0 8px 26px rgb(0 0 0/.35);
   --shadow-lg:0 18px 44px rgb(0 0 0/.48);
+  --shadow-sm:0 4px 14px rgb(0 0 0/.28);
   --green-soft:rgb(52 211 153/.15); --gold-soft:rgb(251 191 36/.15); --red-soft:rgb(248 113 113/.15);
   --green-ink:#6ee7b7; --gold-ink:#fcd34d; --red-ink:#fca5a5;
   --green:#34d399; --gold:#fbbf24; --red:#f87171;
   --side-bg:#050d0c;
   --side-tint:rgb(var(--a3)/.22);
+  --side:var(--side-bg);
   --toast-bg:#0e1a19;
   --glow1:.15; --glow2:.08;
+  /* نام‌های قدیمی / مترادف برای سازگاری تم */
+  --text:var(--ink);
+  --panel:var(--modal-bg);
+  --input:var(--input-bg);
+  --soft:var(--neutral-soft);
+  --danger:var(--red-ink);
+  --accent-2:var(--accent);
   color-scheme:dark;
 }
 
@@ -2696,7 +2716,7 @@ function fieldHtml(f,r){
       :f[2]==='money'
         ?`<input name="${f[0]}" value="${fmtMoneyStr(r[f[0]])}" inputmode="numeric" autocomplete="off" data-money="1" placeholder="مثلاً 1,000,000" ${req?'required':''}>`
       :isJalaliDateField(f)
-        ?`<div class="jalali-input-wrap"><input name="${f[0]}" value="${val}" placeholder="۱۴۰۵/۰۹/۱۹" autocomplete="off" data-jdate="1" ${req?'required':''}><button type="button" class="jalali-open" aria-label="انتخاب تاریخ" onclick="openJalaliPicker(this)">▦</button></div>`
+        ?`<div class="jalali-input-wrap"><input name="${f[0]}" value="${val}" placeholder="۱۴۰۵/۰۹/۱۹" autocomplete="off" data-jdate="1" ${req?'required':''}><button type="button" class="jalali-open" aria-label="انتخاب تاریخ" onclick="openJalaliPicker(this,event)">▦</button></div>`
       :`<input name="${f[0]}" value="${val}" ${req?'required':''}>`;
   const dateClass=isJalaliDateField(f)?' date-field':'';
   const specialClass=['attendees','votes','decisionVotes'].includes(f[2])?' full':'';
@@ -2780,7 +2800,14 @@ function bindFinanceLinkRule(){
   if(sel)sel.required=false;
 }
 
-function closeModal(){window.closeJalaliPicker?.();$('#modalbg').classList.remove('show');$('#recordform').reset();editId=null}
+function closeModal(){
+  // هنگام باز شدن/جابه‌جایی تقویم یا بستن کیبورد، بستن ناخواستهٔ فرم را رد کن.
+  if(window._jpGuardUntil&&Date.now()<window._jpGuardUntil)return;
+  window.closeJalaliPicker?.();
+  $('#modalbg').classList.remove('show');
+  $('#recordform').reset();
+  editId=null;
+}
 
 /* سال شمسی تقریبی برای کدگذاری (مطابق سند: ۱۴۰۵) */
 function jalaliYear(){
@@ -4020,7 +4047,10 @@ document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p
 $('#hamb').onclick=toggleMenu;
 $('#sideClose')&&($('#sideClose').onclick=closeMenu);
 $('#sideOverlay')&&($('#sideOverlay').onclick=closeMenu);
-$('#x').onclick=$('#cancel').onclick=closeModal;
+$('#x').onclick=$('#cancel').onclick=function(){
+  window._jpGuardUntil=0;
+  closeModal();
+};
 $('#modalbg').onclick=e=>{
   if(e.target.id!=='modalbg')return;
   // لمس فضای بیرون فرم نباید اطلاعات واردشده را از بین ببرد.
@@ -4028,6 +4058,12 @@ $('#modalbg').onclick=e=>{
   const picker=document.getElementById('jalaliPicker');
   if(picker?.classList.contains('open'))window.closeJalaliPicker?.();
 };
+// جلوگیری از بستن ناخواسته هنگام تعامل با تقویم یا دکمهٔ تاریخ داخل مودال
+$('#modalbg').addEventListener('pointerdown',e=>{
+  if(e.target.closest?.('.jalali-open')||e.target.closest?.('#jalaliPicker')){
+    e.stopPropagation();
+  }
+},true);
 $('#recordform').onsubmit=submitRecord;
 
 let toastTimer;
@@ -4155,6 +4191,13 @@ document.addEventListener('keydown',e=>{
       e.preventDefault();e.stopImmediatePropagation();active.blur();return;
     }
     if($('#modalbg').classList.contains('show')){
+      // اگر تازه تقویم باز شده، Escape اول تقویم را ببندد نه کل فرم را
+      if(window._jpGuardUntil&&Date.now()<window._jpGuardUntil){
+        const picker=document.getElementById('jalaliPicker');
+        if(picker?.classList.contains('open')){
+          e.preventDefault();e.stopImmediatePropagation();window.closeJalaliPicker?.();return;
+        }
+      }
       e.preventDefault();e.stopImmediatePropagation();closeModal();return;
     }
     closeMenu();gDrop.classList.remove('show');e.stopImmediatePropagation();return;
@@ -4234,24 +4277,31 @@ function jDayNum(j){const g=j2g(j.y,j.m,j.d);return dayNum(g[0],g[1],g[2])}
 function jMonthLen(y,m){const ny=m===12?y+1:y,nm=m===12?1:m+1;return jDayNum({y:ny,m:nm,d:1})-jDayNum({y,m,d:1})}
 let jpYear=0,jpMonth=0,jpTarget=null;
 function jpRender(){const box=document.getElementById('jalaliPicker');if(!box)return;const today=todayJ(),len=jMonthLen(jpYear,jpMonth),g=j2g(jpYear,jpMonth,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;let html=`<div class="jp-head"><button type="button" onclick="jpNav(-1)">‹</button><b class="jp-title">${FA_MONTHS[jpMonth-1]} ${faPlain(jpYear)}</b><button type="button" onclick="jpNav(1)">›</button></div><div class="jp-grid">${FA_DAYS.map(d=>`<span class="jp-dayname">${d.slice(0,1)}</span>`).join('')}`;for(let i=0;i<first;i++)html+='<span></span>';for(let d=1;d<=len;d++){const selected=jpTarget&&parseDate(jpTarget.value),isSel=selected&&selected.y===jpYear&&selected.m===jpMonth&&selected.d===d,isToday=today.y===jpYear&&today.m===jpMonth&&today.d===d;html+=`<button type="button" class="jp-day${isSel?' selected':''}${isToday?' today':''}" onclick="jpChoose(${d})">${faNum(d)}</button>`}html+=`</div><div class="jp-foot"><button type="button" onclick="jpToday()">امروز</button><button type="button" onclick="closeJalaliPicker()">بستن</button></div>`;box.innerHTML=html}
-window.openJalaliPicker=function(btn){
-  const input=btn?.previousElementSibling,box=document.getElementById('jalaliPicker');
+window._jpGuardUntil=0;
+window.openJalaliPicker=function(btn,ev){
+  if(ev){try{ev.preventDefault();ev.stopPropagation()}catch(e){}}
+  const input=btn?.previousElementSibling||btn?.closest?.('.jalali-input-wrap')?.querySelector('input[data-jdate]'),
+    box=document.getElementById('jalaliPicker');
   if(!input||!box)return;
+  // باز بودن تقویم نباید فرم/مودال را ببندد؛ یک بازهٔ کوتاه از بستن ناخواسته محافظت می‌کند.
+  window._jpGuardUntil=Date.now()+1200;
   jpTarget=input;
   const parsed=parseDate(input.value)||todayJ();jpYear=parsed.y;jpMonth=parsed.m;
   jpRender();box.classList.add('open');
-  btn.setAttribute('aria-expanded','true');btn.setAttribute('aria-controls','jalaliPicker');
+  if(btn){btn.setAttribute('aria-expanded','true');btn.setAttribute('aria-controls','jalaliPicker')}
   const place=()=>{
-    if(!box.classList.contains('open')||!btn.isConnected)return;
-    const r=btn.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,
+    if(!box.classList.contains('open'))return;
+    const anchor=btn&&btn.isConnected?btn:input;
+    if(!anchor||!anchor.isConnected)return;
+    const r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,
       vh=window.visualViewport?.height||innerHeight,ox=window.visualViewport?.offsetLeft||0,
-      oy=window.visualViewport?.offsetTop||0,w=box.offsetWidth,h=box.offsetHeight;
+      oy=window.visualViewport?.offsetTop||0,w=box.offsetWidth||300,h=box.offsetHeight||280;
     const left=Math.max(10+ox,Math.min(r.left+ox,vw+ox-w-10));
     let top=r.bottom+oy+8;
     if(top+h>vh+oy-10)top=Math.max(10+oy,r.top+oy-h-8);
     box.style.left=Math.round(left)+'px';box.style.top=Math.round(top)+'px';
   };
-  requestAnimationFrame(place);
+  requestAnimationFrame(()=>{place();requestAnimationFrame(place)});
 };
 window.jpNav=function(d){jpMonth+=d;if(jpMonth>12){jpMonth=1;jpYear++}if(jpMonth<1){jpMonth=12;jpYear--}jpRender()};
 window.jpChoose=function(d){
@@ -4267,18 +4317,36 @@ window.closeJalaliPicker=function(){
   document.getElementById('jalaliPicker')?.classList.remove('open');
   document.querySelectorAll('.jalali-open[aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false'));
   jpTarget=null;
+  // کمی بعد از بستن تقویم اجازهٔ بستن فرم با دکمه/Escape برمی‌گردد
+  window._jpGuardUntil=Math.max(window._jpGuardUntil||0, Date.now()+280);
 };
 document.addEventListener('pointerdown',e=>{
-  const b=document.getElementById('jalaliPicker');
-  if(!b?.classList.contains('open'))return;
   const target=e.target instanceof Element?e.target:e.target?.parentElement;
   if(!target)return;
+  // باز کردن تقویم: از انتشار رویداد به پس‌زمینهٔ مودال جلوگیری می‌شود تا فرم بسته نشود.
+  const openBtn=target.closest?.('.jalali-open');
+  if(openBtn&&!openBtn.disabled){
+    e.stopPropagation();
+    // اگر کیبورد باز نیست، همین‌جا باز کن (مسیر لمس پایدارتر از اتکا به click پس از blur است)
+    const ae=document.activeElement;
+    const editable=ae&&(ae.tagName==='TEXTAREA'||ae.isContentEditable||(ae.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|file|hidden)$/i.test(ae.type||'')));
+    const vv=window.visualViewport;
+    const kb=editable&&vv&&((window._jpBaseH||innerHeight)-vv.height>90);
+    if(!kb){
+      e.preventDefault();
+      window.openJalaliPicker(openBtn,e);
+    }
+    return;
+  }
+  const b=document.getElementById('jalaliPicker');
+  if(!b?.classList.contains('open'))return;
   if(b.contains(target)){e.stopPropagation();return}
   if(target.closest('.jalali-open'))return;
-  if(target.id==='modalbg')return;
+  if(target.id==='modalbg'||target.closest?.('.modal'))return;
   window.closeJalaliPicker();
 },true);
 document.getElementById('jalaliPicker')?.addEventListener('click',e=>e.stopPropagation());
+document.getElementById('jalaliPicker')?.addEventListener('pointerdown',e=>e.stopPropagation());
 
 const CLOSED=/انجام‌شده|بسته|لغو|برگزارشده|مختومه|حل‌شده|دریافت شد|نهایی/;
 const DATED=['calendar','meetings','tasks','decisions','reports','requests','proposals','disputes','incidents','evaluation'];
@@ -4563,10 +4631,12 @@ async function printRecord(k,id){
 .side .sidebar-account-card,.side .sidebar-account-card *{font-size:12.5px}
 .side .sidebar-account-card small,.side .sidebar-account-card label{color:rgb(255 255 255/.8)!important}
 /* ===== تکمیل خودکار نام افراد + پیش‌نویس ===== */
-#pplSug{position:fixed;z-index:500;display:none;min-width:200px;max-width:min(360px,92vw);max-height:min(280px,45vh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:var(--card,#fff);color:inherit;border:1px solid rgb(var(--a2)/.4);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#pplSug{position:fixed;z-index:500;display:none;min-width:200px;max-width:min(360px,92vw);max-height:min(280px,45vh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:var(--modal-bg,var(--card,#fff));color:var(--ink,inherit);border:1px solid var(--line,rgb(var(--a2)/.4));border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #pplSug button{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:9px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:right;cursor:pointer}
-#pplSug button.on,#pplSug button:hover{background:rgb(var(--a2)/.14)}
-#pplSug small{opacity:.6;font-size:11px}
+#pplSug button.on,#pplSug button:hover{background:var(--primary-soft,rgb(var(--a2)/.14));color:var(--ink)}
+#pplSug small{opacity:.75;font-size:11px;color:var(--muted,inherit)}
+html[data-theme="dark"] #pplSug{background:var(--modal-bg,#121c1b);color:var(--ink,#e9f2f0);border-color:var(--line,rgb(255 255 255/.12));box-shadow:0 12px 36px rgba(0,0,0,.55)}
+html[data-theme="dark"] #pplSug button.on,html[data-theme="dark"] #pplSug button:hover{background:var(--primary-soft,rgb(var(--a1)/.18))}
 .draft-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:9px 12px;margin-bottom:10px;border-radius:10px;background:rgb(217 119 6/.14);border:1px solid rgb(217 119 6/.4);font-size:12.5px}
 
 /* نشانگر تعداد موارد پیگیری در انتهای ردیف منو و جدا از سنجاق */
@@ -4996,12 +5066,14 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
 <script>
 /* ===== بازکردن پنجره‌های انتخاب هنگام باز بودن کیبورد =====
    لمس دکمه‌ی انتخاب هنگام باز بودن کیبورد باعث جابه‌جایی صفحه و از دست رفتن کلیک می‌شد.
-   اینجا کیبورد اول بسته می‌شود و بعد از جابه‌جایی صفحه، پنجره‌ی انتخاب باز می‌شود. */
+   اینجا کیبورد اول بسته می‌شود و بعد از جابه‌جایی صفحه، پنجره‌ی انتخاب باز می‌شود.
+   برای تقویم (jalali) مستقیماً openJalaliPicker صدا زده می‌شود تا فرم مودال بسته نشود. */
 (function(){
   const vv=window.visualViewport;
   let base=vv?vv.height:innerHeight,bypass=false,block=0;
-  if(vv){vv.addEventListener('resize',()=>{base=Math.max(base,vv.height)});}
-  window.addEventListener('orientationchange',()=>setTimeout(()=>{base=vv?vv.height:innerHeight},500));
+  window._jpBaseH=base;
+  if(vv){vv.addEventListener('resize',()=>{base=Math.max(base,vv.height);window._jpBaseH=base});}
+  window.addEventListener('orientationchange',()=>setTimeout(()=>{base=vv?vv.height:innerHeight;window._jpBaseH=base},500));
   const isEditable=el=>el&&(el.tagName==='TEXTAREA'||el.isContentEditable||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|color|range|file|image|hidden)$/i.test(el.type||'')));
   const keyboardUp=()=>isEditable(document.activeElement)&&(vv?(base-vv.height>90):matchMedia('(pointer:coarse)').matches);
   const TRIG='.cs-btn,[data-person-picker],.jalali-open';
@@ -5017,12 +5089,25 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
     if(bypass||e.pointerType==='mouse')return;
     const tr=e.target.closest&&e.target.closest(TRIG);
     if(!tr||tr.disabled||!keyboardUp())return;
-    e.preventDefault();block=Date.now()+900;
-    afterKeyboard(()=>{bypass=true;try{tr.click()}finally{bypass=false}});
+    e.preventDefault();e.stopPropagation();
+    block=Date.now()+900;
+    window._jpGuardUntil=Date.now()+1200;
+    afterKeyboard(()=>{
+      bypass=true;
+      try{
+        if(tr.classList&&tr.classList.contains('jalali-open')&&typeof window.openJalaliPicker==='function'){
+          window.openJalaliPicker(tr);
+        }else{
+          tr.click();
+        }
+      }finally{bypass=false}
+    });
   },true);
   document.addEventListener('click',e=>{
-    if(bypass||Date.now()>block)return;
-    if(e.target.closest&&e.target.closest(TRIG)){e.preventDefault();e.stopImmediatePropagation()}
+    if(bypass)return;
+    if(Date.now()<=block&&e.target.closest&&e.target.closest(TRIG)){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
   },true);
 })();
 </script>
