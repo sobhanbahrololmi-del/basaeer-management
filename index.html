@@ -1446,6 +1446,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
         <input id="gsearch" placeholder="جستجو در همه بخش‌ها…" autocomplete="off">
         <div class="gdrop" id="gdrop"></div>
       </div>
+      <div class="bellwrap"><button type="button" class="themebtn bellbtn" id="bellBtn" title="اعلان‌ها" aria-haspopup="true" aria-expanded="false" aria-label="اعلان‌ها" onclick="toggleBell(event)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b class="bell-count" id="bellCount" style="display:none"></b></button><div class="bell-pop" id="bellPop" role="dialog" aria-label="اعلان‌ها"></div></div>
       <div class="themewrap">
         <button type="button" class="themebtn" id="themebtn" title="ظاهر و رنگ تم" aria-haspopup="true" aria-expanded="false" aria-label="ظاهر و رنگ تم"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.6-1.2-1.7-1.2-3 0-1 .8-1.8 1.9-1.8H17a4 4 0 0 0 4-4C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7.5" r="1" fill="currentColor"/></svg></button>
         <div class="thememenu" id="thememenu" role="dialog" aria-label="ظاهر و رنگ تم">
@@ -1773,7 +1774,7 @@ const unitInfo=[
 
 let db={records:{},audit:[],settings:{org:'شورای مجموعه بصائر'}};
 let current='home',editId=null;
-var FIN_SUBS=new Set(['financeall','financevoid']);var FIN_ALL={q:'',dir:'',unit:'',sort:'new',page:1};var FIN_VOID={q:'',dir:'',page:1};
+var FIN_SUBS=new Set(['financeall','financevoid']);var FIN_ALL={q:'',dir:'',unit:'',sort:'new',page:1};var FIN_VOID={q:'',dir:'',page:1};var FIN_SEL={all:new Set(),void:new Set(),pageAll:[],pageVoid:[]};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2445,7 +2446,7 @@ function detail(k,id){
     </div>
     ${attachmentsHtml(k,r)}
     <div class="actions" style="margin-top:20px">
-      ${k==='finance'&&r.voided?(canDelete('finance')?`<button class="btn danger" onclick="financeVoidPurge('${id}')">حذف دائمی سند باطل‌شده</button>`:''):(k==='finance'?canWrite(k):canDelete(k))?`<button class="btn danger" onclick="removeRecord('${k}','${id}')">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>`:''}
+      ${k==='finance'&&r.voided?`${canWrite('finance')?`<button class="btn soft" onclick="financeVoidRestore('${id}')">بازگردانی سند</button>`:''}${canDelete('finance')?`<button class="btn danger" onclick="financeVoidPurge('${id}')">حذف دائمی سند باطل‌شده</button>`:''}`:(k==='finance'?canWrite(k):canDelete(k))?`<button class="btn danger" onclick="removeRecord('${k}','${id}')">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>`:''}
     </div>
   </section>`;
   $('#view').innerHTML=html;
@@ -2767,7 +2768,7 @@ async function removeRecord(k,id){
       note:'سند باطل‌شده در جمع‌ها و گزارش‌های مالی لحاظ نمی‌شود و از بخش «اسناد مالی باطل‌شده» قابل مشاهده یا حذف دائمی است.',
       okText:'ابطال سند',cancelText:'انصراف'});
     if(!reason)return;
-    r.voided=true;r.voidReason=reason;r.voidedAt=new Date().toLocaleString('fa-IR');r.voidedTs=Date.now();r.voidedBy=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';r.status='باطل‌شده';r.updatedAt=Date.now();r.updated=new Date().toLocaleString('fa-IR');
+    r.prevStatus=r.status;r.voided=true;r.voidReason=reason;r.voidedAt=new Date().toLocaleString('fa-IR');r.voidedTs=Date.now();r.voidedBy=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';r.status='باطل‌شده';r.updatedAt=Date.now();r.updated=new Date().toLocaleString('fa-IR');
     save('ابطال ثبت مالی','finance',r);toast('سند مالی باطل شد و به بخش «اسناد مالی باطل‌شده» رفت.');go(window.__finBack||'finance');return;
   }
   if(!requireDelete(k)) return;
@@ -3046,7 +3047,7 @@ function uiDialog(o){
     const submit=()=>{
       if(ok.disabled)return;
       let value=null;
-      if(ta){value=ta.value.trim();const mn=inp.minLen||(inp.required===false?0:1);
+      if(ta){value=ta.value.trim().replace(/[؛;،,\s]+$/,'');const mn=inp.minLen||(inp.required===false?0:1);
         if(value.length<mn){ta.classList.add('bad');err.textContent=mn>1?`حداقل ${faDig(mn)} نویسه بنویسید.`:'این بخش را تکمیل کنید.';ta.focus();return}}
       const extra=o.collect?o.collect(box):undefined;
       if(extra===false)return;
@@ -3103,13 +3104,29 @@ function finAllRows(){
   const by={new:(x,y)=>(finDateNum(y)-finDateNum(x))||((y.updatedAt||0)-(x.updatedAt||0)),old:(x,y)=>(finDateNum(x)-finDateNum(y))||((x.updatedAt||0)-(y.updatedAt||0)),high:(x,y)=>finMoney(y)-finMoney(x),low:(x,y)=>finMoney(x)-finMoney(y)};
   return a.sort(by[f.sort]||by.new);
 }
+function finCk(kind,id){return `<td class="ck"><input class="fin-ck" type="checkbox" aria-label="انتخاب" ${FIN_SEL[kind].has(id)?'checked':''} onchange="finToggle('${kind}','${id}',this.checked)"></td>`}
+function finCkHead(kind){return `<th class="ck"><input type="checkbox" id="finCkAll_${kind}" aria-label="انتخاب همه" onchange="finToggleAll('${kind}',this.checked)"></th>`}
+const FIN_VOID_CHIPS=['ثبت اشتباه','مبلغ نادرست','ثبت تکراری','تراکنش انجام نشد','سند اصلاحی ثبت شد'];
+function finBar(kind){
+  const n=FIN_SEL[kind].size;if(!n)return '';const cw=canWrite('finance'),cd=canDelete('finance');
+  return `<div class="fin-bar"><b>${faNum(n)} مورد انتخاب شده</b><span class="sp"></span>${kind==='all'?(cw?`<button class="btn danger" onclick="finBulkVoid()">ابطال انتخاب‌شده‌ها</button>`:''):`${cw?`<button class="btn soft" onclick="finBulkRestore()">بازگردانی</button>`:''}${cd?`<button class="btn danger" onclick="finBulkPurge()">حذف دائمی</button>`:''}`}<button class="btn" onclick="finClearSel('${kind}')">لغو انتخاب</button></div>`;
+}
+function finRefreshBar(kind){
+  const el=document.getElementById(kind==='all'?'finBarAll':'finBarVoid');if(el)el.innerHTML=finBar(kind);
+  const h=document.getElementById('finCkAll_'+kind),ids=FIN_SEL[kind==='all'?'pageAll':'pageVoid'];if(h)h.checked=ids.length>0&&ids.every(i=>FIN_SEL[kind].has(i));
+}
+function finToggle(kind,id,on){on?FIN_SEL[kind].add(id):FIN_SEL[kind].delete(id);finRefreshBar(kind)}
+function finToggleAll(kind,on){const ids=FIN_SEL[kind==='all'?'pageAll':'pageVoid'];ids.forEach(i=>on?FIN_SEL[kind].add(i):FIN_SEL[kind].delete(i));document.querySelectorAll('#'+(kind==='all'?'finAllBody':'finVoidBody')+' .fin-ck').forEach(c=>c.checked=on);finRefreshBar(kind)}
+function finClearSel(kind){FIN_SEL[kind].clear();document.querySelectorAll('#'+(kind==='all'?'finAllBody':'finVoidBody')+' .fin-ck').forEach(c=>c.checked=false);finRefreshBar(kind)}
 function finAllBody(){
   const rows=finAllRows(),f=FIN_ALL,pages=Math.max(1,Math.ceil(rows.length/FIN_PAGE));if(f.page>pages)f.page=pages;
-  const slice=rows.slice((f.page-1)*FIN_PAGE,f.page*FIN_PAGE),base=(f.page-1)*FIN_PAGE;
+  const live=new Set(records('finance').filter(r=>!r.voided).map(r=>r.id));FIN_SEL.all=new Set([...FIN_SEL.all].filter(i=>live.has(i)));
+  const slice=rows.slice((f.page-1)*FIN_PAGE,f.page*FIN_PAGE),base=(f.page-1)*FIN_PAGE,cw=canWrite('finance');FIN_SEL.pageAll=cw?slice.map(r=>r.id):[];
   const paid=rows.filter(r=>!finIsReceipt(r)).reduce((n,r)=>n+finMoney(r),0),rec=rows.filter(finIsReceipt).reduce((n,r)=>n+finMoney(r),0);
-  const sum=`<div class="fin-sum"><span>تعداد نمایش‌داده‌شده <b>${faNum(rows.length)}</b></span><span class="o">جمع پرداخت <b>${fmtMoney(paid)}</b> تومان</span><span class="g">جمع دریافت <b>${fmtMoney(rec)}</b> تومان</span></div>`;
-  if(!rows.length)return sum+`<section class="card"><div class="fin-empty-filter"><b style="display:block;color:var(--ink);margin-bottom:6px;font-size:14px">${records('finance').some(r=>!r.voided)?'نتیجه‌ای با این فیلتر پیدا نشد.':'هنوز تراکنشی ثبت نشده است.'}</b>${records('finance').some(r=>!r.voided)?'عبارت جست‌وجو یا فیلترها را تغییر دهید.':'از صفحهٔ امور مالی، پرداخت یا دریافت جدید ثبت کنید.'}</div></section>`;
-  return sum+`<section class="card tblbox"><table class="tbl fin-tbl"><thead><tr><th>#</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${slice.map((r,i)=>`<tr><td data-label="ردیف">${faNum(base+i+1)}</td><td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small style="color:var(--muted)">${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill ${finIsReceipt(r)?'green':'gold'}">${finKind(r)}</span></td><td data-label="تاریخ">${esc(r.date||'—')}</td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="واحد">${esc(r.unit||r.category||'—')}</td><td data-label="وضعیت">${esc(r.status||'—')}</td><td class="act"><button class="mini" onclick="finOpen('financeall','${r.id}')">جزئیات</button></td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finAllPage');
+  const sum=`<div class="fin-sum"><span>تعداد نمایش‌داده‌شده <b>${faNum(rows.length)}</b></span><span class="o">جمع پرداخت <b>${fmtMoney(paid)}</b> تومان</span><span class="g">جمع دریافت <b>${fmtMoney(rec)}</b> تومان</span></div><div id="finBarAll">${finBar('all')}</div>`;
+  if(!rows.length)return sum+`<section class="card"><div class="fin-empty-filter"><b style="display:block;color:var(--ink);margin-bottom:6px;font-size:14px">${live.size?'نتیجه‌ای با این فیلتر پیدا نشد.':'هنوز تراکنشی ثبت نشده است.'}</b>${live.size?'عبارت جست‌وجو یا فیلترها را تغییر دهید.':'از صفحهٔ امور مالی، پرداخت یا دریافت جدید ثبت کنید.'}</div></section>`;
+  const out=sum+`<section class="card tblbox"><table class="tbl fin-tbl"><thead><tr>${cw?finCkHead('all'):''}<th>#</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${slice.map((r,i)=>`<tr>${cw?finCk('all',r.id):''}<td data-label="ردیف">${faNum(base+i+1)}</td><td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small style="color:var(--muted)">${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill ${finIsReceipt(r)?'green':'gold'}">${finKind(r)}</span></td><td data-label="تاریخ">${esc(r.date||'—')}</td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="واحد">${esc(r.unit||r.category||'—')}</td><td data-label="وضعیت">${esc(r.status||'—')}</td><td class="act"><button class="mini" onclick="finOpen('financeall','${r.id}')">جزئیات</button></td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finAllPage');
+  setTimeout(()=>finRefreshBar('all'),0);return out;
 }
 function finAllUpdate(p){Object.assign(FIN_ALL,p);if(!('page' in p))FIN_ALL.page=1;const el=document.getElementById('finAllBody');if(el)el.innerHTML=finAllBody()}
 function finAllPage(n){finAllUpdate({page:n});window.scrollTo({top:0,behavior:'smooth'})}
@@ -3117,7 +3134,7 @@ let _finT;function finAllSearch(v){clearTimeout(_finT);_finT=setTimeout(()=>finA
 function financeAllPage(){
   window.__finBack='financeall';
   const all=records('finance').filter(r=>!r.voided),voided=records('finance').filter(r=>r.voided).length,f=FIN_ALL;
-  return head('همه تراکنش‌های مالی','دفتر کامل پرداخت‌ها و دریافت‌ها؛ با جست‌وجو، فیلتر و مرتب‌سازی.',`<div class="actions">${finBackBtn('finance','بازگشت به امور مالی')}<button class="btn soft" onclick="printFinanceReport()">خروجی PDF</button>${voided?`<button class="btn" onclick="go('financevoid')">اسناد باطل‌شده (${faNum(voided)})</button>`:''}</div>`)+
+  return head('همه تراکنش‌های مالی','دفتر کامل پرداخت‌ها و دریافت‌ها؛ با جست‌وجو، فیلتر و مرتب‌سازی.',`<div class="actions">${finBackBtn('finance','بازگشت به امور مالی')}<button class="btn soft" onclick="financeExportXlsx()">خروجی اکسل</button><button class="btn soft" onclick="printFinanceReport()">خروجی PDF</button>${voided?`<button class="btn" onclick="go('financevoid')">اسناد باطل‌شده (${faNum(voided)})</button>`:''}</div>`)+
   `<div class="toolbar">
     <div class="search"><input id="finSearch" type="search" placeholder="جست‌وجو در شرح، مبلغ، طرف حساب، شماره رسید…" value="${esc(f.q)}" oninput="finAllSearch(this.value)"></div>
     <select onchange="finAllUpdate({dir:this.value})" aria-label="نوع"><option value="">پرداخت و دریافت</option><option value="پرداخت" ${f.dir==='پرداخت'?'selected':''}>فقط پرداخت‌ها</option><option value="دریافت" ${f.dir==='دریافت'?'selected':''}>فقط دریافت‌ها</option></select>
@@ -3135,11 +3152,13 @@ function finVoidRows(){
 }
 function finVoidBody(){
   const rows=finVoidRows(),f=FIN_VOID,pages=Math.max(1,Math.ceil(rows.length/FIN_PAGE));if(f.page>pages)f.page=pages;
-  const slice=rows.slice((f.page-1)*FIN_PAGE,f.page*FIN_PAGE),canDel=canDelete('finance');
+  const live=new Set(records('finance').filter(r=>r.voided).map(r=>r.id));FIN_SEL.void=new Set([...FIN_SEL.void].filter(i=>live.has(i)));
+  const cw=canWrite('finance'),cd=canDelete('finance'),sel=cw||cd,slice=rows.slice((f.page-1)*FIN_PAGE,f.page*FIN_PAGE);FIN_SEL.pageVoid=sel?slice.map(r=>r.id):[];
   const total=rows.reduce((n,r)=>n+finMoney(r),0);
-  if(!rows.length)return `<section class="card"><div class="empty"><b>${records('finance').some(r=>r.voided)?'نتیجه‌ای پیدا نشد.':'سند مالی باطل‌شده‌ای وجود ندارد.'}</b>${records('finance').some(r=>r.voided)?'عبارت جست‌وجو را تغییر دهید.':'هر سندی که ابطال شود، همراه با دلیلش اینجا نگهداری می‌شود.'}</div></section>`;
-  return `<div class="fin-sum"><span class="r">تعداد <b>${faNum(rows.length)}</b> سند</span><span>مجموع مبالغ باطل‌شده <b>${fmtMoney(total)}</b> تومان</span></div>
-  <section class="card tblbox"><table class="tbl fin-tbl"><thead><tr><th>شرح</th><th>نوع</th><th>مبلغ (تومان)</th><th>تاریخ ابطال</th><th>دلیل ابطال</th><th></th></tr></thead><tbody>${slice.map(r=>`<tr class="vd"><td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small>${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill gray">${finKind(r)}</span></td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="تاریخ ابطال">${esc(r.voidedAt||'—')}${r.voidedBy?`<br><small>${esc(r.voidedBy)}</small>`:''}</td><td class="rsn" data-label="دلیل"><span title="${esc(r.voidReason||'')}">${esc(r.voidReason||'—')}</span></td><td class="act"><button class="mini" onclick="finOpen('financevoid','${r.id}')">جزئیات</button>${canDel?`<button class="mini red" onclick="financeVoidPurge('${r.id}')">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finVoidPage');
+  if(!rows.length)return `<section class="card"><div class="empty"><b>${live.size?'نتیجه‌ای پیدا نشد.':'سند مالی باطل‌شده‌ای وجود ندارد.'}</b>${live.size?'عبارت جست‌وجو را تغییر دهید.':'هر سندی که ابطال شود، همراه با دلیلش اینجا نگهداری می‌شود.'}</div></section>`;
+  const out=`<div class="fin-sum"><span class="r">تعداد <b>${faNum(rows.length)}</b> سند</span><span>مجموع مبالغ باطل‌شده <b>${fmtMoney(total)}</b> تومان</span></div><div id="finBarVoid">${finBar('void')}</div>
+  <section class="card tblbox"><table class="tbl fin-tbl"><thead><tr>${sel?finCkHead('void'):''}<th>شرح</th><th>نوع</th><th>مبلغ (تومان)</th><th>تاریخ ابطال</th><th>دلیل ابطال</th><th></th></tr></thead><tbody>${slice.map(r=>`<tr class="vd">${sel?finCk('void',r.id):''}<td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small>${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill gray">${finKind(r)}</span></td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="تاریخ ابطال">${esc(r.voidedAt||'—')}${r.voidedBy?`<br><small>${esc(r.voidedBy)}</small>`:''}</td><td class="rsn" data-label="دلیل"><span title="${esc(r.voidReason||'')}">${esc(r.voidReason||'—')}</span></td><td class="act"><button class="mini" onclick="finOpen('financevoid','${r.id}')">جزئیات</button>${cw?`<button class="mini soft" onclick="financeVoidRestore('${r.id}')">بازگردانی</button>`:''}${cd?`<button class="mini red" onclick="financeVoidPurge('${r.id}')">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finVoidPage');
+  setTimeout(()=>finRefreshBar('void'),0);return out;
 }
 function finVoidUpdate(p){Object.assign(FIN_VOID,p);if(!('page' in p))FIN_VOID.page=1;const el=document.getElementById('finVoidBody');if(el)el.innerHTML=finVoidBody()}
 function finVoidPage(n){finVoidUpdate({page:n});window.scrollTo({top:0,behavior:'smooth'})}
@@ -3147,11 +3166,22 @@ let _finVT;function finVoidSearch(v){clearTimeout(_finVT);_finVT=setTimeout(()=>
 function financeVoidPage(){
   window.__finBack='financevoid';const f=FIN_VOID;
   return head('اسناد مالی باطل‌شده','سوابق ابطال‌شده با دلیل ابطال؛ این اسناد در هیچ‌یک از جمع‌ها و گزارش‌های مالی لحاظ نمی‌شوند.',`<div class="actions">${finBackBtn('finance','بازگشت به امور مالی')}</div>`)+
-  `<div class="notice info" style="font-size:12px">حذف دائمی، سند باطل‌شده را همراه پیوست‌هایش برای همیشه پاک می‌کند و قابل بازگشت نیست. اگر نیاز به سابقه دارید، سند را نگه دارید.</div>
+  `<div class="notice info" style="font-size:12px">اسناد باطل‌شده را می‌توانید به فهرست تراکنش‌ها بازگردانید. حذف دائمی، سند را همراه پیوست‌هایش برای همیشه پاک می‌کند و قابل بازگشت نیست.</div>
   <div class="toolbar"><div class="search"><input type="search" placeholder="جست‌وجو در شرح، مبلغ یا دلیل ابطال…" value="${esc(f.q)}" oninput="finVoidSearch(this.value)"></div>
   <select onchange="finVoidUpdate({dir:this.value})" aria-label="نوع"><option value="">پرداخت و دریافت</option><option value="پرداخت" ${f.dir==='پرداخت'?'selected':''}>پرداخت‌ها</option><option value="دریافت" ${f.dir==='دریافت'?'selected':''}>دریافت‌ها</option></select></div>
   <div id="finVoidBody">${finVoidBody()}</div>`;
 }
+async function finPurgeCore(r){
+  if(r.attachments?.length){
+    const paths=r.attachments.map(x=>x.storagePath).filter(Boolean);
+    if(paths.length){const {error}=await sb.storage.from('basaeer-files').remove(paths);if(error)return false}
+    for(const x of r.attachments){await idbDel(x.id).catch(()=>{})}
+  }
+  db.records.finance=rawRecords('finance').filter(x=>x.id!==r.id);save('حذف','finance',r);return true;
+}
+function finApplyVoid(r,reason){r.prevStatus=r.status;r.voided=true;r.voidReason=reason;r.voidedAt=new Date().toLocaleString('fa-IR');r.voidedTs=Date.now();r.voidedBy=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';r.status='باطل‌شده';r.updatedAt=Date.now();r.updated=new Date().toLocaleString('fa-IR');save('ابطال ثبت مالی','finance',r)}
+function finApplyRestore(r){delete r.voided;delete r.voidReason;delete r.voidedAt;delete r.voidedTs;delete r.voidedBy;r.status=(r.prevStatus&&r.prevStatus!=='باطل‌شده')?r.prevStatus:'ثبت اولیه';delete r.prevStatus;r.restoredAt=new Date().toLocaleString('fa-IR');r.updatedAt=Date.now();r.updated=r.restoredAt;save('بازگردانی سند مالی','finance',r)}
+function finAfter(def){go(window.__finBack&&window.__finBack!==(def==='financevoid'?'financeall':'financevoid')?window.__finBack:def)}
 async function financeVoidPurge(id){
   if(!requireDelete('finance'))return;
   const r=rawRecords('finance').find(x=>x.id===id);if(!r||!r.voided)return;
@@ -3160,19 +3190,221 @@ async function financeVoidPurge(id){
     message:'سند و همهٔ پیوست‌های آن برای همیشه از سامانه پاک می‌شود. تاریخچهٔ تغییرات فقط ثبت «حذف» را نگه می‌دارد.',
     check:'می‌دانم که پس از حذف، این سند بازیابی نمی‌شود.',okText:'حذف دائمی سند',cancelText:'انصراف',focusCancel:true});
   if(!ok)return;
-  let failed=false;
-  await withBusy('در حال حذف دائمی…',async()=>{
-    if(r.attachments?.length){
-      const paths=r.attachments.map(a=>a.storagePath).filter(Boolean);
-      if(paths.length){const {error}=await sb.storage.from('basaeer-files').remove(paths);if(error){failed=true;toast('حذف فایل‌های آنلاین ناموفق بود');return}}
-      for(const a of r.attachments){await idbDel(a.id).catch(()=>{})}
-    }
-    db.records.finance=rawRecords('finance').filter(x=>x.id!==id);
-    save('حذف','finance',r);toast('سند باطل‌شده برای همیشه حذف شد');
-  });
-  go(window.__finBack&&window.__finBack!=='financeall'?window.__finBack:'financevoid');
+  let good=true;
+  await withBusy('در حال حذف دائمی…',async()=>{good=await finPurgeCore(r);good?toast('سند باطل‌شده برای همیشه حذف شد'):toast('حذف فایل‌های آنلاین ناموفق بود')});
+  go('financevoid');
+}
+async function financeVoidRestore(id){
+  if(!requireWrite('finance'))return;
+  const r=rawRecords('finance').find(x=>x.id===id);if(!r||!r.voided)return;
+  const ok=await uiConfirm({tone:'info',icon:'↺',title:'بازگردانی سند مالی',summary:finSummaryRows(r),message:'سند از حالت ابطال خارج می‌شود، به فهرست تراکنش‌ها برمی‌گردد و دوباره در جمع‌ها و گزارش‌ها لحاظ می‌شود.',okText:'بازگردانی سند',cancelText:'انصراف'});
+  if(!ok)return;
+  finApplyRestore(r);toast('سند به فهرست تراکنش‌ها بازگردانده شد');go('financevoid');
+}
+async function finBulkVoid(){
+  if(!requireWrite('finance'))return;
+  const list=rawRecords('finance').filter(r=>FIN_SEL.all.has(r.id)&&!r.voided&&!r.deletedAt);if(!list.length)return;
+  const total=list.reduce((n,r)=>n+finMoney(r),0);
+  const reason=await uiPrompt({tone:'danger',icon:'⊘',title:`ابطال ${faNum(list.length)} سند مالی`,sub:'یک دلیل برای همهٔ اسناد انتخاب‌شده ثبت می‌شود',
+    summary:[['تعداد اسناد',faNum(list.length)],['جمع مبالغ',fmtMoney(total)+' تومان']],
+    input:{label:'دلیل ابطال',placeholder:'دلیل ابطال همهٔ اسناد انتخاب‌شده…',minLen:5,max:400,chips:FIN_VOID_CHIPS},
+    note:'اسناد باطل‌شده در بخش «اسناد مالی باطل‌شده» نگهداری می‌شوند و از آنجا قابل بازگردانی یا حذف دائمی هستند.',okText:`ابطال ${faNum(list.length)} سند`,cancelText:'انصراف'});
+  if(!reason)return;
+  list.forEach(r=>finApplyVoid(r,reason));FIN_SEL.all.clear();toast(`${faNum(list.length)} سند باطل شد`);go('financeall');
+}
+async function finBulkRestore(){
+  if(!requireWrite('finance'))return;
+  const list=rawRecords('finance').filter(r=>FIN_SEL.void.has(r.id)&&r.voided);if(!list.length)return;
+  const ok=await uiConfirm({tone:'info',icon:'↺',title:`بازگردانی ${faNum(list.length)} سند`,message:'اسناد انتخاب‌شده به فهرست تراکنش‌ها برمی‌گردند و دوباره در جمع‌ها لحاظ می‌شوند.',okText:'بازگردانی',cancelText:'انصراف'});
+  if(!ok)return;
+  list.forEach(finApplyRestore);FIN_SEL.void.clear();toast(`${faNum(list.length)} سند بازگردانده شد`);go('financevoid');
+}
+async function finBulkPurge(){
+  if(!requireDelete('finance'))return;
+  const list=rawRecords('finance').filter(r=>FIN_SEL.void.has(r.id)&&r.voided);if(!list.length)return;
+  const ok=await uiConfirm({tone:'danger',icon:'✕',title:`حذف دائمی ${faNum(list.length)} سند`,sub:'این کار قابل بازگشت نیست',summary:[['تعداد اسناد',faNum(list.length)],['جمع مبالغ',fmtMoney(list.reduce((n,r)=>n+finMoney(r),0))+' تومان']],message:'اسناد انتخاب‌شده و پیوست‌هایشان برای همیشه پاک می‌شوند.',check:'می‌دانم که پس از حذف، این اسناد بازیابی نمی‌شوند.',okText:'حذف دائمی همه',cancelText:'انصراف',focusCancel:true});
+  if(!ok)return;
+  let done=0,fail=0;
+  await withBusy('در حال حذف دائمی…',async()=>{for(const r of list){(await finPurgeCore(r))?done++:fail++}});
+  FIN_SEL.void.clear();toast(fail?`${faNum(done)} سند حذف شد؛ ${faNum(fail)} مورد به‌دلیل خطای حذف فایل باقی ماند`:`${faNum(done)} سند برای همیشه حذف شد`);go('financevoid');
 }
 function financeLedger(){go('financeall')}
+
+/* ===== تعطیلات رسمی (منبع: تقویم رسمی کشور) ===== */
+const HOL_FIXED={'1/1':'نوروز','1/2':'نوروز','1/3':'نوروز','1/4':'نوروز','1/12':'روز جمهوری اسلامی','1/13':'روز طبیعت','3/14':'رحلت امام خمینی (ره)','3/15':'قیام ۱۵ خرداد','11/22':'پیروزی انقلاب اسلامی','12/29':'ملی شدن صنعت نفت'};
+const HOL_YEAR={1405:{'1/1':'نوروز · عید فطر','1/2':'نوروز · تعطیل عید فطر','3/6':'عید قربان','3/14':'عید غدیر · رحلت امام خمینی','4/3':'تاسوعای حسینی','4/4':'عاشورای حسینی','5/13':'اربعین حسینی','5/21':'رحلت پیامبر (ص) · شهادت امام حسن (ع)','5/22':'شهادت امام رضا (ع)','5/30':'شهادت امام حسن عسکری (ع)','6/8':'میلاد پیامبر (ص) · امام صادق (ع)','8/22':'شهادت حضرت فاطمه (س)','11/4':'ولادت امام زمان (عج)','12/9':'شهادت امام علی (ع)','12/19':'عید سعید فطر','12/20':'تعطیل عید فطر'}};
+function calHoliday(y,m,d){const k=m+'/'+d;return (HOL_YEAR[y]&&HOL_YEAR[y][k])||HOL_FIXED[k]||''}
+
+/* ===== منوی اختصاصی برای لیست‌های کشویی (جایگزین منوی پیش‌فرض دستگاه) ===== */
+(function(){
+  const vd=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value'),sd=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'selectedIndex');
+  let pop=null;
+  const lab=s=>{const o=s.options[s.selectedIndex];return o?o.textContent.trim():''};
+  function refresh(s){const c=s.__cs;if(!c)return;const l=lab(s);c.b.querySelector('.cs-lab').textContent=l||'—';c.b.classList.toggle('ph',!s.value);c.b.disabled=s.disabled}
+  Object.defineProperty(HTMLSelectElement.prototype,'value',{get:vd.get,set(v){vd.set.call(this,v);refresh(this)},configurable:true});
+  Object.defineProperty(HTMLSelectElement.prototype,'selectedIndex',{get:sd.get,set(v){sd.set.call(this,v);refresh(this)},configurable:true});
+  function build(s){
+    if(s.__cs||s.multiple||s.size>1||s.dataset.native||s.closest('#loginGate'))return;
+    const w=document.createElement('span');w.className='cs-wrap';s.parentNode.insertBefore(w,s);w.appendChild(s);
+    const b=document.createElement('button');b.type='button';b.className='cs-btn';b.setAttribute('aria-haspopup','listbox');
+    b.innerHTML='<span class="cs-lab"></span><span class="cs-ar" aria-hidden="true">▾</span>';w.appendChild(b);
+    s.classList.add('cs-native');s.tabIndex=-1;s.__cs={w,b};
+    b.onclick=()=>open(s);s.addEventListener('change',()=>{b.classList.remove('bad');refresh(s)});refresh(s);
+  }
+  function close(){if(!pop)return;const p=pop;pop=null;document.removeEventListener('pointerdown',p.out,true);document.removeEventListener('keydown',p.key,true);window.removeEventListener('resize',p.close);p.el.remove();p.bg&&p.bg.remove();try{p.btn.focus()}catch(e){}}
+  function open(s){
+    if(pop){const same=pop.sel===s;close();if(same)return}
+    const mobile=matchMedia('(max-width:640px)').matches,opts=[...s.options].filter(o=>!o.hidden);
+    const el=document.createElement('div');el.className='cs-pop';el.setAttribute('role','listbox');
+    const title=(s.closest('.field')?.querySelector('label')?.childNodes[0]?.textContent||s.getAttribute('aria-label')||'').trim();
+    const search=opts.length>9;
+    el.innerHTML=(mobile?`<div class="cs-head"><b>${esc(title||'انتخاب')}</b><button type="button" class="dlg-x" data-x aria-label="بستن">×</button></div>`:'')+(search?'<input class="cs-search" placeholder="جست‌وجو…" autocomplete="off">':'')+`<div class="cs-list">${opts.map((o,i)=>`<button type="button" role="option" class="cs-opt${o.selected?' on':''}" data-i="${[...s.options].indexOf(o)}" ${o.disabled?'disabled':''}><span>${esc(o.textContent.trim()||'—')}</span><i>✓</i></button>`).join('')}</div>`;
+    document.body.appendChild(el);let bg=null;
+    if(mobile){bg=document.createElement('div');bg.className='cs-bg';document.body.appendChild(bg);el.classList.add('sheet')}
+    else{const r=s.__cs.b.getBoundingClientRect();el.style.minWidth=Math.max(r.width,170)+'px';el.style.left=Math.max(8,Math.min(r.left,innerWidth-el.offsetWidth-8))+'px';
+      const h=el.offsetHeight;el.style.top=(r.bottom+6+h>innerHeight&&r.top>h+10?r.top-h-6:r.bottom+6)+'px'}
+    const pick=i=>{s.selectedIndex=i;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));close()};
+    el.addEventListener('click',e=>{const o=e.target.closest('.cs-opt');if(o&&!o.disabled)pick(+o.dataset.i);if(e.target.closest('[data-x]'))close()});
+    const items=()=>[...el.querySelectorAll('.cs-opt:not([disabled])')].filter(x=>x.style.display!=='none');
+    const key=e=>{
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}
+      const it=items();if(!it.length)return;let k=it.indexOf(document.activeElement);
+      if(e.key==='ArrowDown'){e.preventDefault();it[Math.min(it.length-1,k+1)].focus()}
+      else if(e.key==='ArrowUp'){e.preventDefault();(k<=0&&search?el.querySelector('.cs-search'):it[Math.max(0,k-1)]).focus()}
+      else if(e.key==='Enter'&&document.activeElement.classList.contains('cs-search')){e.preventDefault();it[0]?.click()}
+    };
+    const out=e=>{if(!el.contains(e.target)&&!s.__cs.b.contains(e.target))close()};
+    pop={el,bg,sel:s,btn:s.__cs.b,out,key,close};
+    document.addEventListener('pointerdown',out,true);document.addEventListener('keydown',key,true);window.addEventListener('resize',close);
+    const sq=el.querySelector('.cs-search');
+    if(sq)sq.oninput=()=>{const q=normDigits(sq.value).trim().toLowerCase();el.querySelectorAll('.cs-opt').forEach(o=>o.style.display=normDigits(o.textContent).toLowerCase().includes(q)?'':'none')};
+    setTimeout(()=>{const cur=el.querySelector('.cs-opt.on')||items()[0];if(sq&&!mobile)sq.focus();else cur&&cur.focus();cur&&cur.scrollIntoView({block:'nearest'})},30);
+  }
+  function scan(root){(root.querySelectorAll?root.querySelectorAll('select'):[]).forEach(build);if(root.tagName==='SELECT')build(root)}
+  new MutationObserver(ms=>{for(const m of ms){if(m.type==='childList'){m.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)});if(m.target.tagName==='SELECT')refresh(m.target)}else if(m.type==='attributes'&&m.target.tagName==='SELECT')refresh(m.target)}}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+  document.addEventListener('reset',e=>setTimeout(()=>e.target.querySelectorAll&&e.target.querySelectorAll('select').forEach(refresh),0),true);
+  document.addEventListener('invalid',e=>{const s=e.target;if(s&&s.__cs){s.__cs.b.classList.add('bad');s.__cs.b.focus()}},true);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>scan(document));else scan(document);
+})();
+
+/* ===== خروجی اکسل (.xlsx واقعی، بدون نیاز به کتابخانه) ===== */
+const _crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=_crcT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  const enc=new TextEncoder(),ch=[],cd=[];let off=0;
+  const u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+  files.forEach(f=>{const nm=enc.encode(f.name),d=enc.encode(f.data),crc=crc32(d);
+    const h=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0)]);
+    ch.push(h,nm,d);cd.push({nm,crc,size:d.length,off});off+=h.length+nm.length+d.length});
+  const st=off;
+  cd.forEach(c=>{const h=new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c.crc),...u32(c.size),...u32(c.size),...u16(c.nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(c.off)]);ch.push(h,c.nm);off+=h.length+c.nm.length});
+  ch.push(new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(cd.length),...u16(cd.length),...u32(off-st),...u32(st),0,0]));
+  return new Blob(ch,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xEsc=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function xCol(i){let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function xSheet(rows,widths){
+  const data=rows.map((r,ri)=>`<row r="${ri+1}"${ri===0?' ht="24" customHeight="1"':''}>${r.map((v,ci)=>{
+    const ref=xCol(ci)+(ri+1);if(v===null||v===undefined||v==='')return '';
+    if(ri===0)return `<c r="${ref}" s="1" t="inlineStr"><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`;
+    if(typeof v==='number')return `<c r="${ref}" s="2"><v>${v}</v></c>`;
+    if(v&&v.b)return `<c r="${ref}" s="3" t="inlineStr"><is><t xml:space="preserve">${xEsc(v.b)}</t></is></c>`;
+    if(v&&v.nb)return `<c r="${ref}" s="4"><v>${v.nb}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`}).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData></worksheet>`;
+}
+function makeXlsx(sheets){
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files=[
+    {name:'[Content_Types].xml',data:H+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`},
+    {name:'_rels/.rels',data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:H+`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${xEsc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`},
+    {name:'xl/_rels/workbook.xml.rels',data:H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml',data:H+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Tahoma"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font><font><b/><sz val="11"/><name val="Tahoma"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCFDEDB"/></left><right style="thin"><color rgb="FFCFDEDB"/></right><top style="thin"><color rgb="FFCFDEDB"/></top><bottom style="thin"><color rgb="FFCFDEDB"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs></styleSheet>'},
+    ...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:xSheet(s.rows,s.widths)}))
+  ];
+  return zipStore(files);
+}
+function financeExportXlsx(){
+  const rows=finAllRows();if(!rows.length){toast('تراکنشی برای خروجی وجود ندارد');return}
+  const decs=records('decisions'),head1=['ردیف','کد سند','شرح','نوع','تاریخ','مبلغ (تومان)','معادل ریال','واحد / دسته','طرف حساب','روش پرداخت / دریافت','شماره پیگیری','فاکتور / رسید','مصوبه مرتبط','وضعیت','توضیحات'];
+  const line=(r,i)=>{const n=finMoney(r),d=decs.find(x=>x.id===r.linkedDecisionId),rc=finIsReceipt(r);return [i+1,r.code||'',r.title||'',finKind(r),r.date||'',n,n*10,r.unit||r.category||'',(rc?(r.source||r.counterparty):(r.payee||r.counterparty))||'',(rc?(r.receiveMethod||r.paymentMethod):r.paymentMethod)||'',r.trackingNo||'',(rc?(r.receiptNo||r.invoice):r.invoice)||'',d?(d.code||d.title||''):'',r.status||'',r.purpose||'']};
+  const paid=rows.filter(r=>!finIsReceipt(r)).reduce((n,r)=>n+finMoney(r),0),rec=rows.filter(finIsReceipt).reduce((n,r)=>n+finMoney(r),0);
+  const s1=[head1,...rows.map(line),[],['','','',{b:'جمع پرداخت'},'',{nb:paid},{nb:paid*10}],['','','',{b:'جمع دریافت'},'',{nb:rec},{nb:rec*10}],['','','',{b:'مانده (دریافت − پرداخت)'},'',{nb:rec-paid},{nb:(rec-paid)*10}]];
+  const sheets=[{name:'تراکنش‌ها',rows:s1,widths:[6,14,30,10,13,16,18,18,22,18,16,16,18,16,34]}];
+  const vo=records('finance').filter(r=>r.voided).sort((a,b)=>(b.voidedTs||0)-(a.voidedTs||0));
+  if(vo.length)sheets.push({name:'باطل‌شده‌ها',rows:[['ردیف','کد سند','شرح','نوع','تاریخ','مبلغ (تومان)','دلیل ابطال','تاریخ ابطال','ابطال‌کننده'],...vo.map((r,i)=>[i+1,r.code||'',r.title||'',finKind(r),r.date||'',finMoney(r),r.voidReason||'',r.voidedAt||'',r.voidedBy||''])],widths:[6,14,30,10,13,16,40,22,16]});
+  download(makeXlsx(sheets),'basaeer-finance-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast(`خروجی اکسل آماده شد (${faNum(rows.length)} تراکنش${FIN_ALL.q||FIN_ALL.dir||FIN_ALL.unit?' با فیلتر فعلی':''})`);
+}
+
+/* ===== تنظیمات اعلان و پشتیبان ===== */
+const PREF_DEF={notifDays:3,browserNotif:false,weeklyBackup:true,lastBackup:0,askedBackup:0,lastNotifDay:''};
+function prefs(){try{return Object.assign({},PREF_DEF,JSON.parse(localStorage.getItem('basaeer_prefs')||'{}'))}catch(e){return Object.assign({},PREF_DEF)}}
+function setPref(k,v){const p=prefs();p[k]=v;try{localStorage.setItem('basaeer_prefs',JSON.stringify(p))}catch(e){}}
+function notifData(){
+  const t=jDayNum(todayJ()),days=+prefs().notifDays||3,it=collectDated().filter(x=>!x.closed);
+  const overdue=it.filter(x=>x.n<t||x.st==='معوق').sort((a,b)=>a.n-b.n),soon=it.filter(x=>x.n>=t&&x.n-t<=days&&x.st!=='معوق').sort((a,b)=>a.n-b.n),fin=[];
+  if(canView('finance')){
+    const pay=records('finance').filter(r=>!r.voided&&!finIsReceipt(r));
+    const un=pay.filter(p=>!p.linkedDecisionId).length;if(un)fin.push({t:`${faNum(un)} پرداخت بدون پیوند به مصوبه`,s:'برای بررسی مبنای مجوز',k:'finance'});
+    const over=records('decisions').filter(d=>parseMoney(d.authorizedAmount)>0&&d.status!=='لغوشده'&&pay.filter(p=>p.linkedDecisionId===d.id).reduce((n,p)=>n+finMoney(p),0)>parseMoney(d.authorizedAmount)).length;
+    if(over)fin.push({t:`${faNum(over)} مصوبه با پرداخت بیش از سقف`,s:'نیازمند تعیین‌تکلیف',k:'finance',d:1});
+  }
+  return {t,days,overdue,soon,fin,count:overdue.length+soon.length+fin.length};
+}
+function updateBell(){
+  const b=document.getElementById('bellCount');if(!b)return;const d=notifData();b.textContent=d.count>99?'۹۹+':faNum(d.count);b.style.display=d.count?'':'none';
+  document.getElementById('bellBtn')?.classList.toggle('has',!!d.count);
+  if(document.getElementById('bellPop')?.classList.contains('show'))renderBell();
+}
+function bellRow(x,t,cls){const d=x.n-t;return `<button class="bell-it" onclick="bellOpen('${x.k}','${x.r.id}')"><i class="${cls}"></i><span><b>${esc(x.r.title||'—')}</b><small>${esc(modules[x.k].title)} · ${fmtJ(x.j)} · ${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</small></span></button>`}
+function renderBell(){
+  const d=notifData(),p=prefs(),el=document.getElementById('bellPop');if(!el)return;
+  const sec=(t,a,cls)=>a.length?`<div class="bell-sec">${t} <em>${faNum(a.length)}</em></div>${a.slice(0,5).map(x=>bellRow(x,d.t,cls)).join('')}${a.length>5?`<button class="bell-more" onclick="bellGo('followup')">و ${faNum(a.length-5)} مورد دیگر…</button>`:''}`:'';
+  el.innerHTML=`<div class="bell-head"><b>اعلان‌ها</b><small>موعدها تا ${faNum(d.days)} روز آینده</small></div><div class="bell-body">${d.count?sec('معوق',d.overdue,'r')+sec('نزدیک به موعد',d.soon,'o')+(d.fin.length?`<div class="bell-sec">امور مالی <em>${faNum(d.fin.length)}</em></div>${d.fin.map(f=>`<button class="bell-it" onclick="bellGo('${f.k}')"><i class="${f.d?'r':'o'}"></i><span><b>${f.t}</b><small>${f.s}</small></span></button>`).join('')}`:''):'<div class="bell-empty"><b>اعلان تازه‌ای نیست</b>موعد معوق یا نزدیکی وجود ندارد.</div>'}</div>
+  <div class="bell-foot"><button class="btn soft" onclick="bellGo('followup')">مرکز پیگیری</button><button class="btn" onclick="bellGo('settings')">تنظیمات اعلان</button></div>`;
+}
+function toggleBell(e){e&&e.stopPropagation();const el=document.getElementById('bellPop');if(!el)return;const on=!el.classList.contains('show');if(on)renderBell();el.classList.toggle('show',on);document.getElementById('bellBtn').setAttribute('aria-expanded',on)}
+function closeBell(){document.getElementById('bellPop')?.classList.remove('show')}
+function bellGo(k){closeBell();go(k)}
+function bellOpen(k,id){closeBell();detail(k,id)}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.bellwrap'))closeBell()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeBell()});
+async function enableBrowserNotif(){
+  if(!('Notification' in window)){toast('مرورگر شما از اعلان پشتیبانی نمی‌کند');return}
+  let perm=Notification.permission;if(perm==='default')perm=await Notification.requestPermission();
+  if(perm==='granted'){setPref('browserNotif',true);toast('اعلان مرورگر فعال شد');maybeBrowserNotify(true)}else{setPref('browserNotif',false);toast('اجازهٔ اعلان داده نشد')}
+  if(current==='settings')go('settings');
+}
+function maybeBrowserNotify(force){
+  const p=prefs();if(!p.browserNotif||!('Notification' in window)||Notification.permission!=='granted')return;
+  const day=new Date().toISOString().slice(0,10);if(!force&&p.lastNotifDay===day)return;
+  const d=notifData();if(!d.count&&!force)return;setPref('lastNotifDay',day);
+  try{new Notification('سامانه شورای بصائر',{body:d.count?`${faNum(d.overdue.length)} مورد معوق، ${faNum(d.soon.length)} مورد نزدیک به موعد${d.fin.length?'، '+faNum(d.fin.length)+' هشدار مالی':''}`:'اعلان آزمایشی: همه‌چیز مرتب است.',icon:PRINT_LOGO||undefined})}catch(e){}
+}
+function settingsPrefsPanel(){
+  const p=prefs(),notifOk='Notification' in window,perm=notifOk?Notification.permission:'denied';
+  const last=p.lastBackup?new Date(p.lastBackup).toLocaleDateString('fa-IR'):'هنوز پشتیبانی گرفته نشده';
+  return `<section class="card panel"><h2>اعلان‌ها و پشتیبان خودکار</h2>
+  <div class="pref-row"><div><b>موعدهای نزدیک</b><small>مواردی که تا این تعداد روز دیگر موعد دارند در زنگ اعلان نشان داده می‌شوند.</small></div>
+    <select onchange="setPref('notifDays',+this.value);updateBell()" aria-label="روز"><option value="1" ${p.notifDays==1?'selected':''}>۱ روز</option><option value="3" ${p.notifDays==3?'selected':''}>۳ روز</option><option value="7" ${p.notifDays==7?'selected':''}>۷ روز</option></select></div>
+  <div class="pref-row"><div><b>اعلان مرورگر</b><small>${notifOk?(perm==='granted'&&p.browserNotif?'فعال است؛ روزی یک‌بار هنگام باز کردن سامانه یادآوری می‌شود.':perm==='denied'?'اجازه در مرورگر مسدود شده است.':'با فعال‌سازی، خلاصهٔ موعدهای معوق هنگام ورود نمایش داده می‌شود.'):'این مرورگر پشتیبانی نمی‌کند.'}</small></div>
+    ${perm==='granted'&&p.browserNotif?`<button class="btn" onclick="setPref('browserNotif',false);go('settings')">خاموش کردن</button>`:`<button class="btn soft" ${notifOk&&perm!=='denied'?'':'disabled'} onclick="enableBrowserNotif()">فعال‌سازی</button>`}</div>
+  <div class="pref-row"><div><b>یادآور پشتیبان هفتگی</b><small>هر ۷ روز هنگام ورود مدیر، دریافت فایل پشتیبان پیشنهاد می‌شود. آخرین پشتیبان: ${last}</small></div>
+    <label class="pref-sw"><input type="checkbox" ${p.weeklyBackup?'checked':''} onchange="setPref('weeklyBackup',this.checked)"><span></span></label></div>
+  <p class="footnote">پشتیبان‌گیری کاملاً خودکار و بدون نیاز به باز بودن سایت، با اتصال سرور (مرحلهٔ پیام‌رسان) فعال می‌شود.</p></section>`;
+}
+async function checkWeeklyBackup(){
+  if(!(window.BASAAER_ROLE==='admin'||window.BASAAER_IS_SUPER))return;
+  const p=prefs(),now=Date.now(),W=7*864e5;
+  if(!p.weeklyBackup||now-p.lastBackup<W||now-p.askedBackup<864e5)return;
+  setPref('askedBackup',now);
+  const days=p.lastBackup?Math.floor((now-p.lastBackup)/864e5):null;
+  const ok=await uiConfirm({tone:'info',icon:'⇩',title:'زمان پشتیبان‌گیری هفتگی',message:days===null?'هنوز از اطلاعات سامانه پشتیبانی دریافت نشده است. فایل پشتیبان را همین حالا دریافت کنید و در جای امن نگه دارید.':`${faNum(days)} روز از آخرین پشتیبان گذشته است. فایل جدید را دریافت کنید و در جای امن نگه دارید.`,okText:'دریافت پشتیبان',cancelText:'بعداً یادآوری کن'});
+  if(ok)exportJSON();
+}
+(function(){const t=setInterval(()=>{if(window.BASAAER_ROLE){clearInterval(t);setTimeout(()=>{try{updateBell();maybeBrowserNotify();checkWeeklyBackup()}catch(e){console.error(e)}},1800)}},700)})();
 
 
 function refPage(){
@@ -3239,6 +3471,7 @@ function settingsPage(){
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
       <button class="btn" onclick="exportCSV()">خروجی CSV مصوبات</button>
     </section>
+    ${settingsPrefsPanel()}
     <section class="card panel">
       <h2>وضعیت پایگاه داده</h2>
       <div class="rows">
@@ -3343,6 +3576,7 @@ function auditPage(){
 function exportJSON(){
   let blob=new Blob([JSON.stringify({...db,exportedAt:new Date().toISOString(),appVersion:'final-1.0'},null,2)],{type:'application/json'});
   download(blob,'basaeer-backup-'+new Date().toISOString().slice(0,10)+'.json');
+  try{setPref('lastBackup',Date.now())}catch(e){}
   toast('فایل پشتیبان آماده شد');
 }
 
@@ -3509,7 +3743,7 @@ function go(k,routeOptions={}){
   void view.offsetWidth;
   view.classList.add('view-anim');
   window.scrollTo({top:0,behavior:'auto'});
-  try{refreshNotif();refreshTrashBadge()}catch(e){}
+  try{refreshNotif();refreshTrashBadge();updateBell()}catch(e){}
 }
 
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -3725,10 +3959,11 @@ async function calPrintDialog(){
   ${types.length?`<div class="dlg-sec"><b>رویدادهای قابل نمایش <small>${faNum(all.length)} رویداد در ${FA_MONTHS[m-1]}</small></b><div class="dlg-checks">${types.map(k=>`<label class="dlg-opt"><input type="checkbox" name="calType" value="${k}" checked><span class="dot" style="background:${CAL_COL[k]||'#64748b'}"></span><span>${esc(modules[k]?.title||k)}</span><em>${faNum(cnt[k])}</em></label>`).join('')}</div></div>`:`<div class="dlg-note">برای این ماه رویدادی ثبت نشده است؛ تقویم خالی چاپ می‌شود.</div>`}
   <div class="dlg-sec"><b>گزینه‌ها</b><div class="dlg-checks" style="grid-template-columns:1fr">
     <label class="dlg-opt"><input type="checkbox" name="calDone" checked><span>نمایش موارد انجام‌شده (کم‌رنگ و خط‌خورده)</span></label>
+    <label class="dlg-opt"><input type="checkbox" name="calHol" checked><span>نمایش تعطیلات رسمی (با رنگ قرمز)</span></label>
     <label class="dlg-opt"><input type="checkbox" name="calGreg" checked><span>نمایش تاریخ میلادی در هر روز</span></label>
     <label class="dlg-opt"><input type="checkbox" name="calList" checked><span>افزودن صفحهٔ فهرست کامل رویدادها</span></label></div></div>`;
   const r=await uiDialog({tone:'info',icon:'⎙',wide:true,title:`چاپ تقویم ${FA_MONTHS[m-1]} ${faPlain(y)}`,sub:'تقویم یک‌ماهه با رویدادهای هر روز؛ آمادهٔ چاپ و نصب',bodyHtml:body,okText:'پیش‌نمایش و چاپ',cancelText:'انصراف',
-    collect:box=>({paper:box.querySelector('[name=calPaper]:checked').value,types:[...box.querySelectorAll('[name=calType]:checked')].map(i=>i.value),all:types.length,done:box.querySelector('[name=calDone]').checked,greg:box.querySelector('[name=calGreg]').checked,list:box.querySelector('[name=calList]').checked})});
+    collect:box=>({paper:box.querySelector('[name=calPaper]:checked').value,types:[...box.querySelectorAll('[name=calType]:checked')].map(i=>i.value),all:types.length,done:box.querySelector('[name=calDone]').checked,greg:box.querySelector('[name=calGreg]').checked,hol:box.querySelector('[name=calHol]').checked,list:box.querySelector('[name=calList]').checked})});
   if(!r)return;
   calPrintMonth(y,m,r.data);
 }
@@ -3741,14 +3976,15 @@ function calPrintMonth(y,m,o){
   Object.values(byDay).forEach(a=>a.sort((p,q)=>(p.time||'zz').localeCompare(q.time||'zz')||String(p.r.title||'').localeCompare(String(q.r.title||''),'fa')));
   const col=k=>CAL_COL[k]||'#64748b';
   const chip=x=>`<div class="ev${x.closed?' done':''}" style="--c:${col(x.k)};background:${col(x.k)}1c"><span>${esc(x.r.title||'—')}</span>${x.time?`<em>${x.time}</em>`:''}</div>`;
-  let cells='';
+  let cells='',holN=0;
   for(let i=0;i<weeks*7;i++){
     const d=i-first+1;
     if(d<1||d>len){cells+='<div class="c off"></div>';continue}
     const e=byDay[d]||[],gg=j2g(y,m,d);
     let shown=e,extra=0;if(e.length>lim){shown=e.slice(0,Math.max(1,lim-1));extra=e.length-shown.length}
     const gl=o.greg?`<span class="g">${(d===1||gg[2]===1)?GMON[gg[1]-1]+' ':''}${gg[2]}</span>`:'';
-    cells+=`<div class="c${i%7===6?' fri':''}"><div class="dn"><b>${faPlain(d)}</b>${gl}</div><div class="evs">${shown.map(chip).join('')}${extra?`<div class="more">+${faNum(extra)} مورد دیگر</div>`:''}</div></div>`;
+    const hn=o.hol?calHoliday(y,m,d):'';if(hn)holN++;
+    cells+=`<div class="c${i%7===6||hn?' fri':''}"><div class="dn"><b>${faPlain(d)}</b>${gl}</div>${hn?`<div class="hn">${esc(hn)}</div>`:''}<div class="evs">${shown.map(chip).join('')}${extra?`<div class="more">+${faNum(extra)} مورد دیگر</div>`:''}</div></div>`;
   }
   const usedTypes=[...new Set(evs.map(x=>x.k))];
   const gr=g1[1]===g2[1]?`${GMON[g1[1]-1]} ${g1[0]}`:(g1[0]===g2[0]?`${GMON[g1[1]-1]} – ${GMON[g2[1]-1]} ${g2[0]}`:`${GMON[g1[1]-1]} ${g1[0]} – ${GMON[g2[1]-1]} ${g2[0]}`);
@@ -3761,7 +3997,7 @@ function calPrintMonth(y,m,o){
     </header><div class="rule"></div>
     <div class="wk">${FA_DAYS.map(d=>`<span>${d}</span>`).join('')}</div>
     <div class="mg" style="grid-template-rows:repeat(${weeks},minmax(0,1fr))">${cells}</div>
-    <footer class="mf"><div class="lg">${usedTypes.map(k=>`<span style="--c:${col(k)}"><i></i>${esc(modules[k]?.title||k)}</span>`).join('')}</div><div>سامانه مدیریت شورای بصائر · چاپ: ${printDate()}</div></footer>
+    <footer class="mf"><div class="lg">${holN?'<span style="--c:#b42318"><i></i>تعطیل رسمی</span>':''}${usedTypes.map(k=>`<span style="--c:${col(k)}"><i></i>${esc(modules[k]?.title||k)}</span>`).join('')}</div><div>سامانه مدیریت شورای بصائر · چاپ: ${printDate()}</div></footer>
   </section>`;
   let agenda='';
   if(o.list){
@@ -3794,6 +4030,7 @@ body{font-family:'Vazirmatn',Tahoma,sans-serif;color:var(--ink);background:#fff;
 .ev span{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--ln);overflow:hidden;font-weight:500}
 .ev em{font-style:normal;color:var(--mut);font-size:.88em;flex:none;direction:ltr}
 .ev.done{opacity:.5}.ev.done span{text-decoration:line-through}
+.hn{font-size:.72em;color:#b42318;font-weight:700;line-height:1.3;margin-top:.3mm}
 .more{font-size:.72em;color:var(--mut);font-weight:700;padding:0 1mm}
 .mf{display:flex;justify-content:space-between;align-items:center;gap:4mm;padding-top:2mm;font-size:.82em;color:var(--mut)}
 .lg{display:flex;gap:3.5mm;flex-wrap:wrap}.lg i{display:inline-block;width:2.4mm;height:2.4mm;border-radius:.6mm;background:var(--c);margin-inline-end:1.1mm;vertical-align:-.3mm}
@@ -3815,7 +4052,7 @@ setTimeout(go,3500)})()<\/script></body></html>`);
   w.document.close();
 }
 
-function calGrid(){const t=todayJ(),len=jMonthLen(calY,calM),g=j2g(calY,calM,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;const ev={};collectDated().forEach(x=>{if(x.j.y===calY&&x.j.m===calM)(ev[x.j.d]=ev[x.j.d]||[]).push(x)});let cells='';for(let i=0;i<first;i++)cells+='<div class="cal-c off"></div>';for(let d=1;d<=len;d++){const e=ev[d]||[],isT=t.y===calY&&t.m===calM&&t.d===d;cells+=`<div class="cal-c${isT?' today':''}"><span class="cal-n">${faNum(d)}</span>${e.slice(0,2).map(x=>`<a class="cal-e ${x.closed?'done':''}" onclick="detail('${x.k}','${x.r.id}')" title="${esc(x.r.title||'')}">${esc(x.r.title||'—')}</a>`).join('')}${e.length>2?`<small>+${faNum(e.length-2)} مورد</small>`:''}</div>`}return `<style>.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;text-align:center;opacity:.65;padding:4px 0}.cal-c{min-height:84px;border:1px solid rgb(var(--a2)/.18);border-radius:10px;padding:5px;overflow:hidden}.cal-c.off{border:0}.cal-c.today{border-color:rgb(var(--a2));background:rgb(var(--a2)/.1)}.cal-n{font-size:11px;font-weight:700}.cal-e{display:block;font-size:10.5px;margin-top:3px;padding:1px 5px;border-radius:6px;background:rgb(var(--a2)/.16);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-e.done{opacity:.5;text-decoration:line-through}@media(max-width:680px){.cal-c{min-height:56px;padding:3px}.cal-e{font-size:9.5px}}</style>`+head('تقویم شمسی','جلسات، موعد مصوبات و تحویل گزارش‌ها',`<div class="cal-actions"><span><button class="btn" onclick="calNav(-1)">‹</button> <b>${FA_MONTHS[calM-1]} ${faPlain(calY)}</b> <button class="btn" onclick="calNav(1)">›</button></span><button class="btn soft" onclick="calPrintDialog()" title="چاپ تقویم این ماه برای نصب روی دیوار یا میز">⎙ چاپ تقویم</button></div>`)+`<section class="card panel"><div class="cal-g">${FA_DAYS.map(d=>`<div class="cal-h">${d}</div>`).join('')}${cells}</div></section>`}
+function calGrid(){const t=todayJ(),len=jMonthLen(calY,calM),g=j2g(calY,calM,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;const ev={};collectDated().forEach(x=>{if(x.j.y===calY&&x.j.m===calM)(ev[x.j.d]=ev[x.j.d]||[]).push(x)});let cells='';for(let i=0;i<first;i++)cells+='<div class="cal-c off"></div>';for(let d=1;d<=len;d++){const e=ev[d]||[],isT=t.y===calY&&t.m===calM&&t.d===d,hn=calHoliday(calY,calM,d),isF=(first+d-1)%7===6;cells+=`<div class="cal-c${isT?' today':''}${hn||isF?' hol':''}"><span class="cal-n">${faNum(d)}</span>${hn?`<small class="cal-hn">${esc(hn)}</small>`:''}${e.slice(0,2).map(x=>`<a class="cal-e ${x.closed?'done':''}" onclick="detail('${x.k}','${x.r.id}')" title="${esc(x.r.title||'')}">${esc(x.r.title||'—')}</a>`).join('')}${e.length>2?`<small>+${faNum(e.length-2)} مورد</small>`:''}</div>`}return `<style>.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;text-align:center;opacity:.65;padding:4px 0}.cal-c{min-height:84px;border:1px solid rgb(var(--a2)/.18);border-radius:10px;padding:5px;overflow:hidden}.cal-c.off{border:0}.cal-c.today{border-color:rgb(var(--a2));background:rgb(var(--a2)/.1)}.cal-n{font-size:11px;font-weight:700}.cal-e{display:block;font-size:10.5px;margin-top:3px;padding:1px 5px;border-radius:6px;background:rgb(var(--a2)/.16);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-e.done{opacity:.5;text-decoration:line-through}@media(max-width:680px){.cal-c{min-height:56px;padding:3px}.cal-e{font-size:9.5px}}</style>`+head('تقویم شمسی','جلسات، موعد مصوبات و تحویل گزارش‌ها',`<div class="cal-actions"><span><button class="btn" onclick="calNav(-1)">‹</button> <b>${FA_MONTHS[calM-1]} ${faPlain(calY)}</b> <button class="btn" onclick="calNav(1)">›</button></span><button class="btn soft" onclick="calPrintDialog()" title="چاپ تقویم این ماه برای نصب روی دیوار یا میز">⎙ چاپ تقویم</button></div>`)+`<section class="card panel"><div class="cal-g">${FA_DAYS.map(d=>`<div class="cal-h">${d}</div>`).join('')}${cells}</div></section>`}
 const SNAP={};
 function seedSnap(){Object.keys(modules).forEach(k=>records(k).forEach(r=>{SNAP[k+'|'+r.id]=JSON.stringify(r)}))}
 const lbl=(k,f)=>(modules[k]?.fields.find(x=>x[0]===f)||[])[1]||f;
@@ -4336,6 +4573,70 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&personPickerNode()?
 
 /* --- دکمهٔ چاپ تقویم --- */
 .cal-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* --- منوی اختصاصی لیست‌های کشویی --- */
+.cs-wrap{position:relative;display:block;width:100%;min-width:0}
+.toolbar .cs-wrap{display:inline-block;width:auto;min-width:150px}
+select.cs-native{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;inset-inline-start:0;bottom:0}
+.cs-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--input-border);border-radius:11px;padding:10px 13px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:12.5px;text-align:start;cursor:pointer;transition:border-color .18s,box-shadow .18s}
+.cs-btn:hover{border-color:rgb(var(--a2)/.5)}
+.cs-btn:focus-visible,.cs-btn[aria-expanded=true]{outline:none;border-color:rgb(var(--a2));box-shadow:0 0 0 3px rgb(var(--a2)/.16)}
+.cs-btn.ph .cs-lab{color:var(--muted)}
+.cs-btn.bad{border-color:#dc2626;box-shadow:0 0 0 3px rgb(220 38 38/.13)}
+.cs-btn:disabled{opacity:.55;cursor:not-allowed}
+.cs-lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-ar{flex:none;color:var(--muted);font-size:12px}
+.cs-pop{position:fixed;z-index:300;max-height:min(320px,60vh);display:flex;flex-direction:column;background:var(--modal-bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgb(0 0 0/.25);padding:6px;animation:scaleIn .16s var(--ease)}
+.cs-list{overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
+.cs-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;text-align:start;padding:9px 12px;border-radius:10px;cursor:pointer}
+.cs-opt i{font-style:normal;color:rgb(var(--a2));opacity:0;font-weight:800}
+.cs-opt:hover,.cs-opt:focus-visible{background:var(--primary-soft);outline:none}
+.cs-opt.on{background:var(--primary-soft);font-weight:700}.cs-opt.on i{opacity:1}
+.cs-search{margin:2px 2px 6px;border:1px solid var(--input-border);border-radius:10px;padding:8px 11px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:12.5px;outline:none}
+.cs-head{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 10px}.cs-head b{font-size:14px}
+.cs-bg{position:fixed;inset:0;z-index:299;background:var(--overlay);animation:fadeIn .2s}
+.cs-pop.sheet{left:0!important;right:0;top:auto!important;bottom:0;width:100%;min-width:0!important;max-height:72vh;border-radius:22px 22px 0 0;padding:10px 10px calc(12px + env(safe-area-inset-bottom));animation:dlgUp .26s var(--ease)}
+.cs-pop.sheet .cs-opt{padding:13px 14px;font-size:14px}
+
+/* --- زنگ اعلان‌ها --- */
+.bellwrap{position:relative}
+.bellbtn{position:relative}
+.bellbtn.has{color:rgb(var(--a2))}
+.bell-count{position:absolute;top:-5px;inset-inline-start:-5px;left:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface,#fff)}
+.bell-pop{position:absolute;top:calc(100% + 10px);left:0;width:min(360px,92vw);z-index:120;background:var(--modal-bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 22px 60px rgb(0 0 0/.25);display:none;overflow:hidden}
+.bell-pop.show{display:block;animation:scaleIn .2s var(--ease)}
+.bell-head{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 10px}.bell-head b{font-size:14.5px}.bell-head small{color:var(--muted);font-size:11px}
+.bell-body{max-height:min(380px,55vh);overflow:auto;padding:0 8px 6px}
+.bell-sec{font-size:11px;font-weight:800;color:var(--muted);padding:10px 8px 5px;display:flex;gap:6px;align-items:center}.bell-sec em{font-style:normal;background:var(--neutral-soft);border-radius:99px;padding:0 7px}
+.bell-it{display:flex;gap:11px;align-items:flex-start;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:start;padding:9px 8px;border-radius:12px;cursor:pointer}
+.bell-it:hover{background:var(--primary-soft)}
+.bell-it i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:#d97706}.bell-it i.r{background:#dc2626}
+.bell-it span{min-width:0;display:grid;gap:1px}.bell-it b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bell-it small{font-size:11px;color:var(--muted)}
+.bell-more{border:0;background:none;color:rgb(var(--a2));font:inherit;font-size:11.5px;padding:4px 8px 8px;cursor:pointer}
+.bell-empty{padding:30px 14px;text-align:center;color:var(--muted);font-size:12px}.bell-empty b{display:block;color:var(--ink);font-size:13.5px;margin-bottom:4px}
+.bell-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.bell-foot .btn{flex:1;justify-content:center;font-size:12px;padding:8px 10px}
+@media(max-width:640px){.bell-pop{position:fixed;top:64px;left:8px;right:8px;width:auto}}
+
+/* --- نوار انتخاب دسته‌جمعی و تنظیمات --- */
+.fin-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;margin-bottom:12px;border:1px solid rgb(var(--a2)/.35);background:var(--primary-soft);border-radius:14px;animation:fadeIn .2s}
+.fin-bar .sp{flex:1}.fin-bar .btn{padding:7px 14px;font-size:12px}
+.fin-tbl th.ck,.fin-tbl td.ck{width:38px;padding-inline:12px!important}
+.fin-tbl input[type=checkbox]{width:16px;height:16px;accent-color:rgb(var(--a2));cursor:pointer}
+@media(max-width:640px){.fin-tbl td.ck{justify-content:flex-start}.fin-tbl td.ck::before{display:none}}
+.pref-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pref-row:last-of-type{border-bottom:0}
+.pref-row b{font-size:13px}.pref-row small{display:block;font-size:11.5px;color:var(--muted);line-height:1.8;margin-top:2px}
+.pref-row .cs-wrap{width:auto;min-width:110px;flex:none}
+.pref-sw{position:relative;flex:none;width:44px;height:26px}.pref-sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.pref-sw span{position:absolute;inset:0;border-radius:99px;background:var(--neutral-soft);border:1px solid var(--line);transition:background .2s}
+.pref-sw span::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.3);transition:transform .2s var(--ease)}
+.pref-sw input:checked+span{background:rgb(var(--a2));border-color:rgb(var(--a2))}
+.pref-sw input:checked+span::after{transform:translateX(-18px)}
+
+/* --- تعطیلات در تقویم برنامه --- */
+.cal-c.hol{background:rgb(220 38 38/.07)!important}
+.cal-c.hol .cal-n{color:#dc2626}
+.cal-hn{display:block;font-size:9.5px;line-height:1.35;color:#dc2626;font-weight:600;margin-top:1px}
 
 </style>
 </body>
