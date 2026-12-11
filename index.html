@@ -2287,7 +2287,17 @@ async function persistCloud(action,kind,item,auditEntry){
       if(versionOK&&u&&u[0]) VERS[key]=u[0].version;
     }
   }
-  if(auditEntry){const {error}=await sb.from('basaeer_audit').insert({data:auditEntry});if(error) throw error;}
+  if(auditEntry){
+    const {error}=await sb.from('basaeer_audit').insert({data:auditEntry});if(error) throw error;
+    // اعلان ایتا فقط پس از ذخیره موفق رکورد و تاریخچه در ابر ارسال می‌شود.
+    if(['meetings','decisions','tasks','requests'].includes(auditEntry.kind)&&!['حذف','حذف پیوست','انتقال به سطل زباله','پاک‌سازی'].includes(auditEntry.action)){
+      const rec=(db.records[auditEntry.kind]||[]).find(r=>String(r.id)===String(auditEntry.id));
+      if(rec){
+        const {error:notifyError}=await sb.functions.invoke('eitaa-notify',{body:{section:auditEntry.kind,record:rec,audit:auditEntry}});
+        if(notifyError) console.warn('اعلان ایتا ارسال نشد:',notifyError.message||notifyError);
+      }
+    }
+  }
 }
 function save(action,kind,item){
   if(action==='پاک‌سازی'||kind==='settings'){if(!requireAdmin())return;}
@@ -2295,7 +2305,7 @@ function save(action,kind,item){
   else if(!requireWrite(kind)) return;
 
   const auditNow=new Date();const auditEntry={at:auditNow.toLocaleString('fa-IR'),atIso:auditNow.toISOString(),action,kind,title:item?.title||'',id:item?.id||'',actor_name:window.BASAAER_DISPLAY_NAME||'کاربر سامانه'};
-  try{auditEntry.changes=diffItem(action,kind,item)}catch(e){}
+  try{auditEntry.isNew=!!(item?.id&&!SNAP[kind+'|'+item.id]);auditEntry.changes=diffItem(action,kind,item)}catch(e){}
   db.audit.unshift(auditEntry);
   db.audit=db.audit.slice(0,500);
 
