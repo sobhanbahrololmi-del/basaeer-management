@@ -1149,6 +1149,66 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 @media(max-width:640px){.account-dialog{align-items:flex-end;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}.account-dialog-card{width:100%;max-height:92dvh;border-radius:20px 20px 14px 14px;padding:20px 16px}}
 </style>
 
+<style id="basaeer-profile-inbox-mobile-refinement">
+.mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:2}
+.mark.has-profile::before{display:none}
+.side .nav button[data-p="inbox"] .nav-count-badge{order:4;margin-inline-start:auto;min-width:19px;height:18px;padding:0 5px;border-radius:99px;background:rgb(var(--a1));color:#fff;font-size:10px;line-height:18px;text-align:center;font-weight:800}
+.sidebar-account-name{font-size:13px;font-weight:800;color:#fff;padding:0 4px 4px;line-height:1.8;overflow-wrap:anywhere}
+.access-avatar-row{display:flex;align-items:center;gap:14px;margin:14px 0 18px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--soft,var(--surface));min-width:0}
+.access-avatar-preview{width:68px;height:68px;flex:0 0 68px;border-radius:18px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,rgb(var(--a1)/.16),var(--surface));border:1px solid var(--line);color:rgb(var(--a1));font-size:30px;font-weight:800}
+.access-avatar-preview img{width:100%;height:100%;object-fit:cover}
+.access-avatar-controls{min-width:0;display:grid;gap:6px;flex:1}
+.access-avatar-controls>b{font-size:12px}
+.access-avatar-controls>small{font-size:10px;line-height:1.8;color:var(--muted)}
+.access-avatar-controls input[type=file]{max-width:100%;font-size:11px!important}
+.inbox-list{display:grid;gap:9px}
+.inbox-item{display:flex;align-items:center;gap:12px;width:100%;min-width:0;text-align:right;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.inbox-item:hover{border-color:rgb(var(--a1)/.42);background:rgb(var(--a1)/.045)}
+.inbox-icon{width:38px;height:38px;flex:0 0 38px;border-radius:12px;display:grid;place-items:center;background:rgb(var(--a1)/.11);color:rgb(var(--a1));font-size:19px}
+.inbox-main{min-width:0;flex:1;display:grid;gap:4px}
+.inbox-main>b,.inbox-main b{font-size:12px;overflow-wrap:anywhere}
+.inbox-main small{font-size:10px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
+.inbox-side{display:grid;justify-items:end;gap:6px;flex:0 0 auto}
+.inbox-side>b{font-size:10px;color:var(--primary);white-space:nowrap}
+@media(max-width:640px){
+  .gsearch{display:none!important}
+  .top{padding:8px 10px;gap:7px;min-height:56px}
+  .topright{gap:6px;min-width:0}
+  .sync-status{max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .avatar{width:29px;height:29px}
+  .wrap{padding:12px 10px 30px}
+  .head{align-items:flex-start;gap:9px;flex-wrap:wrap}
+  .head h1{font-size:20px;line-height:1.55}
+  .head>div:last-child{display:flex;flex-wrap:wrap;gap:7px;width:100%}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .formgrid{grid-template-columns:minmax(0,1fr)!important;gap:11px}
+  .modalbg{align-items:flex-end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .modal{width:100%;max-width:100%;max-height:94dvh;border-radius:20px 20px 12px 12px;padding:15px 12px 12px;overflow-y:auto;overscroll-behavior:contain}
+  .modalhead{position:sticky;top:-15px;z-index:3;background:var(--card);padding:8px 0 10px}
+  .modalfoot{position:sticky;bottom:-12px;z-index:3;background:var(--card);padding:10px 0 calc(6px + env(safe-area-inset-bottom));flex-wrap:wrap}
+  .modalfoot .btn{flex:1;min-width:115px}
+  .tblbox{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .tbl{min-width:650px}
+  .panelhead{gap:8px;flex-wrap:wrap}
+  .side{width:min(88vw,320px);max-width:320px}
+  .bell-pop{position:fixed;top:62px;right:8px;left:8px;width:auto;max-width:none;max-height:72dvh;overflow:auto}
+  .access-profile-grid{grid-template-columns:minmax(0,1fr)!important}
+  .access-avatar-row{align-items:flex-start;padding:10px;gap:10px}
+  .access-avatar-preview{width:56px;height:56px;flex-basis:56px;border-radius:15px}
+  .inbox-item{align-items:flex-start;padding:10px;gap:9px}
+  .inbox-side>b{white-space:normal;text-align:left}
+  .attach-item{align-items:flex-start;flex-wrap:wrap}
+  .attach-item .actions{width:100%;justify-content:flex-start;flex-wrap:wrap}
+  .workflow-controls{flex-wrap:wrap}
+}
+@media(max-width:380px){
+  .grid{grid-template-columns:1fr}
+  .topright{gap:4px}
+  .sync-status{max-width:66px;font-size:9px}
+  #mobileSearchLauncher{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:46px;height:46px}
+}
+</style>
+
 </head>
 <body class="auth-locked">
 <div id="loginGate">
@@ -1158,7 +1218,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <p>روش ورود را انتخاب کنید</p>
     <div class="login-modes" role="group" aria-label="نوع ورود">
       <button type="button" class="login-mode active" id="adminLoginMode">ورود مدیران</button>
-      <button type="button" class="login-mode" id="guestLoginMode">ورود مهمان</button>
+      <button type="button" class="login-mode" id="guestLoginMode">ورود راهبری</button>
     </div>
     <input id="loginEmail" type="email" placeholder="ایمیل" autocomplete="username" required autofocus style="margin-bottom:9px;letter-spacing:0;text-align:center">
     <input id="loginPassword" type="password" placeholder="رمز عبور" autocomplete="current-password" required>
@@ -1217,12 +1277,25 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     adminMode.classList.toggle('active',type==='admin');
     guestMode.classList.toggle('active',type==='guest');
     email.type=type==='admin'?'email':'text';
-    email.placeholder=type==='admin'?'ایمیل مدیر':'نام کاربری یا ایمیل مهمان';
+    email.placeholder=type==='admin'?'ایمیل مدیر':'ایمیل راهبری یا نام کاربری محفوظ';
     email.autocomplete='username';
     email.value='';input.value='';error.textContent='';
   }
   adminMode.addEventListener('click',()=>setLoginType('admin'));
   guestMode.addEventListener('click',()=>setLoginType('guest'));
+  let sidebarAvatarObjectUrl=null;
+  window.BASAAER_REFRESH_AVATAR=async function(path){
+    const mark=document.getElementById('sidebarBrandMark'),img=document.getElementById('sidebarProfileAvatar');
+    if(!mark||!img)return;
+    if(!path){img.removeAttribute('src');img.hidden=true;mark.classList.remove('has-profile');if(sidebarAvatarObjectUrl){URL.revokeObjectURL(sidebarAvatarObjectUrl);sidebarAvatarObjectUrl=null}return}
+    try{
+      const {data,error}=await sb.storage.from('basaeer-files').download(path);
+      if(error||!data)throw error||new Error('تصویر دریافت نشد');
+      const nextUrl=URL.createObjectURL(data);
+      if(sidebarAvatarObjectUrl)URL.revokeObjectURL(sidebarAvatarObjectUrl);
+      sidebarAvatarObjectUrl=nextUrl;img.src=nextUrl;img.hidden=false;mark.classList.add('has-profile');
+    }catch(e){img.removeAttribute('src');img.hidden=true;mark.classList.remove('has-profile');console.warn('Profile image unavailable',e)}
+  };
   function activate(role,user){
     window.BASAAER_ROLE=role;
     window.BASAAER_USER=user;
@@ -1232,9 +1305,19 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     applyNav();
     gate.style.display='none';
     const app=document.querySelector('.app'); if(app) app.style.display='';
-    const roleLabel=window.BASAAER_DISPLAY_NAME||({admin:'مدیر سامانه',guest:'حالت مشاهده',manager:'مدیر واحد',finance:'مدیر مالی'}[role]||'حالت مشاهده');
+    const accountEmail=String(user?.email||'').toLowerCase();
+    const roleLabel=({
+      'sobhanbahrololmi@gmail.com':'مدیر سامانه',
+      'secretary@basaeer.ir':'دبیر',
+      'sports@basaeer.ir':'مدیر بخش ورزشی',
+      'culture@basaeer.ir':'مدیر بخش فرهنگی',
+      'finance@basaeer.ir':'مدیر بخش مالی',
+      'mehman@basaeer.ir':'راهبری'
+    }[accountEmail]||({admin:'مدیر سامانه',guest:'راهبری',manager:'مدیر واحد',finance:'مدیر بخش مالی'}[role]||'کاربر سامانه'));
     const roleNode=document.getElementById('sidebarAccountRole');
+    const nameNode=document.getElementById('sidebarAccountName');
     if(roleNode) roleNode.textContent=roleLabel;
+    if(nameNode) nameNode.textContent=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';
     ensurePasswordDialog();
   }
   function ensurePasswordDialog(){
@@ -1279,7 +1362,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       window.BASAAER_ROLE=null;window.BASAAER_USER=null;window.BASAAER_IS_SUPER=false;window.BASAAER_PERMISSIONS={};
       document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
       const app=document.querySelector('.app');if(app)app.style.display='none';
-      document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;gate.style.display='flex';input.value='';error.textContent='';
+      document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;window.BASAAER_AVATAR_PATH=null;window.BASAAER_REFRESH_AVATAR?.(null);document.getElementById('sidebarAccountName')?.replaceChildren();gate.style.display='flex';input.value='';error.textContent='';
       setSyncState('local');
     }catch(err){
       console.error('Sign out failed:',err);
@@ -1324,6 +1407,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   window.canView=function(k){
     if(!window.BASAAER_ROLE) return false;
     if(k==='access') return !!window.BASAAER_IS_SUPER;
+    if(k==='inbox') return ['followup','tasks','requests','disputes','guidance','proposals','reports'].some(x=>effectivePermission(x,'view'));
     return effectivePermission(k,'view');
   };
   window.canWrite=function(k){return !!window.BASAAER_ROLE && effectivePermission(k,'write')};
@@ -1346,10 +1430,10 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     const entered=email.value.trim();
     const gl=entered.toLowerCase();
     const em=loginType==='guest'?((gl==='mehman'||gl===GUEST_EMAIL)?GUEST_EMAIL:'') : entered;
-    if(!em){error.textContent='نام کاربری مهمان صحیح نیست.';return}
+    if(!em){error.textContent='نام کاربری راهبری صحیح نیست.';return}
     error.textContent='در حال بررسی اطلاعات ورود…';
     const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
-    if(authError){error.textContent=loginType==='guest'?'ورود مهمان ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';input.select();return}
+    if(authError){error.textContent=loginType==='guest'?'ورود راهبری ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';input.select();return}
     beginPortalLoading();
     try{
       await window.BASAAER_START_SESSION(data.user);
@@ -1380,7 +1464,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 <div class="app" style="display:none">
 <aside class="side" id="side">
   <div class="brand">
-    <div class="mark" role="img" aria-label="لوگوی بصائر"></div>
+    <div class="mark" id="sidebarBrandMark" role="img" aria-label="لوگوی بصائر"><img id="sidebarProfileAvatar" alt="" hidden></div>
     <div><b>بصائر</b><small>سامانه مدیریت شورای مجموعه</small></div>
     <button type="button" class="side-close" id="sideClose" aria-label="بستن منو">×</button>
   </div>
@@ -1388,6 +1472,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <label>نمای کلی</label>
     <div class="nav">
       <button data-p="home" class="active"><span>⌂</span>داشبورد</button>
+      <button data-p="inbox"><span>↩</span>صندوق ارجاعات<b id="inboxBadge" class="nav-count-badge" style="display:none"></b></button>
       <button data-p="tasks"><span>◷</span>کارها و پیگیری‌ها</button>
       <button data-p="followup"><span>◉</span>مرکز پیگیری<b id="followBadge" class="nav-count-badge" style="display:none"></b></button>
       <button data-p="calendar"><span>▦</span>تقویم و موعدها</button>
@@ -1444,7 +1529,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   <div class="navgroup sidebar-account-group" id="sidebarAccountGroup">
     <label>حساب کاربری</label>
     <div class="sidebar-account-card">
-      <div class="sidebar-account-role" id="sidebarAccountRole">حساب کاربری</div>
+      <div class="sidebar-account-role" id="sidebarAccountRole">حساب کاربری</div><div class="sidebar-account-name" id="sidebarAccountName">—</div>
       <button type="button" class="sidebar-account-action" onclick="openPasswordDialog()"><span>⌑</span>تغییر رمز عبور</button>
       <button type="button" class="sidebar-account-action logout" onclick="authLogout()"><span>↪</span>خروج از حساب</button>
     </div>
@@ -1463,7 +1548,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
         <input id="gsearch" placeholder="جستجو در همه بخش‌ها…" autocomplete="off">
         <div class="gdrop" id="gdrop"></div>
       </div>
-      <div class="bellwrap"><button type="button" class="themebtn bellbtn" id="bellBtn" title="اعلان‌ها" aria-haspopup="true" aria-expanded="false" aria-label="اعلان‌ها" onclick="toggleBell(event)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b class="bell-count" id="bellCount" style="display:none"></b></button><div class="bell-pop" id="bellPop" role="dialog" aria-label="اعلان‌ها"></div></div>
+      <div class="bellwrap"><button type="button" class="themebtn bellbtn" id="bellBtn" title="صندوق ارجاعات" aria-haspopup="true" aria-expanded="false" aria-label="صندوق ارجاعات" onclick="toggleBell(event)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b class="bell-count" id="bellCount" style="display:none"></b></button><div class="bell-pop" id="bellPop" role="dialog" aria-label="صندوق ارجاعات و یادآورها"></div></div>
       <div class="themewrap">
         <button type="button" class="themebtn" id="themebtn" title="ظاهر و رنگ تم" aria-haspopup="true" aria-expanded="false" aria-label="ظاهر و رنگ تم"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.6-1.2-1.7-1.2-3 0-1 .8-1.8 1.9-1.8H17a4 4 0 0 0 4-4C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7.5" r="1" fill="currentColor"/></svg></button>
         <div class="thememenu" id="thememenu" role="dialog" aria-label="ظاهر و رنگ تم">
@@ -1855,26 +1940,32 @@ async function attachFileCore(k,recordId,file,replaceOf){
   const storagePath=window.BASAAER_USER?.id+'/'+fid;
   const {error:uploadError}=await sb.storage.from('basaeer-files').upload(storagePath,file,{upsert:false,contentType:file.type||'application/octet-stream'});
   if(uploadError){await idbDel(fid).catch(()=>{});toast('آپلود آنلاین فایل ناموفق بود: '+uploadError.message);return}
-  let version=1;
+  let version=1,versionGroup=uid();
+  const normalizeFileName=x=>String(x||'').trim().normalize('NFKC').toLocaleLowerCase();
+  const sameName=normalizeFileName(file.name);
   if(replaceOf){
     const prev=rec.attachments.find(a=>a.id===replaceOf&&!a.archived);
     if(prev){
-      prev.archived=true;
-      prev.archivedAt=new Date().toLocaleString('fa-IR');
-      version=(prev.version||1)+1;
+      prev.archived=true;prev.archivedAt=new Date().toLocaleString('fa-IR');
+      versionGroup=prev.versionGroup||('legacy-'+normalizeFileName(prev.name));
+      const group=rec.attachments.filter(a=>(a.versionGroup&&a.versionGroup===versionGroup)||(!a.versionGroup&&normalizeFileName(a.name)===normalizeFileName(prev.name)));
+      version=Math.max(0,...group.map(a=>Number(a.version)||1))+1;
     }
   }else{
-    // اگر فایلی با همان نام فعال باشد، به‌عنوان نسخه جدید همان در نظر بگیر
-    const same=rec.attachments.find(a=>!a.archived&&a.name===file.name);
-    if(same){
-      same.archived=true;
-      same.archivedAt=new Date().toLocaleString('fa-IR');
-      version=(same.version||1)+1;
+    const same=rec.attachments.find(a=>!a.archived&&normalizeFileName(a.name)===sameName);
+    const history=rec.attachments.filter(a=>normalizeFileName(a.name)===sameName);
+    if(same){same.archived=true;same.archivedAt=new Date().toLocaleString('fa-IR')}
+    if(history.length){
+      versionGroup=same?.versionGroup||history.find(a=>a.versionGroup)?.versionGroup||('legacy-'+sameName);
+      version=Math.max(0,...history.map(a=>Number(a.version)||1))+1;
     }
   }
+  const uploadedAt=new Date();
   rec.attachments.unshift({
     id:fid,name:file.name,mime:file.type||'application/octet-stream',
-    size:file.size,version,at:new Date().toLocaleString('fa-IR'),archived:false,storagePath
+    size:file.size,version,versionGroup,uploadedBy:window.BASAAER_USER?.id||null,
+    uploadedByName:window.BASAAER_DISPLAY_NAME||'کاربر سامانه',uploadedAt:uploadedAt.toISOString(),
+    at:uploadedAt.toLocaleString('fa-IR'),archived:false,storagePath
   });
   rec.updated=new Date().toLocaleString('fa-IR');
   rec.updatedAt=Date.now();
@@ -1940,7 +2031,7 @@ function attachmentsHtml(k,r){
         <div class="attach-item">
           <div class="attach-info">
             <b class="attachment-name" dir="auto" title="${esc(a.name)}" onclick="if(matchMedia('(hover: none)').matches)this.classList.toggle('expanded')">${esc(a.name)}</b>
-            <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · ${esc(a.at)}</small>
+            <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · ${esc(a.at)} · ${esc(a.uploadedByName||'ثبت‌کننده نامشخص')}</small>
           </div>
           <div class="actions">
             <button class="mini" onclick="downloadAttach('${a.id}','${esc(a.name)}')">دانلود</button>
@@ -1950,12 +2041,12 @@ function attachmentsHtml(k,r){
         </div>`).join('')+`</div>`;
     }
     if(archived.length){
-      html+=`<details class="attach-arch"><summary>نسخه‌های بایگانی‌شده (${archived.length})</summary>
+      html+=`<details class="attach-arch"><summary>تاریخچه نسخه‌ها · ${archived.length} نسخه پیشین</summary>
         <div class="attach-list">`+archived.map(a=>`
           <div class="attach-item archived">
             <div class="attach-info">
               <b class="attachment-name" dir="auto" title="${esc(a.name)}" onclick="if(matchMedia('(hover: none)').matches)this.classList.toggle('expanded')">${esc(a.name)}</b>
-              <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · بایگانی: ${esc(a.archivedAt||a.at)}</small>
+              <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · بایگانی: ${esc(a.archivedAt||a.at)} · ${esc(a.uploadedByName||'ثبت‌کننده نامشخص')}</small>
             </div>
             <div class="actions">
               <button class="mini" onclick="downloadAttach('${a.id}','${esc(a.name)}')">دانلود</button>
@@ -2098,7 +2189,7 @@ async function readCloudDb(){
   if(versionOK){
     const t=await sb.from('basaeer_records').select('section,record_id,data,version');
     if(!t.error){
-      const lg=await sb.from('basaeer_audit').select('data').order('id',{ascending:false}).limit(500);
+      const lg=await sb.from('basaeer_audit').select('data,actor,actor_name,created_at').order('id',{ascending:false}).limit(500);
       if(lg.error) throw lg.error;
       t.data.forEach(r=>VERS[r.section+'|'+r.record_id]=r.version);
       return {rows:t.data,logs:lg.data||[]};
@@ -2113,7 +2204,7 @@ async function readCloudDb(){
   return {rows:rows||[],logs:logs||[]};
 }
 async function applyCloudDb(cloud){
-  const next={records:{},audit:(cloud.logs||[]).map(x=>x.data?({...x.data,actor:x.actor||null,actor_name:x.actor_name||x.data.actor_name||'کاربر سابق'}):null).filter(Boolean),settings:{}};
+  const next={records:{},audit:(cloud.logs||[]).map(x=>x.data?({...x.data,at:x.data.at||(x.created_at?new Date(x.created_at).toLocaleString('fa-IR'):'—'),actor:x.actor||null,actor_name:x.data.actor_name||x.actor_name||'کاربر سابق'}):null).filter(Boolean),settings:{}};
   Object.keys(modules).forEach(k=>next.records[k]=[]);
   (cloud.rows||[]).forEach(row=>{
     if(row.section==='_settings'){next.settings=row.data||{};return}
@@ -2127,14 +2218,18 @@ window.addEventListener('focus',async()=>{
   try{const {data,error}=await sb.from('basaeer_profiles').select('is_active').eq('user_id',window.BASAAER_USER.id).single();if(!error&&data?.is_active===false)await window.authLogout()}catch(e){}
 });
 window.BASAAER_START_SESSION=async function(user){
-  const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role,display_name,email,is_active').eq('user_id',user.id).single();
+  const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role,display_name,email,is_active,avatar_path').eq('user_id',user.id).single();
   if(pe||!profile) throw new Error('پروفایل کاربری پیدا نشد. اجرای ساخت جدول کاربران و ساخت حساب را بررسی کنید.');
   if(profile.is_active===false) throw new Error('این حساب توسط مدیر سامانه غیرفعال شده است.');
-  window.BASAAER_DISPLAY_NAME=profile.display_name||({admin:'مدیر سامانه',viewer:'حساب مهمان',manager:'مدیر واحد',finance:'مسئول مالی'}[profile.role]||'کاربر سامانه');
+  const profileEmail=String(user.email||profile.email||'').toLowerCase();
+  const isGuidanceAccount=profileEmail==='mehman@basaeer.ir';
+  window.BASAAER_DISPLAY_NAME=isGuidanceAccount?'راهبری':(profile.display_name||({admin:'مدیر سامانه',viewer:'راهبری',manager:'مدیر واحد',finance:'مدیر مالی'}[profile.role]||'کاربر سامانه'));
   const ROLE_MAP={admin:'admin',viewer:'guest',manager:'manager',finance:'finance'};
   if(!ROLE_MAP[profile.role]) throw new Error('نقش کاربری معتبر نیست.');
-  window.BASAAER_ROLE=ROLE_MAP[profile.role];
+  window.BASAAER_ROLE=isGuidanceAccount?'guest':ROLE_MAP[profile.role];
   window.BASAAER_USER=user;
+  window.BASAAER_AVATAR_PATH=profile.avatar_path||null;
+  await window.BASAAER_REFRESH_AVATAR?.(window.BASAAER_AVATAR_PATH);
   window.BASAAER_IS_SUPER=String(user.email||profile.email||'').toLowerCase()==='sobhanbahrololmi@gmail.com';
   const {data:ownPerms,error:permError}=await sb.from('basaeer_permissions').select('section,can_view,can_write,can_delete').eq('user_id',user.id);
   if(permError) throw new Error('بارگذاری سطح دسترسی حساب ناموفق بود: '+permError.message);
@@ -2199,7 +2294,7 @@ function save(action,kind,item){
   else if(['حذف','حذف پیوست','انتقال به سطل زباله'].includes(action)){if(!requireDelete(kind))return;}
   else if(!requireWrite(kind)) return;
 
-  const auditEntry={at:new Date().toLocaleString('fa-IR'),action,kind,title:item?.title||'',id:item?.id||'',actor_name:window.BASAAER_DISPLAY_NAME||'کاربر سامانه'};
+  const auditNow=new Date();const auditEntry={at:auditNow.toLocaleString('fa-IR'),atIso:auditNow.toISOString(),action,kind,title:item?.title||'',id:item?.id||'',actor_name:window.BASAAER_DISPLAY_NAME||'کاربر سامانه'};
   try{auditEntry.changes=diffItem(action,kind,item)}catch(e){}
   db.audit.unshift(auditEntry);
   db.audit=db.audit.slice(0,500);
@@ -2724,6 +2819,7 @@ async function submitRecord(e){
     if(k==='decisions'){
       const previous=editId?records('decisions').find(x=>x.id===editId):null;
       const meeting=records('meetings').find(m=>m.id===r.meetingId);
+      if(r.meetingId&&!meeting){toast('جلسه مرجع انتخاب‌شده دیگر وجود ندارد؛ دوباره انتخابش کنید.');return}
       r.meeting=meeting?`${meeting.title||'جلسه'} · ${meeting.date||'بدون تاریخ'}`:(previous?.meeting||'');
       r.vote=decisionVoteValues()||previous?.vote||'';
     }
@@ -2752,6 +2848,7 @@ async function submitRecord(e){
       if(!r.votes&&old?.votes)r.votes=old.votes;
       delete r.meeting_attendee;
     }
+    if(k==='finance'&&r.linkedDecisionId&&!records('decisions').some(x=>x.id===r.linkedDecisionId)){toast('مصوبه مرتبط پیدا نشد؛ پیوند را دوباره انتخاب کنید یا خالی بگذارید.');return}
     if(k==='finance'&&r.direction==='پرداخت'&&r.linkedDecisionId){
       // اتصال به مصوبه اختیاری است؛ فقط اگر مصوبه‌ای انتخاب شده باشد، سقف آن بررسی می‌شود.
       const d=records('decisions').find(x=>x.id===r.linkedDecisionId),cap=parseMoney(d?.authorizedAmount);
@@ -2775,6 +2872,17 @@ async function submitRecord(e){
   finally{if(submit){submit.disabled=false;submit.classList.remove('btn-loading');submit.textContent='ذخیره اطلاعات'}}
 }
 
+function recordReferenceBlockers(k,id){
+  const refs=[],has=(section,predicate)=>rawRecords(section).some(predicate);
+  if(k==='people'){
+    if(has('decisions',x=>String(x.ownerPersonId||'')===String(id)))refs.push('مصوبات (مسئول اجرا)');
+    if(has('cases',x=>String(x.personId||'')===String(id)))refs.push('پرونده‌های تغییر مسئولیت');
+    if(has('meetings',x=>(x.attendeeIds||[]).map(String).includes(String(id))))refs.push('فهرست حاضران جلسات');
+  }
+  if(k==='meetings'&&has('decisions',x=>String(x.meetingId||'')===String(id)))refs.push('مصوبات وابسته به این جلسه');
+  if(k==='decisions'&&has('finance',x=>String(x.linkedDecisionId||'')===String(id)))refs.push('اسناد مالی مرتبط با این مصوبه');
+  return refs;
+}
 async function removeRecord(k,id){
   if(k==='finance'){
     if(!requireWrite('finance'))return;
@@ -2789,6 +2897,8 @@ async function removeRecord(k,id){
     save('ابطال ثبت مالی','finance',r);toast('سند مالی باطل شد و به بخش «اسناد مالی باطل‌شده» رفت.');go(window.__finBack||'finance');return;
   }
   if(!requireDelete(k)) return;
+  const blockers=recordReferenceBlockers(k,id);
+  if(blockers.length){toast('این رکورد هنوز در '+blockers.join('، ')+' استفاده شده است؛ ابتدا پیوندها را اصلاح کنید.');return}
   if(!(await uiConfirm({tone:'warn',icon:'▤',title:'انتقال به سطل زباله',message:'این رکورد به سطل زباله منتقل شود؟\nتا زمان حذف دائمی قابل بازیابی است.',okText:'انتقال به سطل زباله'}))) return;
   const r=records(k).find(x=>x.id===id);if(!r) return;
   r.deletedAt=Date.now();r.deletedBy=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';r.updatedAt=Date.now();
@@ -3372,6 +3482,41 @@ function financeExportXlsx(){
 const PREF_DEF={notifDays:3,browserNotif:false,weeklyBackup:true,lastBackup:0,askedBackup:0,lastNotifDay:''};
 function prefs(){try{return Object.assign({},PREF_DEF,JSON.parse(localStorage.getItem('basaeer_prefs')||'{}'))}catch(e){return Object.assign({},PREF_DEF)}}
 function setPref(k,v){const p=prefs();p[k]=v;try{localStorage.setItem('basaeer_prefs',JSON.stringify(p))}catch(e){}}
+function inboxUnitForUser(){
+  const email=String(window.BASAAER_USER?.email||'').toLowerCase();
+  return ({'sports@basaeer.ir':'ورزشی','culture@basaeer.ir':'فرهنگی','finance@basaeer.ir':'مالی','secretary@basaeer.ir':'شورا و دبیرخانه','sobhanbahrololmi@gmail.com':'شورا و دبیرخانه'}[email]||'');
+}
+function inboxItems(){
+  const email=String(window.BASAAER_USER?.email||'').toLowerCase(),unit=inboxUnitForUser();
+  const isGuidance=email==='mehman@basaeer.ir',isCentral=['sobhanbahrololmi@gmail.com','secretary@basaeer.ir'].includes(email),name=String(window.BASAAER_DISPLAY_NAME||'').trim();
+  const norm=x=>String(x||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').trim().toLocaleLowerCase();
+  const open=x=>!/(انجام‌شده|انجام شده|مختومه|تحویل‌شده|تحویل شده|ردشده|رد شده|بسته|لغوشده|لغو شده|حل‌شده|حل شده|باطل‌شده)/.test(String(x.status||x.state||''));
+  const out=[],seen=new Set();
+  const add=(k,r,reason,action,kind='ارجاع')=>{if(!r||!canView(k))return;const key=k+'|'+r.id;if(seen.has(key))return;seen.add(key);out.push({k,r,reason,action,kind,status:r.status||r.state||'ثبت‌شده',due:r.due||r.deadline||'',priority:r.priority||'عادی'})};
+  const people=canView('people')?records('people'):[];
+  const personIds=people.filter(p=>norm(p.title)===norm(name)).map(p=>String(p.id));
+  if(isGuidance){
+    if(canView('disputes'))records('disputes').filter(r=>r.status==='ارجاع به راهبری').forEach(r=>add('disputes',r,'پرونده برای بررسی راهبری ارجاع شده است.','بررسی ارجاع','راهبری'));
+    if(canView('cases'))records('cases').filter(r=>r.status==='در انتظار راهبری').forEach(r=>add('cases',r,'تصمیم یا اعلام نظر راهبری مورد انتظار است.','بررسی پرونده','راهبری'));
+    if(canView('decisions'))records('decisions').filter(r=>r.status==='منتظر راهبری').forEach(r=>add('decisions',r,'اجرای مصوبه منتظر نظر راهبری است.','مشاهده مصوبه','راهبری'));
+  }else{
+    if(canView('tasks'))records('tasks').filter(r=>open(r)).filter(r=>{const o=norm(r.owner);return (name&&o.includes(norm(name)))||(unit&&o.includes(norm(unit)))||(isCentral&&/(شورا|دبیرخانه|مدیر شورا)/.test(o))}).forEach(r=>add('tasks',r,'این کار به نام یا واحد شما ثبت شده است.','پیگیری کار'));
+    if(canView('decisions'))records('decisions').filter(r=>open(r)).filter(r=>personIds.includes(String(r.ownerPersonId||''))||(name&&norm(r.owner).includes(norm(name)))).forEach(r=>add('decisions',r,'شما به‌عنوان مسئول اجرای مصوبه ثبت شده‌اید.','پیگیری مصوبه'));
+    if(canView('requests'))records('requests').filter(r=>open(r)).filter(r=>isCentral|| (unit&&norm(r.to)===norm(unit))).forEach(r=>add('requests',r,isCentral?'درخواست بین‌واحدی برای بررسی شورا ثبت شده است.':'این درخواست به واحد شما ارجاع شده است.',isCentral?'بررسی درخواست':'پاسخ به درخواست'));
+    if(isCentral&&canView('reports'))records('reports').filter(r=>['ارسال‌شده','نیازمند اصلاح'].includes(r.status)).forEach(r=>add('reports',r,'گزارش واحد برای بررسی شورا ارسال شده است.','بررسی گزارش'));
+    if(isCentral&&canView('proposals'))records('proposals').filter(r=>['ثبت‌شده','نیازمند تکمیل','آماده دستورکار'].includes(r.status)).forEach(r=>add('proposals',r,'پیشنهاد برای بررسی یا تعیین دستورکار ثبت شده است.','بررسی پیشنهاد'));
+    if(email==='finance@basaeer.ir'&&canView('finance'))records('finance').filter(r=>!r.voided&&['ثبت اولیه','نیازمند تکمیل','نیازمند تعیین‌تکلیف'].includes(r.status)).forEach(r=>add('finance',r,'این تراکنش به بررسی مالی نیاز دارد.','بررسی تراکنش','مالی'));
+  }
+  return out.sort((a,b)=>{const p=x=>x.priority==='فوری'?0:x.priority==='بالا'?1:2;return p(a)-p(b)||String(a.due||'9999').localeCompare(String(b.due||'9999'),'fa')});
+}
+function updateInboxBadge(){
+  const b=document.getElementById('inboxBadge');if(!b)return;const n=inboxItems().length;b.textContent=n>99?'۹۹+':faNum(n);b.style.display=n?'':'none';
+}
+function inboxPage(){
+  const items=inboxItems(),high=items.filter(x=>x.priority==='فوری'||x.priority==='بالا').length;
+  const content=items.length?`<div class="inbox-list">${items.map(x=>`<button type="button" class="inbox-item" onclick="go('${x.k}');setTimeout(()=>detail('${x.k}','${x.r.id}'),0)"><span class="inbox-icon">${x.kind==='راهبری'?'↗':x.k==='tasks'?'◷':x.k==='requests'?'⇢':x.k==='decisions'?'✓':x.k==='reports'?'▤':x.k==='finance'?'◈':'＋'}</span><span class="inbox-main"><b>${esc(x.r.title||x.r.code||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.reason)}</small><small>وضعیت: ${esc(x.status)}${x.due?' · موعد: '+esc(x.due):''}</small></span><span class="inbox-side"><i class="pill ${x.priority==='فوری'?'red':x.priority==='بالا'?'gold':'gray'}">${esc(x.priority)}</i><b>${esc(x.action)}</b></span></button>`).join('')}</div>`:`<section class="card"><div class="empty"><b>موردی در صندوق ارجاعات شما نیست.</b>با ثبت ارجاع، درخواست یا کار مرتبط، موارد لازم برای اقدام در این بخش نمایش داده می‌شوند.</div></section>`;
+  return head('صندوق ارجاعات','مواردی که بر اساس مسئولیت، واحد یا نقش حساب نیازمند بررسی و اقدام هستند.')+`<div class="grid">${stat('کل موارد',faNum(items.length),'ارجاع‌ها و کارهای باز','↩')}${stat('اولویت بالا و فوری',faNum(high),'نیازمند توجه بیشتر','!')}${stat('در انتظار اقدام',faNum(items.length),'بر اساس اطلاعات ثبت‌شده','◷')}${stat('حساب فعلی',esc(accountRoleTitle({email:window.BASAAER_USER?.email,role:window.BASAAER_ROLE==='guest'?'viewer':window.BASAAER_ROLE})),'مسئولیت فعال','♙')}</div><section class="card panel"><div class="panelhead"><h2>موارد قابل پیگیری</h2><span class="pill">${faNum(items.length)} مورد</span></div>${content}</section><p class="footnote">این صندوق از رکوردها و ارجاعات موجود سامانه ساخته می‌شود؛ منبع اصلی اطلاعات در بخش مربوطه باقی می‌ماند و برای هر مورد می‌توانید پرونده اصلی را باز کنید.</p>`;
+}
 function notifData(){
   const t=jDayNum(todayJ()),days=+prefs().notifDays||3,it=collectDated().filter(x=>!x.closed);
   const overdue=it.filter(x=>x.n<t||x.st==='معوق').sort((a,b)=>a.n-b.n),soon=it.filter(x=>x.n>=t&&x.n-t<=days&&x.st!=='معوق').sort((a,b)=>a.n-b.n),fin=[];
@@ -3384,16 +3529,19 @@ function notifData(){
   return {t,days,overdue,soon,fin,count:overdue.length+soon.length+fin.length};
 }
 function updateBell(){
-  const b=document.getElementById('bellCount');if(!b)return;const d=notifData();b.textContent=d.count>99?'۹۹+':faNum(d.count);b.style.display=d.count?'':'none';
-  document.getElementById('bellBtn')?.classList.toggle('has',!!d.count);
+  const b=document.getElementById('bellCount');if(!b)return;const d=notifData(),items=inboxItems();
+  const keys=new Set([...items.map(x=>x.k+'|'+x.r.id),...d.overdue.map(x=>x.k+'|'+x.r.id),...d.soon.map(x=>x.k+'|'+x.r.id)]);
+  const count=keys.size+d.fin.length;b.textContent=count>99?'۹۹+':faNum(count);b.style.display=count?'':'none';
+  document.getElementById('bellBtn')?.classList.toggle('has',!!count);updateInboxBadge();
   if(document.getElementById('bellPop')?.classList.contains('show'))renderBell();
 }
 function bellRow(x,t,cls){const d=x.n-t;return `<button class="bell-it" onclick="bellOpen('${x.k}','${x.r.id}')"><i class="${cls}"></i><span><b>${esc(x.r.title||'—')}</b><small>${esc(modules[x.k].title)} · ${fmtJ(x.j)} · ${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</small></span></button>`}
 function renderBell(){
-  const d=notifData(),p=prefs(),el=document.getElementById('bellPop');if(!el)return;
-  const sec=(t,a,cls)=>a.length?`<div class="bell-sec">${t} <em>${faNum(a.length)}</em></div>${a.slice(0,5).map(x=>bellRow(x,d.t,cls)).join('')}${a.length>5?`<button class="bell-more" onclick="bellGo('followup')">و ${faNum(a.length-5)} مورد دیگر…</button>`:''}`:'';
-  el.innerHTML=`<div class="bell-head"><b>اعلان‌ها</b><small>موعدها تا ${faNum(d.days)} روز آینده</small></div><div class="bell-body">${d.count?sec('معوق',d.overdue,'r')+sec('نزدیک به موعد',d.soon,'o')+(d.fin.length?`<div class="bell-sec">امور مالی <em>${faNum(d.fin.length)}</em></div>${d.fin.map(f=>`<button class="bell-it" onclick="bellGo('${f.k}')"><i class="${f.d?'r':'o'}"></i><span><b>${f.t}</b><small>${f.s}</small></span></button>`).join('')}`:''):'<div class="bell-empty"><b>اعلان تازه‌ای نیست</b>موعد معوق یا نزدیکی وجود ندارد.</div>'}</div>
-  <div class="bell-foot"><button class="btn soft" onclick="bellGo('followup')">مرکز پیگیری</button><button class="btn" onclick="bellGo('settings')">تنظیمات اعلان</button></div>`;
+  const d=notifData(),items=inboxItems(),el=document.getElementById('bellPop');if(!el)return;
+  const sec=(t,a,cls)=>a.length?`<div class="bell-sec">${t} <em>${faNum(a.length)}</em></div>${a.slice(0,4).map(x=>bellRow(x,d.t,cls)).join('')}${a.length>4?`<button class="bell-more" onclick="bellGo('followup')">و ${faNum(a.length-4)} مورد دیگر…</button>`:''}`:'';
+  const inboxPreview=items.slice(0,5).map(x=>`<button class="bell-it" onclick="go('${x.k}');setTimeout(()=>detail('${x.k}','${x.r.id}'),0);closeBell()"><i class="${x.priority==='فوری'?'r':x.priority==='بالا'?'o':'g'}"></i><span><b>${esc(x.r.title||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.action)}</small></span></button>`).join('');
+  el.innerHTML=`<div class="bell-head"><b>صندوق ارجاعات و یادآورها</b><small>${faNum(items.length)} مورد قابل پیگیری · موعدها تا ${faNum(d.days)} روز آینده</small></div><div class="bell-body">${items.length?`<div class="bell-sec">ارجاعات و اقدامات <em>${faNum(items.length)}</em></div>${inboxPreview}`:'<div class="bell-empty"><b>ارجاع بازی وجود ندارد</b>موارد نیازمند اقدام در این بخش نمایش داده می‌شوند.</div>'}${sec('موعدهای معوق',d.overdue,'r')}${sec('نزدیک به موعد',d.soon,'o')}${d.fin.length?`<div class="bell-sec">امور مالی <em>${faNum(d.fin.length)}</em></div>${d.fin.map(f=>`<button class="bell-it" onclick="bellGo('${f.k}')"><i class="${f.d?'r':'o'}"></i><span><b>${f.t}</b><small>${f.s}</small></span></button>`).join('')}`:''}</div>
+  <div class="bell-foot"><button class="btn primary" onclick="bellGo('inbox')">ورود به صندوق ارجاعات</button><button class="btn soft" onclick="bellGo('followup')">مرکز پیگیری</button><button class="btn" onclick="bellGo('settings')">تنظیمات</button></div>`;
 }
 function toggleBell(e){e&&e.stopPropagation();const el=document.getElementById('bellPop');if(!el)return;const on=!el.classList.contains('show');if(on)renderBell();el.classList.toggle('show',on);document.getElementById('bellBtn').setAttribute('aria-expanded',on)}
 function closeBell(){document.getElementById('bellPop')?.classList.remove('show')}
@@ -3522,17 +3670,17 @@ function settingsPage(){
 const ACCESS_SECTIONS=[
   ['home','داشبورد'],['meetings','جلسات'],['proposals','پیشنهادها'],['decisions','دفتر مصوبات'],['disputes','اختلافات و ارجاع‌ها'],['reports','گزارش‌های واحدها'],['requests','درخواست‌های بین‌واحدی'],['people','افراد و جایگاه‌ها'],['cases','تغییر مسئولیت‌ها'],['guidance','گزارش به راهبری'],['evaluation','ارزیابی عملکرد'],['archive','بایگانی اسناد'],['structure','اسناد ساختاری'],['finance','امور مالی'],['incidents','رخدادها و تصمیم فوری'],['tasks','کارها و پیگیری‌ها'],['calendar','تقویم و موعدها'],['followup','مرکز پیگیری'],['units','واحدها'],['analytics','گزارش تحلیلی'],['workflow','گردش کار'],['ref','مرجع سریع سند'],['settings','تنظیمات و پشتیبان'],['conflicts','تعارض‌های ذخیره'],['trash','سطل زباله'],['audit','تاریخچه تغییرات']
 ];
-let ACCESS_USERS=[],ACCESS_ROWS=[],ACCESS_SELECTED='',ACCESS_FORM={role:'viewer',display_name:'',is_active:true},ACCESS_DRAFT={};
+let ACCESS_USERS=[],ACCESS_ROWS=[],ACCESS_SELECTED='',ACCESS_FORM={role:'viewer',display_name:'',is_active:true,avatar_path:null},ACCESS_DRAFT={};
 function accessPage(){return head('مدیریت دسترسی کاربران','کنترل مستقل مشاهده، ثبت و ویرایش، حذف و فعال‌بودن هر حساب')+`<div id="accessManager" class="card panel"><div class="empty">در حال بارگذاری حساب‌ها و مجوزها…</div></div>`}
 async function loadAccessAdmin(){
   if(!requireSuperAdmin())return;
   const host=document.getElementById('accessManager');if(!host)return;
   try{
-    const [u,p]=await Promise.all([sb.from('basaeer_profiles').select('user_id,email,role,display_name,is_active,created_at').order('created_at'),sb.from('basaeer_permissions').select('user_id,section,can_view,can_write,can_delete')]);
+    const [u,p]=await Promise.all([sb.from('basaeer_profiles').select('user_id,email,role,display_name,is_active,avatar_path,created_at').order('created_at'),sb.from('basaeer_permissions').select('user_id,section,can_view,can_write,can_delete')]);
     if(u.error)throw u.error;if(p.error)throw p.error;
     ACCESS_USERS=u.data||[];ACCESS_ROWS=p.data||[];
     if(!ACCESS_SELECTED||!ACCESS_USERS.some(x=>x.user_id===ACCESS_SELECTED))ACCESS_SELECTED=ACCESS_USERS.find(x=>x.user_id!==window.BASAAER_USER.id)?.user_id||ACCESS_USERS[0]?.user_id||'';
-    const selected=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);ACCESS_FORM=selected?{role:selected.role,display_name:selected.display_name||'',is_active:selected.is_active!==false}:{role:'viewer',display_name:'',is_active:true};
+    const selected=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);ACCESS_FORM=selected?{role:selected.role,display_name:selected.display_name||'',is_active:selected.is_active!==false,avatar_path:selected.avatar_path||null}:{role:'viewer',display_name:'',is_active:true,avatar_path:null};
     renderAccessAdmin();
   }catch(e){host.innerHTML=`<div class="notice warn">بارگذاری مدیریت دسترسی ناموفق بود: ${esc(e.message||'خطای ارتباط')}</div>`}
 }
@@ -3557,39 +3705,101 @@ function accessToggle(section,action,value){
   renderAccessAdmin();
 }
 function accessProfileChange(key,value){ACCESS_FORM[key]=key==='is_active'?!!value:value;if(key==='role'){ACCESS_DRAFT={};renderAccessAdmin()}}
+function accountRoleTitle(u){
+  const e=String(u?.email||'').toLowerCase();
+  return ({'sobhanbahrololmi@gmail.com':'مدیر سامانه','secretary@basaeer.ir':'دبیر','sports@basaeer.ir':'مدیر بخش ورزشی','culture@basaeer.ir':'مدیر بخش فرهنگی','finance@basaeer.ir':'مدیر بخش مالی','mehman@basaeer.ir':'راهبری'}[e]||({admin:'دسترسی کامل',viewer:'راهبری / مشاهده',manager:'مدیر واحد',finance:'مدیر بخش مالی'}[u?.role]||u?.role||'کاربر'));
+}
 function renderAccessAdmin(){
   const host=document.getElementById('accessManager');if(!host)return;
   const user=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!user){host.innerHTML='<div class="empty">حسابی برای مدیریت پیدا نشد.</div>';return}
-  const roleLabels={admin:'دسترسی کامل',viewer:'مهمان / مشاهده',manager:'مدیر واحد',finance:'مدیر مالی'};
+  const isGuidanceAccount=String(user.email||'').toLowerCase()==='mehman@basaeer.ir';
+  const isSelf=user.user_id===window.BASAAER_USER?.id;
+  const roleLabels={admin:'دسترسی کامل',viewer:'راهبری / مشاهده',manager:'مدیر واحد',finance:'مدیر بخش مالی'};
   host.innerHTML=`<div class="access-head"><div><span class="eyebrow">حساب‌های ثبت‌شده</span><h2>انتخاب حساب</h2></div><span class="pill ${user.is_active===false?'red':'green'}">${user.is_active===false?'غیرفعال':'فعال'}</span></div>
-  <div class="access-user-list">${ACCESS_USERS.map(u=>`<button type="button" class="access-user ${u.user_id===ACCESS_SELECTED?'active':''}" onclick="selectAccessUser('${u.user_id}')"><b>${esc(u.display_name||u.email||'کاربر')}</b><small>${esc(u.email||'بدون ایمیل')} · ${roleLabels[u.role]||u.role}${u.is_active===false?' · غیرفعال':''}</small></button>`).join('')}</div>
-  <div class="access-profile-grid"><label>نام نمایشی<input id="accessDisplayName" value="${esc(ACCESS_FORM.display_name)}" onchange="accessProfileChange('display_name',this.value)"></label><label>نقش پایه<select id="accessRole" onchange="accessProfileChange('role',this.value)"><option value="viewer" ${ACCESS_FORM.role==='viewer'?'selected':''}>مهمان / مشاهده</option><option value="manager" ${ACCESS_FORM.role==='manager'?'selected':''}>مدیر واحد</option><option value="finance" ${ACCESS_FORM.role==='finance'?'selected':''}>مدیر مالی</option><option value="admin" ${ACCESS_FORM.role==='admin'?'selected':''}>دسترسی کامل</option></select></label><label class="access-active"><input type="checkbox" ${ACCESS_FORM.is_active?'checked':''} onchange="accessProfileChange('is_active',this.checked)"> حساب فعال باشد</label></div>
+  <div class="access-user-list">${ACCESS_USERS.map(u=>`<button type="button" class="access-user ${u.user_id===ACCESS_SELECTED?'active':''}" onclick="selectAccessUser('${u.user_id}')"><b>${esc(String(u.email||'').toLowerCase()==='mehman@basaeer.ir'?'راهبری':(u.display_name||u.email||'کاربر'))}</b><small>${esc(u.email||'بدون ایمیل')} · ${esc(accountRoleTitle(u))}${u.is_active===false?' · غیرفعال':''}</small></button>`).join('')}</div>
+  <div class="access-profile-grid"><label>نام نمایشی<input id="accessDisplayName" value="${esc(isGuidanceAccount?'راهبری':ACCESS_FORM.display_name)}" ${isGuidanceAccount?'disabled':''} onchange="accessProfileChange('display_name',this.value)"></label><label>نقش پایه<select id="accessRole" onchange="accessProfileChange('role',this.value)" ${isGuidanceAccount||isSelf?'disabled':''}>${isGuidanceAccount?`<option value="manager" selected>راهبری (نقش ذخیره‌شده حفظ می‌شود)</option>`:`<option value="viewer" ${ACCESS_FORM.role==='viewer'?'selected':''}>راهبری / مشاهده</option><option value="manager" ${ACCESS_FORM.role==='manager'?'selected':''}>مدیر واحد</option><option value="finance" ${ACCESS_FORM.role==='finance'?'selected':''}>مدیر مالی</option><option value="admin" ${ACCESS_FORM.role==='admin'?'selected':''}>دسترسی کامل</option>`}</select>${isGuidanceAccount?'<small>ایمیل، رمز و نقش ذخیره‌شده این حساب تغییر نمی‌کند.</small>':''}</label><label class="access-active"><input type="checkbox" ${ACCESS_FORM.is_active?'checked':''} ${isSelf||isGuidanceAccount?'disabled':''} onchange="accessProfileChange('is_active',this.checked)"> حساب فعال باشد</label></div>
+  <div class="access-avatar-row"><div class="access-avatar-preview"><img id="accessAvatarPreview" alt="تصویر حساب" hidden><span id="accessAvatarFallback">ب</span></div><div class="access-avatar-controls"><b>تصویر حساب کاربری</b><small>تصویر در فضای ابری ذخیره می‌شود و برای کاربران سامانه قابل مشاهده است. فرمت JPG، PNG یا WebP · حداکثر ۲ مگابایت</small><input id="accessAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadAccessAvatar(this.files&&this.files[0])"><div class="actions"><button type="button" class="mini soft" onclick="removeAccessAvatar()" ${user.avatar_path?'':'disabled'}>حذف تصویر</button></div></div></div>
   <div class="access-section-title"><h2>مجوزهای بخش‌ها</h2><p>ثبت و ویرایش یک سطح مشترک است؛ حذف جداگانه کنترل می‌شود.</p></div>
-  <div class="tblbox access-table-wrap"><table class="tbl access-table"><thead><tr><th>بخش</th><th>مشاهده</th><th>ثبت و ویرایش</th><th>حذف</th></tr></thead><tbody>${ACCESS_SECTIONS.map(([k,label])=>`<tr><td><b>${label}</b></td>${['view','write','delete'].map(a=>`<td><input type="checkbox" aria-label="${label} ${a}" ${accessCurrentValue(k,a)?'checked':''} onchange="accessToggle('${k}','${a}',this.checked)"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <div class="actions access-actions"><button class="btn" onclick="resetAccessDefaults()">بازگشت به پیش‌فرض نقش</button><button id="saveAccessBtn" class="btn primary" onclick="saveAccessChanges()">ذخیره تغییرات دسترسی</button></div>
-  <p class="footnote">حساب اصلی مدیر سامانه از محدودیت‌های این جدول مستثناست. حساب دبیر به‌صورت پیش‌فرض دسترسی کامل دارد و در صورت نیاز می‌توانید دسترسی بخش‌هایش را جداگانه محدود کنید. غیرفعال‌کردن حساب، دسترسی دیتابیس آن را نیز مسدود می‌کند.</p>`;
+  <div class="tblbox access-table-wrap"><table class="tbl access-table"><thead><tr><th>بخش</th><th>مشاهده</th><th>ثبت و ویرایش</th><th>حذف</th></tr></thead><tbody>${ACCESS_SECTIONS.map(([k,label])=>`<tr><td><b>${label}</b></td>${['view','write','delete'].map(a=>`<td><input type="checkbox" aria-label="${label} ${a}" ${accessCurrentValue(k,a)?'checked':''} ${isSelf||isGuidanceAccount?'disabled':''} onchange="accessToggle('${k}','${a}',this.checked)"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="actions access-actions"><button class="btn" onclick="resetAccessDefaults()" ${isSelf||isGuidanceAccount?'disabled':''}>بازگشت به پیش‌فرض نقش</button><button id="saveAccessBtn" class="btn primary" onclick="saveAccessChanges()" ${isGuidanceAccount?'disabled':''}>${isSelf?'ذخیره نام نمایشی':'ذخیره تغییرات دسترسی'}</button></div>
+  <p class="footnote">حساب اصلی مدیر سامانه از محدودیت‌های این جدول مستثناست. نام نمایشی حساب مدیر اصلی نیز از همین صفحه قابل تغییر است؛ نقش و دسترسی حساب خودتان از این بخش قابل تغییر نیست.</p>`;
+  refreshAccessAvatarPreview();
 }
-function selectAccessUser(id){ACCESS_SELECTED=id;ACCESS_DRAFT={};const u=ACCESS_USERS.find(x=>x.user_id===id);ACCESS_FORM=u?{role:u.role,display_name:u.display_name||'',is_active:u.is_active!==false}:{role:'viewer',display_name:'',is_active:true};renderAccessAdmin()}
+async function refreshAccessAvatarPreview(){
+  const user=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED),img=document.getElementById('accessAvatarPreview'),fallback=document.getElementById('accessAvatarFallback');
+  if(!img||!fallback)return;
+  if(!user?.avatar_path){img.hidden=true;img.removeAttribute('src');fallback.hidden=false;return}
+  try{const {data,error}=await sb.storage.from('basaeer-files').createSignedUrl(user.avatar_path,600);if(error||!data?.signedUrl)throw error||new Error('تصویر در دسترس نیست');img.src=data.signedUrl;img.hidden=false;fallback.hidden=true}catch(e){img.hidden=true;fallback.hidden=false}
+}
+async function uploadAccessAvatar(file){
+  if(!requireSuperAdmin()||!file)return;
+  const user=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!user)return;
+  const allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  if(!allowed[file.type]){toast('فقط تصویر JPG، PNG یا WebP قابل قبول است.');return}
+  if(file.size>2*1024*1024){toast('حجم تصویر باید حداکثر ۲ مگابایت باشد.');return}
+  const input=document.getElementById('accessAvatarFile');if(input)input.disabled=true;
+  const oldPath=user.avatar_path||null;
+  const path=`avatars/${user.user_id}/${Date.now()}-${uid()}.${allowed[file.type]}`;
+  try{
+    const {error:upErr}=await sb.storage.from('basaeer-files').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;
+    const {error:profileErr}=await sb.from('basaeer_profiles').update({avatar_path:path}).eq('user_id',user.user_id);if(profileErr){await sb.storage.from('basaeer-files').remove([path]);throw profileErr}
+    user.avatar_path=path;ACCESS_FORM.avatar_path=path;
+    if(oldPath&&oldPath.startsWith(`avatars/${user.user_id}/`))await sb.storage.from('basaeer-files').remove([oldPath]);
+    const at=new Date();const entry={at:at.toLocaleString('fa-IR'),atIso:at.toISOString(),action:'تغییر تصویر حساب',kind:'access',title:user.display_name||user.email,id:user.user_id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه',changes:[{f:'تصویر حساب',from:oldPath?'تصویر قبلی':'بدون تصویر',to:'تصویر جدید'}]};
+    const {error:aErr}=await sb.from('basaeer_audit').insert({data:entry,actor:window.BASAAER_USER.id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه'});if(aErr)console.warn('Avatar audit failed',aErr);
+    if(user.user_id===window.BASAAER_USER.id){window.BASAAER_AVATAR_PATH=path;await window.BASAAER_REFRESH_AVATAR?.(path)}
+    toast('تصویر حساب ذخیره شد.');await refreshAccessAvatarPreview();
+    if(input)input.value='';
+  }catch(e){toast('بارگذاری تصویر ناموفق بود: '+(e.message||'خطای ارتباط'))}
+  finally{if(input)input.disabled=false}
+}
+async function removeAccessAvatar(){
+  if(!requireSuperAdmin())return;
+  const user=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!user?.avatar_path)return;
+  if(!(await uiConfirm({tone:'warn',title:'حذف تصویر حساب',message:'تصویر این حساب حذف شود و لوگوی بصائر جایگزین آن شود؟',okText:'حذف تصویر'})))return;
+  const oldPath=user.avatar_path;
+  try{
+    const {error}=await sb.from('basaeer_profiles').update({avatar_path:null}).eq('user_id',user.user_id);if(error)throw error;
+    if(oldPath.startsWith(`avatars/${user.user_id}/`)){const rm=await sb.storage.from('basaeer-files').remove([oldPath]);if(rm.error)console.warn('Old avatar cleanup failed',rm.error)}
+    user.avatar_path=null;ACCESS_FORM.avatar_path=null;
+    const at=new Date();const entry={at:at.toLocaleString('fa-IR'),atIso:at.toISOString(),action:'حذف تصویر حساب',kind:'access',title:user.display_name||user.email,id:user.user_id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه',changes:[{f:'تصویر حساب',from:'تصویر قبلی',to:'لوگوی بصائر'}]};
+    const {error:aErr}=await sb.from('basaeer_audit').insert({data:entry,actor:window.BASAAER_USER.id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه'});if(aErr)console.warn('Avatar audit failed',aErr);
+    if(user.user_id===window.BASAAER_USER.id){window.BASAAER_AVATAR_PATH=null;await window.BASAAER_REFRESH_AVATAR?.(null)}
+    toast('تصویر حساب حذف شد.');await refreshAccessAvatarPreview();renderAccessAdmin();
+  }catch(e){toast('حذف تصویر ناموفق بود: '+(e.message||'خطای ارتباط'))}
+}
+
+function selectAccessUser(id){ACCESS_SELECTED=id;ACCESS_DRAFT={};const u=ACCESS_USERS.find(x=>x.user_id===id);ACCESS_FORM=u?{role:u.role,display_name:u.display_name||'',is_active:u.is_active!==false,avatar_path:u.avatar_path||null}:{role:'viewer',display_name:'',is_active:true,avatar_path:null};renderAccessAdmin()}
 async function saveAccessChanges(){
   if(!requireSuperAdmin())return;
   const u=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!u)return;
-  if(u.user_id===window.BASAAER_USER.id){toast('برای جلوگیری از قفل‌شدن حساب اصلی، تغییر نقش و دسترسی حساب خودتان از این صفحه مجاز نیست.');return}
+  const isSelf=u.user_id===window.BASAAER_USER.id;
+  if(String(u.email||'').toLowerCase()==='mehman@basaeer.ir'){toast('عنوان راهبری فقط نمایشی است؛ اطلاعات و نقش ذخیره‌شده این حساب حفظ می‌شود.');return}
+  const isGuidanceAccount=String(u.email||'').toLowerCase()==='mehman@basaeer.ir';
+  const cleanName=String(ACCESS_FORM.display_name||'').trim();
+  if(!cleanName){toast('نام نمایشی نمی‌تواند خالی باشد.');return}
+  if(isSelf&&(ACCESS_FORM.role!==u.role||ACCESS_FORM.is_active!== (u.is_active!==false))){toast('برای حساب مدیر اصلی فقط تغییر نام نمایشی مجاز است.');return}
+  if(isGuidanceAccount&&(ACCESS_FORM.role!==u.role||ACCESS_FORM.is_active!== (u.is_active!==false))){toast('نقش، وضعیت، ایمیل و رمز حساب راهبری در این عملیات تغییر نمی‌کند.');return}
   const saveBtn=document.getElementById('saveAccessBtn');
   if(saveBtn?.classList.contains('btn-loading'))return;
   const originalLabel=saveBtn?.textContent||'ذخیره تغییرات دسترسی';
-  if(saveBtn){saveBtn.disabled=true;saveBtn.classList.add('btn-loading');saveBtn.textContent='در حال ذخیره دسترسی…';saveBtn.setAttribute('aria-busy','true')}
+  if(saveBtn){saveBtn.disabled=true;saveBtn.classList.add('btn-loading');saveBtn.textContent='در حال ذخیره…';saveBtn.setAttribute('aria-busy','true')}
   try{
-    const {error:pe}=await sb.from('basaeer_profiles').update({role:ACCESS_FORM.role,display_name:ACCESS_FORM.display_name,is_active:ACCESS_FORM.is_active}).eq('user_id',u.user_id);if(pe)throw pe;
-    const rows=ACCESS_SECTIONS.map(([section])=>{const v=ACCESS_DRAFT[section]||{can_view:accessCurrentValue(section,'view'),can_write:accessCurrentValue(section,'write'),can_delete:accessCurrentValue(section,'delete')};return{user_id:u.user_id,section:window.permKey(section),can_view:!!v.can_view,can_write:!!v.can_write,can_delete:!!v.can_delete,updated_at:new Date().toISOString(),updated_by:window.BASAAER_USER.id}});
-    const {error:ue}=await sb.from('basaeer_permissions').upsert(rows,{onConflict:'user_id,section'});if(ue)throw ue;
-    const entry={at:new Date().toLocaleString('fa-IR'),action:'به‌روزرسانی دسترسی حساب',kind:'access',title:u.email||u.display_name||'حساب کاربری',id:u.user_id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه'};
+    const profilePatch=isSelf?{display_name:cleanName}:{role:ACCESS_FORM.role,display_name:cleanName,is_active:ACCESS_FORM.is_active};
+    const {error:pe}=await sb.from('basaeer_profiles').update(profilePatch).eq('user_id',u.user_id);if(pe)throw pe;
+    if(!isSelf){
+      const rows=ACCESS_SECTIONS.map(([section])=>{const v=ACCESS_DRAFT[section]||{can_view:accessCurrentValue(section,'view'),can_write:accessCurrentValue(section,'write'),can_delete:accessCurrentValue(section,'delete')};return{user_id:u.user_id,section:window.permKey(section),can_view:!!v.can_view,can_write:!!v.can_write,can_delete:!!v.can_delete,updated_at:new Date().toISOString(),updated_by:window.BASAAER_USER.id}});
+      const {error:ue}=await sb.from('basaeer_permissions').upsert(rows,{onConflict:'user_id,section'});if(ue)throw ue;
+    }
+    const at=new Date();const entry={at:at.toLocaleString('fa-IR'),atIso:at.toISOString(),action:isSelf?'تغییر نام نمایشی حساب':'به‌روزرسانی مشخصات و دسترسی حساب',kind:'access',title:cleanName,id:u.user_id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه',changes:[{f:'نام نمایشی',from:u.display_name||'—',to:cleanName}]};
     const {error:ae}=await sb.from('basaeer_audit').insert({data:entry,actor:window.BASAAER_USER.id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه'});if(ae)throw ae;
-    ACCESS_DRAFT={};toast('سطح دسترسی حساب ذخیره شد.');await loadAccessAdmin();
-  }catch(e){toast('ذخیره دسترسی ناموفق بود: '+(e.message||'خطای ارتباط'))}
-  finally{
-    if(saveBtn){saveBtn.disabled=false;saveBtn.classList.remove('btn-loading');saveBtn.removeAttribute('aria-busy');saveBtn.textContent=originalLabel}
-  }
+    u.display_name=cleanName;ACCESS_FORM.display_name=cleanName;
+    if(isSelf){window.BASAAER_DISPLAY_NAME=cleanName;const n=document.getElementById('sidebarAccountName');if(n)n.textContent=cleanName}
+    ACCESS_DRAFT={};toast(isSelf?'نام نمایشی مدیر سامانه تغییر کرد.':'مشخصات و دسترسی حساب ذخیره شد.');await loadAccessAdmin();
+  }catch(e){toast('ذخیره مشخصات ناموفق بود: '+(e.message||'خطای ارتباط'))}
+  finally{if(saveBtn){saveBtn.disabled=false;saveBtn.classList.remove('btn-loading');saveBtn.removeAttribute('aria-busy');saveBtn.textContent=originalLabel}}
 }
+
 async function resetAccessDefaults(){
   if(!requireSuperAdmin())return;const u=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!u||u.user_id===window.BASAAER_USER.id)return;
   if(!(await uiConfirm({tone:'warn',title:'بازنشانی مجوزهای حساب',message:'تمام مجوزهای اختصاصی این حساب حذف و پیش‌فرض نقش آن اعمال شود؟',okText:'بازنشانی مجوزها'})))return;
@@ -3656,7 +3866,7 @@ async function resetDB(){
   go('home');
 }
 
-const labels={financeall:'همه تراکنش‌های مالی',financevoid:'اسناد مالی باطل‌شده',home:'داشبورد',access:'مدیریت دسترسی کاربران',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل زباله',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
+const labels={financeall:'همه تراکنش‌های مالی',financevoid:'اسناد مالی باطل‌شده',home:'داشبورد',access:'مدیریت دسترسی کاربران',inbox:'صندوق ارجاعات',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل زباله',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
 
 function openMenu(){
   $('#side').classList.add('open');
@@ -3686,7 +3896,7 @@ function limitedHome(){
    هر بخش یک مسیر Hash دارد؛ بدون بارگذاری مجدد صفحه و بدون نیاز به تنظیم سرور. */
 function routeKeyFromUrl(){
   const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''));
-  const valid=new Set(['financeall','financevoid','home','units','settings','access','audit','followup','conflicts','trash','calendar','finance','ref','analytics','workflow',...Object.keys(modules)]);
+  const valid=new Set(['financeall','financevoid','home','units','settings','access','audit','inbox','followup','conflicts','trash','calendar','finance','ref','analytics','workflow',...Object.keys(modules)]);
   return valid.has(raw)?raw:'home';
 }
 function syncRouteFromUrl(){
@@ -3758,7 +3968,8 @@ function go(k,routeOptions={}){
     k==='access'?accessPage():
     k==='audit'?auditPage():
     k==='followup'?followupPage():
-    k==='conflicts'?conflictsPage():
+     k==='inbox'?inboxPage():
+     k==='conflicts'?conflictsPage():
     k==='trash'?trashPage():
     k==='calendar'?calendarPage():
     k==='financeall'?financeAllPage():
@@ -3773,6 +3984,7 @@ function go(k,routeOptions={}){
   view.classList.remove('view-anim');
   view.innerHTML=html;
   if(k==='access') loadAccessAdmin();
+  if(k==='inbox') updateInboxBadge();
   if(k==='finance') fitFinanceStats();
   void view.offsetWidth;
   view.classList.add('view-anim');
@@ -4294,6 +4506,8 @@ function trashPage(){
 function trashRestore(k,id){if(!requireWrite(k))return;const r=rawRecords(k).find(x=>x.id===id);if(!r)return;delete r.deletedAt;delete r.deletedBy;r.updatedAt=Date.now();save('بازیابی از سطل زباله',k,r);toast('رکورد بازیابی شد');go('trash')}
 async function trashPurge(k,id){
   if(!requireDelete(k))return;
+  const blockers=recordReferenceBlockers(k,id);
+  if(blockers.length){toast('حذف دائمی ممکن نیست؛ این رکورد هنوز در '+blockers.join('، ')+' استفاده شده است.');return}
   if(!(await uiConfirm({tone:'danger',icon:'✕',title:'حذف دائمی رکورد',sub:'این کار قابل بازگشت نیست',message:'این رکورد و پیوست‌هایش برای همیشه حذف می‌شود.',check:'می‌دانم که پس از حذف، رکورد بازیابی نمی‌شود.',okText:'حذف دائمی',cancelText:'انصراف',focusCancel:true})))return;
   const r=rawRecords(k).find(x=>x.id===id);if(!r)return;
   await withBusy('در حال حذف دائمی…',async()=>{
