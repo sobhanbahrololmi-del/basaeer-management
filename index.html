@@ -1132,6 +1132,23 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 @media(max-width:680px){.finance-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:520px){.finance-stats .stat{padding:13px;min-height:112px}.finance-stats .stat strong{font-size:20px}.finance-overview{gap:16px;margin-top:20px}}
 </style>
+
+<style id="basaeer-mobile-search-polish">
+#mobileSearchLauncher{display:none;position:fixed;z-index:190;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:50px;height:50px;border:1px solid rgb(var(--a1)/.35);border-radius:17px;background:var(--modal-bg);color:var(--ink);box-shadow:0 10px 30px rgb(0 0 0/.22);font-size:22px;align-items:center;justify-content:center}
+#mobileSearchLauncher:active{transform:scale(.96)}
+@media(max-width:640px){
+  #mobileSearchLauncher{display:flex}
+  #cmdk{align-items:flex-end;padding:0;background:rgba(0,0,0,.52)}
+  #cmdk .box{width:100%;max-height:min(82dvh,760px);border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom);border-bottom:0}
+  #cmdk input{padding:17px 16px;font-size:16px}
+  #cmdk .res{max-height:65dvh}
+  #cmdk .res button{padding:13px 16px;min-height:48px}
+}
+.account-dialog{background:var(--overlay,rgba(0,0,0,.58));backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.account-dialog-card{background:var(--modal-bg,var(--panel));color:var(--ink,var(--text));border-color:var(--line);box-shadow:0 24px 70px rgb(0 0 0/.32)}
+@media(max-width:640px){.account-dialog{align-items:flex-end;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}.account-dialog-card{width:100%;max-height:92dvh;border-radius:20px 20px 14px 14px;padding:20px 16px}}
+</style>
+
 </head>
 <body class="auth-locked">
 <div id="loginGate">
@@ -3311,7 +3328,8 @@ function xSheet(rows,widths){
     if(v&&v.b)return `<c r="${ref}" s="3" t="inlineStr"><is><t xml:space="preserve">${xEsc(v.b)}</t></is></c>`;
     if(v&&v.nb)return `<c r="${ref}" s="4"><v>${v.nb}</v></c>`;
     return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`}).join('')}</row>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData></worksheet>`;
+  const lastCol=xCol(Math.max(0,widths.length-1)),lastRow=Math.max(1,rows.length);
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData><autoFilter ref="A1:${lastCol}${lastRow}"/></worksheet>`;
 }
 function makeXlsx(sheets){
   const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -3326,16 +3344,28 @@ function makeXlsx(sheets){
   return zipStore(files);
 }
 function financeExportXlsx(){
-  const rows=finAllRows();if(!rows.length){toast('تراکنشی برای خروجی وجود ندارد');return}
-  const decs=records('decisions'),head1=['ردیف','کد سند','شرح','نوع','تاریخ','مبلغ (تومان)','معادل ریال','واحد / دسته','طرف حساب','روش پرداخت / دریافت','شماره پیگیری','فاکتور / رسید','مصوبه مرتبط','وضعیت','توضیحات'];
+  const rows=finAllRows(),all=records('finance'),decs=records('decisions');
+  const paid=rows.filter(r=>!finIsReceipt(r)).reduce((n,r)=>n+finMoney(r),0),rec=rows.filter(finIsReceipt).reduce((n,r)=>n+finMoney(r),0),net=rec-paid;
+  const active=all.filter(r=>!r.voided),vo=all.filter(r=>r.voided).sort((a,b)=>(b.voidedTs||0)-(a.voidedTs||0));
+  const fmtDate=new Date().toLocaleString('fa-IR');
+  const filterText=[FIN_ALL.q?`جست‌وجو: ${FIN_ALL.q}`:'بدون جست‌وجو',FIN_ALL.dir?`نوع: ${FIN_ALL.dir}`:'همه انواع',FIN_ALL.unit?`واحد: ${FIN_ALL.unit}`:'همه واحدها',`مرتب‌سازی: ${{new:'جدیدترین',old:'قدیمی‌ترین',high:'بیشترین مبلغ',low:'کمترین مبلغ'}[FIN_ALL.sort]||FIN_ALL.sort}`].join(' | ');
+  const summary=[['گزارش جامع امور مالی','مقدار'],['تاریخ تهیه',fmtDate],['مبنای گزارش','تومان (معادل ریال نیز درج شده است)'],['فیلتر خروجی',filterText],['تعداد تراکنش‌های خروجی',rows.length],['تعداد کل اسناد فعال',active.length],['تعداد اسناد باطل‌شده',vo.length],['جمع پرداخت‌ها (تومان)',paid],['جمع پرداخت‌ها (ریال)',paid*10],['جمع دریافت‌ها (تومان)',rec],['جمع دریافت‌ها (ریال)',rec*10],['مانده دریافت منهای پرداخت (تومان)',net],['مانده دریافت منهای پرداخت (ریال)',net*10],['توضیح','برگه تراکنش‌ها مطابق فیلترهای فعال صفحه تهیه شده است.']];
+  const head=['ردیف','کد سند','شرح','نوع','تاریخ','مبلغ (تومان)','معادل ریال','واحد / دسته','طرف حساب','روش پرداخت / دریافت','شماره پیگیری','فاکتور / رسید','مصوبه مرتبط','وضعیت','توضیحات'];
   const line=(r,i)=>{const n=finMoney(r),d=decs.find(x=>x.id===r.linkedDecisionId),rc=finIsReceipt(r);return [i+1,r.code||'',r.title||'',finKind(r),r.date||'',n,n*10,r.unit||r.category||'',(rc?(r.source||r.counterparty):(r.payee||r.counterparty))||'',(rc?(r.receiveMethod||r.paymentMethod):r.paymentMethod)||'',r.trackingNo||'',(rc?(r.receiptNo||r.invoice):r.invoice)||'',d?(d.code||d.title||''):'',r.status||'',r.purpose||'']};
-  const paid=rows.filter(r=>!finIsReceipt(r)).reduce((n,r)=>n+finMoney(r),0),rec=rows.filter(finIsReceipt).reduce((n,r)=>n+finMoney(r),0);
-  const s1=[head1,...rows.map(line),[],['','','',{b:'جمع پرداخت'},'',{nb:paid},{nb:paid*10}],['','','',{b:'جمع دریافت'},'',{nb:rec},{nb:rec*10}],['','','',{b:'مانده (دریافت − پرداخت)'},'',{nb:rec-paid},{nb:(rec-paid)*10}]];
-  const sheets=[{name:'تراکنش‌ها',rows:s1,widths:[6,14,30,10,13,16,18,18,22,18,16,16,18,16,34]}];
-  const vo=records('finance').filter(r=>r.voided).sort((a,b)=>(b.voidedTs||0)-(a.voidedTs||0));
-  if(vo.length)sheets.push({name:'باطل‌شده‌ها',rows:[['ردیف','کد سند','شرح','نوع','تاریخ','مبلغ (تومان)','دلیل ابطال','تاریخ ابطال','ابطال‌کننده'],...vo.map((r,i)=>[i+1,r.code||'',r.title||'',finKind(r),r.date||'',finMoney(r),r.voidReason||'',r.voidedAt||'',r.voidedBy||''])],widths:[6,14,30,10,13,16,40,22,16]});
-  download(makeXlsx(sheets),'basaeer-finance-'+new Date().toISOString().slice(0,10)+'.xlsx');
-  toast(`خروجی اکسل آماده شد (${faNum(rows.length)} تراکنش${FIN_ALL.q||FIN_ALL.dir||FIN_ALL.unit?' با فیلتر فعلی':''})`);
+  const byUnit={};rows.forEach(r=>{const k=r.unit||r.category||'بدون واحد/دسته';(byUnit[k]??={paid:0,received:0,count:0}).count++;byUnit[k][finIsReceipt(r)?'received':'paid']+=finMoney(r)});
+  const unitRows=[['واحد / دسته','تعداد تراکنش','پرداخت (تومان)','پرداخت (ریال)','دریافت (تومان)','دریافت (ریال)','خالص (تومان)','خالص (ریال)'],...Object.entries(byUnit).sort((a,b)=>a[0].localeCompare(b[0],'fa')).map(([k,v])=>[k,v.count,v.paid,v.paid*10,v.received,v.received*10,v.received-v.paid,(v.received-v.paid)*10])];
+  const byMonth={};rows.forEach(r=>{const d=parseDate(r.date);const k=d?`${d.y}/${String(d.m).padStart(2,'0')}`:'تاریخ نامشخص';(byMonth[k]??={paid:0,received:0,count:0}).count++;byMonth[k][finIsReceipt(r)?'received':'paid']+=finMoney(r)});
+  const monthRows=[['ماه شمسی','تعداد تراکنش','پرداخت (تومان)','دریافت (تومان)','خالص (تومان)','پرداخت (ریال)','دریافت (ریال)','خالص (ریال)'],...Object.entries(byMonth).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>[k,v.count,v.paid,v.received,v.received-v.paid,v.paid*10,v.received*10,(v.received-v.paid)*10])];
+  const voidRows=[['ردیف','کد سند','شرح','نوع','تاریخ ثبت','مبلغ (تومان)','معادل ریال','دلیل ابطال','تاریخ ابطال','ابطال‌کننده'],...vo.map((r,i)=>[i+1,r.code||'',r.title||'',finKind(r),r.date||'',finMoney(r),finMoney(r)*10,r.voidReason||'',r.voidedAt||'',r.voidedBy||''])];
+  const sheets=[
+    {name:'خلاصه مدیریتی',rows:summary,widths:[36,64]},
+    {name:'تراکنش‌ها',rows:[head,...rows.map(line),[],['','','',{b:'جمع پرداخت'},'',{nb:paid},{nb:paid*10}],['','','',{b:'جمع دریافت'},'',{nb:rec},{nb:rec*10}],['','','',{b:'مانده (دریافت − پرداخت)'},'',{nb:net},{nb:net*10}]],widths:[6,14,30,10,13,18,18,20,22,20,16,18,22,16,36]},
+    {name:'تفکیک واحد',rows:unitRows,widths:[26,14,20,20,20,20,20,20]},
+    {name:'روند ماهانه',rows:monthRows,widths:[18,14,20,20,20,20,20,20]}
+  ];
+  if(vo.length)sheets.push({name:'باطل‌شده‌ها',rows:voidRows,widths:[6,14,30,10,14,18,18,40,22,18]});
+  download(makeXlsx(sheets),'basaeer-finance-report-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast(`گزارش جامع اکسل آماده شد؛ ${faNum(rows.length)} تراکنش فعال و ${faNum(vo.length)} سند باطل‌شده`);
 }
 
 /* ===== تنظیمات اعلان و پشتیبان ===== */
@@ -3379,9 +3409,13 @@ async function enableBrowserNotif(){
 }
 function maybeBrowserNotify(force){
   const p=prefs();if(!p.browserNotif||!('Notification' in window)||Notification.permission!=='granted')return;
-  const day=new Date().toISOString().slice(0,10);if(!force&&p.lastNotifDay===day)return;
-  const d=notifData();if(!d.count&&!force)return;setPref('lastNotifDay',day);
-  try{new Notification('سامانه شورای بصائر',{body:d.count?`${faNum(d.overdue.length)} مورد معوق، ${faNum(d.soon.length)} مورد نزدیک به موعد${d.fin.length?'، '+faNum(d.fin.length)+' هشدار مالی':''}`:'اعلان آزمایشی: همه‌چیز مرتب است.',icon:PRINT_LOGO||undefined})}catch(e){}
+  const day=new Date().toLocaleDateString('en-CA');
+  const account=String(window.BASAAER_USER?.id||window.BASAAER_ROLE||'default').replace(/[^a-zA-Z0-9_-]/g,'_');
+  const key=`basaeer_notif_${account}_${day}`;
+  try{if(localStorage.getItem(key)==='1'||p.lastNotifDay===day)return}catch(e){if(p.lastNotifDay===day)return}
+  const d=notifData();if(!d.count&&!force)return;
+  try{localStorage.setItem(key,'1');setPref('lastNotifDay',day)}catch(e){setPref('lastNotifDay',day)}
+  try{new Notification('سامانه شورای بصائر',{body:d.count?`${faNum(d.overdue.length)} مورد معوق، ${faNum(d.soon.length)} مورد نزدیک به موعد${d.fin.length?'، '+faNum(d.fin.length)+' هشدار مالی':''}`:'اعلان آزمایشی: همه‌چیز مرتب است.',icon:PRINT_LOGO||undefined,tag:`basaeer-${account}-${day}`,renotify:false})}catch(e){}
 }
 function settingsPrefsPanel(){
   const p=prefs(),notifOk='Notification' in window,perm=notifOk?Notification.permission:'denied';
@@ -3860,6 +3894,7 @@ document.addEventListener('click',e=>{
 load();
 window.BASAAER_RESTORE_SESSION();
 </script>
+<button type="button" id="mobileSearchLauncher" aria-label="جست‌وجوی سراسری" title="جست‌وجو">⌕</button>
 <div id="cmdk"><div class="box"><input id="cmdkIn" placeholder="جست‌وجو در بخش‌ها و رکوردها…" autocomplete="off"><div class="res" id="cmdkRes"></div></div></div>
 <script>
 (function(){
@@ -3886,20 +3921,22 @@ window.BASAAER_RESTORE_SESSION();
   const box=document.getElementById('cmdk'),inp=document.getElementById('cmdkIn'),res=document.getElementById('cmdkRes');
   const norm=x=>String(x||'').replace(/ي/g,'ی').replace(/ك/g,'ك'.replace('ك','ک')).toLowerCase();
   function close(){box.classList.remove('open')}
+  function historyKey(){return 'basaeer_search_history_'+String(window.BASAAER_USER?.id||window.BASAAER_ROLE||'guest').replace(/[^a-zA-Z0-9_-]/g,'_')}
+  function readHistory(){try{return JSON.parse(localStorage.getItem(historyKey())||'[]').filter(x=>x&&x.q&&x.ts).slice(0,20)}catch(e){return []}}
+  function saveHistory(q){q=String(q||'').trim();if(q.length<2)return;const a=readHistory().filter(x=>norm(x.q)!==norm(q));a.unshift({q,ts:Date.now()});try{localStorage.setItem(historyKey(),JSON.stringify(a.slice(0,20)))}catch(e){}}
   function render(){
-    const q=norm(inp.value.trim()),out=[];
-    if(window.BASAAER_ROLE){
-      Object.keys(modules).forEach(k=>{
-        if(!canView(k))return;
-        if(!q||norm(modules[k].title).includes(q))out.push({t:modules[k].title,s:'بخش',f:()=>go(k)});
-        if(q)(records(k)||[]).forEach(r=>{if(out.length<40&&norm([r.title,r.code,r.owner,r.unit,r.status].join(' ')).includes(q))out.push({t:r.title||'(بدون عنوان)',s:modules[k].title,f:()=>{go(k);detail(k,r.id)}})});
-      });
+    const q=norm(inp.value.trim()),out=[];res.innerHTML='';
+    if(!q){const h=readHistory();
+      if(!h.length){res.innerHTML='<div style="padding:16px;opacity:.65;font-size:12px">برای جست‌وجو، نام بخش یا عبارت موردنظر را وارد کنید.</div>';return}
+      const title=document.createElement('div');title.style.cssText='padding:12px 16px 6px;font-size:11px;font-weight:800;opacity:.65';title.textContent='جست‌وجوهای اخیر';res.appendChild(title);
+      h.forEach(x=>{const b=document.createElement('button');const d=new Date(x.ts);b.innerHTML='<span></span><small></small>';b.children[0].textContent=x.q;b.children[1].textContent=d.toLocaleDateString('fa-IR')+' · '+d.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});b.onclick=()=>{inp.value=x.q;render();inp.focus()};res.appendChild(b)});return;
     }
-    res.innerHTML='';
-    out.slice(0,40).forEach(o=>{const b=document.createElement('button');b.innerHTML='<span></span><small></small>';b.children[0].textContent=o.t;b.children[1].textContent=o.s;b.onclick=()=>{close();o.f()};res.appendChild(b)});
+    if(window.BASAAER_ROLE){Object.keys(modules).forEach(k=>{if(!canView(k))return;if(norm(modules[k].title).includes(q))out.push({t:modules[k].title,s:'بخش',f:()=>go(k)});(records(k)||[]).forEach(r=>{if(out.length<40&&norm([r.title,r.code,r.owner,r.unit,r.status].join(' ')).includes(q))out.push({t:r.title||'(بدون عنوان)',s:modules[k].title,f:()=>{go(k);detail(k,r.id)}})});});}
+    out.slice(0,40).forEach(o=>{const b=document.createElement('button');b.innerHTML='<span></span><small></small>';b.children[0].textContent=o.t;b.children[1].textContent=o.s;b.onclick=()=>{saveHistory(inp.value);close();o.f()};res.appendChild(b)});
     if(!out.length)res.innerHTML='<div style="padding:14px 16px;opacity:.6">نتیجه‌ای پیدا نشد.</div>';
   }
   inp.addEventListener('input',render);
+  document.getElementById('mobileSearchLauncher')?.addEventListener('click',()=>{if(!window.BASAAER_ROLE)return;box.classList.add('open');inp.value='';render();setTimeout(()=>inp.focus(),40)});
   box.addEventListener('click',e=>{if(e.target===box)close()});
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!window.BASAAER_ROLE)return;box.classList.add('open');inp.value='';render();inp.focus()}
