@@ -52,27 +52,39 @@ window.BAS=(function(){
     var animate=opts.animate!==false&&!reduceMotion();
     var run=function(){paint()};
     if(!animate){run();return}
-    // فقط یک لایهٔ فید — نه ده‌ها transition همزمان (همان چیزی که حس پله‌پله می‌داد)
+    // فید سریع تک‌لایه — حس کات نرم، بدون پله
     if(typeof document.startViewTransition==='function'){
       try{
-        root.classList.add('theme-vt');
+        root.dataset.themeVt='1';
         var vt=document.startViewTransition(run);
-        if(vt&&vt.finished){vt.finished.finally(function(){root.classList.remove('theme-vt')})}
-        else{clearTimeout(themeTimer);themeTimer=setTimeout(function(){root.classList.remove('theme-vt')},500)}
+        var done=function(){try{delete root.dataset.themeVt}catch(e){root.removeAttribute('data-theme-vt')}};
+        if(vt&&vt.finished)vt.finished.then(done,done);
+        else{clearTimeout(themeTimer);themeTimer=setTimeout(done,220)}
         return;
       }catch(e){}
     }
-    // fallback: یک محو یکپارچه روی کل سند (شامل پنجرهٔ تم)
-    root.classList.add('theme-fade');
+    // fallback: پردهٔ رنگی خیلی کوتاه روی کل صفحه (شامل پنجره تم)
+    var veil=document.getElementById('basThemeVeil');
+    if(!veil){
+      veil=document.createElement('div');
+      veil.id='basThemeVeil';
+      veil.setAttribute('aria-hidden','true');
+      document.documentElement.appendChild(veil);
+    }
+    var prev='#fff';
+    try{prev=getComputedStyle(document.body).backgroundColor||prev}catch(e){}
+    veil.style.background=prev;
+    veil.classList.remove('out');
+    veil.classList.add('on');
     clearTimeout(themeTimer);
     themeTimer=setTimeout(function(){
       run();
       requestAnimationFrame(function(){
-        root.classList.remove('theme-fade');
-        root.classList.add('theme-fade-in');
-        setTimeout(function(){root.classList.remove('theme-fade-in')},280);
+        try{veil.style.background=getComputedStyle(document.body).backgroundColor||prev}catch(e){}
+        veil.classList.add('out');
+        setTimeout(function(){veil.classList.remove('on','out')},150);
       });
-    },180);
+    },90);
   }
   function set(k,v){
     st[k]=v;
@@ -201,7 +213,7 @@ body{
   color:var(--ink);
   font:13.5px/1.65 "Vazirmatn",Tahoma,Arial,sans-serif;
   -webkit-font-smoothing:antialiased;
-  transition:background-color .4s ease,color .4s ease;
+  transition:none;
 }
 /* پس‌زمینه‌ی گرادیانی روی لایه‌ی ثابت جدا (به‌جای background-attachment:fixed که اسکرول را کند می‌کرد) */
 body::before{
@@ -213,28 +225,34 @@ body::before{
   transform:translateZ(0);
   transition:opacity .4s ease,filter .4s ease;
 }
-/*
-  فید تم: فقط یک لایهٔ opacity (نه transition روی ده‌ها رنگ/سایه که پله‌پله به‌نظر می‌رسد).
-  - با View Transition: کراس‌فید نرم کل ریشه (شامل پنجرهٔ تم)
-  - بدون آن: محو کوتاه کل html و برگشت
-*/
-html.theme-fade{opacity:.7;transition:opacity .18s cubic-bezier(.4,0,.2,1)}
-html.theme-fade-in{opacity:1;transition:opacity .3s cubic-bezier(.4,0,.2,1)}
-/* کراس‌فید یک‌لایه برای View Transition (نرم‌تر از transition همزمان روی رنگ/سایه) */
-::view-transition-old(root){animation:basThemeOut .48s cubic-bezier(.4,0,.2,1) both}
-::view-transition-new(root){animation:basThemeIn .48s cubic-bezier(.4,0,.2,1) both}
+/* فید سریع تعویض تم — حس کات نرم، بدون پله */
+#basThemeVeil{
+  position:fixed;inset:0;z-index:2147483000;pointer-events:none;
+  opacity:0;display:none;background:#fff;
+  transition:opacity .12s cubic-bezier(.4,0,.2,1);
+}
+#basThemeVeil.on{display:block;opacity:1}
+#basThemeVeil.on.out{opacity:0}
+/* کراس‌فید کوتاه کل صفحه (View Transition) */
+::view-transition-old(root){
+  animation:basThemeOut .18s cubic-bezier(.4,0,.2,1) both;
+}
+::view-transition-new(root){
+  animation:basThemeIn .18s cubic-bezier(.4,0,.2,1) both;
+}
 @keyframes basThemeOut{from{opacity:1}to{opacity:0}}
 @keyframes basThemeIn{from{opacity:0}to{opacity:1}}
-/* پنجرهٔ تم — فقط رنگ سطح؛ سایه را transition نده (پله‌ای می‌شود) */
-.thememenu{
-  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1),border-color .35s cubic-bezier(.4,0,.2,1);
+/* حین تعویض تم، transitionهای رنگ را خاموش کن تا با فید تداخل نکند */
+html[data-theme-vt="1"] body,
+html[data-theme-vt="1"] .thememenu,
+html[data-theme-vt="1"] .thememenu *,
+html[data-theme-vt="1"] .top,
+html[data-theme-vt="1"] .card,
+html[data-theme-vt="1"] .panel{
+  transition:none!important;
 }
-.thememenu .seg,
-.thememenu .seg button,
-.thememenu h4,
-.thememenu label,
-.thememenu small{
-  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1);
+.thememenu,.thememenu .seg,.thememenu .seg button,.thememenu h4,.thememenu label,.thememenu small{
+  transition:none;
 }
 ::selection{background:rgb(var(--a1)/.35)}
 button,input,textarea,select{font:inherit}
@@ -425,7 +443,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   box-shadow:var(--shadow-lg);
   display:none;font-size:12px;
   backdrop-filter:none;-webkit-backdrop-filter:none;
-  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1),border-color .35s cubic-bezier(.4,0,.2,1);
 }
 html[data-theme="dark"] .thememenu{
   background:#121c1b;
@@ -1018,7 +1035,6 @@ html[data-dance="on"] .nav button.active{box-shadow:inset 3px 0 0 rgb(var(--a1))
   scrollbar-width:thin;scrollbar-color:rgb(var(--a2)/.35) transparent;
   z-index:10020;border-radius:14px;padding:16px;
   box-shadow:0 22px 60px rgba(0,0,0,.22);
-  transition:background-color .35s cubic-bezier(.4,0,.2,1),color .35s cubic-bezier(.4,0,.2,1),border-color .35s cubic-bezier(.4,0,.2,1);
 }
 .thememenu.show{animation:popIn .18s var(--ease)}
 .thememenu::-webkit-scrollbar{width:5px}
