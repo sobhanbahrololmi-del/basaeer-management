@@ -1598,7 +1598,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   <div class="modal">
     <div class="modalhead">
       <h2 id="mtitle">ثبت مورد</h2>
-      <button class="x" id="x">×</button>
+      <button type="button" class="x" id="x" aria-label="بستن فرم">×</button>
     </div>
     <form id="recordform">
       <div id="fields" class="formgrid"></div>
@@ -2633,6 +2633,7 @@ function financeFieldsFor(direction){
 function isRequiredFormField(f){return f[2]==='select'?f[4]===1:f[3]===1}
 function openForm(k,id=null,financeDirection=null){
   if(!requireWrite(k)) return;
+  window.closeJalaliPicker?.();
   current=k;editId=id;
   let m=modules[k],r=id?records(k).find(x=>x.id===id)||{}:{};
   const activeFinanceDirection=k==='finance'?(r.direction||financeDirection||'پرداخت'):null;
@@ -2779,7 +2780,7 @@ function bindFinanceLinkRule(){
   if(sel)sel.required=false;
 }
 
-function closeModal(){$('#modalbg').classList.remove('show');$('#recordform').reset();editId=null}
+function closeModal(){window.closeJalaliPicker?.();$('#modalbg').classList.remove('show');$('#recordform').reset();editId=null}
 
 /* سال شمسی تقریبی برای کدگذاری (مطابق سند: ۱۴۰۵) */
 function jalaliYear(){
@@ -4020,7 +4021,13 @@ $('#hamb').onclick=toggleMenu;
 $('#sideClose')&&($('#sideClose').onclick=closeMenu);
 $('#sideOverlay')&&($('#sideOverlay').onclick=closeMenu);
 $('#x').onclick=$('#cancel').onclick=closeModal;
-$('#modalbg').onclick=e=>{if(e.target.id==='modalbg') closeModal()};
+$('#modalbg').onclick=e=>{
+  if(e.target.id!=='modalbg')return;
+  // لمس فضای بیرون فرم نباید اطلاعات واردشده را از بین ببرد.
+  // بستن فرم فقط از طریق دکمهٔ بستن/انصراف یا Escape انجام می‌شود.
+  const picker=document.getElementById('jalaliPicker');
+  if(picker?.classList.contains('open'))window.closeJalaliPicker?.();
+};
 $('#recordform').onsubmit=submitRecord;
 
 let toastTimer;
@@ -4117,7 +4124,41 @@ gDrop.onclick=e=>{
   detail(b.dataset.k,b.dataset.id);
 };
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){closeModal();closeMenu();gDrop.classList.remove('show')}
+  if(e.key==='Escape'){
+    // فقط بالاترین لایه بسته شود؛ listenerهای بعدی نباید فرم را دوباره ببندند.
+    const picker=document.getElementById('jalaliPicker');
+    if(picker?.classList.contains('open')){
+      e.preventDefault();e.stopImmediatePropagation();window.closeJalaliPicker?.();return;
+    }
+    const personPicker=document.getElementById('personPickerModal');
+    if(personPicker?.classList.contains('open')){
+      e.preventDefault();e.stopImmediatePropagation();window.closePersonPicker?.();return;
+    }
+    const command=document.getElementById('cmdk');
+    if(command?.classList.contains('open')){
+      e.preventDefault();e.stopImmediatePropagation();command.classList.remove('open');return;
+    }
+    const suggestions=document.getElementById('pplSug');
+    if(suggestions?.style.display==='block'){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(typeof window.pplHide==='function')window.pplHide();else suggestions.style.display='none';
+      return;
+    }
+    const bell=document.getElementById('bellPop');
+    if(bell?.classList.contains('show')){
+      e.preventDefault();e.stopImmediatePropagation();window.closeBell?.();return;
+    }
+    // در موبایل Escape ابتدا کیبورد را جمع می‌کند و فرم را باز نگه می‌دارد.
+    const active=document.activeElement,vv=window.visualViewport;
+    const editable=active&&(active.tagName==='INPUT'||active.tagName==='TEXTAREA'||active.isContentEditable);
+    if(matchMedia('(pointer:coarse)').matches&&editable&&vv&&(innerHeight-vv.height>100)){
+      e.preventDefault();e.stopImmediatePropagation();active.blur();return;
+    }
+    if($('#modalbg').classList.contains('show')){
+      e.preventDefault();e.stopImmediatePropagation();closeModal();return;
+    }
+    closeMenu();gDrop.classList.remove('show');e.stopImmediatePropagation();return;
+  }
   if(e.key==='/' && document.activeElement?.tagName!=='INPUT' && document.activeElement?.tagName!=='TEXTAREA'){
     e.preventDefault();gInput.focus();
   }
@@ -4193,12 +4234,51 @@ function jDayNum(j){const g=j2g(j.y,j.m,j.d);return dayNum(g[0],g[1],g[2])}
 function jMonthLen(y,m){const ny=m===12?y+1:y,nm=m===12?1:m+1;return jDayNum({y:ny,m:nm,d:1})-jDayNum({y,m,d:1})}
 let jpYear=0,jpMonth=0,jpTarget=null;
 function jpRender(){const box=document.getElementById('jalaliPicker');if(!box)return;const today=todayJ(),len=jMonthLen(jpYear,jpMonth),g=j2g(jpYear,jpMonth,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;let html=`<div class="jp-head"><button type="button" onclick="jpNav(-1)">‹</button><b class="jp-title">${FA_MONTHS[jpMonth-1]} ${faPlain(jpYear)}</b><button type="button" onclick="jpNav(1)">›</button></div><div class="jp-grid">${FA_DAYS.map(d=>`<span class="jp-dayname">${d.slice(0,1)}</span>`).join('')}`;for(let i=0;i<first;i++)html+='<span></span>';for(let d=1;d<=len;d++){const selected=jpTarget&&parseDate(jpTarget.value),isSel=selected&&selected.y===jpYear&&selected.m===jpMonth&&selected.d===d,isToday=today.y===jpYear&&today.m===jpMonth&&today.d===d;html+=`<button type="button" class="jp-day${isSel?' selected':''}${isToday?' today':''}" onclick="jpChoose(${d})">${faNum(d)}</button>`}html+=`</div><div class="jp-foot"><button type="button" onclick="jpToday()">امروز</button><button type="button" onclick="closeJalaliPicker()">بستن</button></div>`;box.innerHTML=html}
-window.openJalaliPicker=function(btn){const input=btn?.previousElementSibling;if(!input)return;jpTarget=input;const parsed=parseDate(input.value)||todayJ();jpYear=parsed.y;jpMonth=parsed.m;jpRender();const box=document.getElementById('jalaliPicker');box.classList.add('open');const r=btn.getBoundingClientRect();const left=Math.max(10,Math.min(r.left,innerWidth-box.offsetWidth-10));const top=r.bottom+8+box.offsetHeight<innerHeight?r.bottom+8:Math.max(10,r.top-box.offsetHeight-8);box.style.left=left+'px';box.style.top=top+'px'};
+window.openJalaliPicker=function(btn){
+  const input=btn?.previousElementSibling,box=document.getElementById('jalaliPicker');
+  if(!input||!box)return;
+  jpTarget=input;
+  const parsed=parseDate(input.value)||todayJ();jpYear=parsed.y;jpMonth=parsed.m;
+  jpRender();box.classList.add('open');
+  btn.setAttribute('aria-expanded','true');btn.setAttribute('aria-controls','jalaliPicker');
+  const place=()=>{
+    if(!box.classList.contains('open')||!btn.isConnected)return;
+    const r=btn.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,
+      vh=window.visualViewport?.height||innerHeight,ox=window.visualViewport?.offsetLeft||0,
+      oy=window.visualViewport?.offsetTop||0,w=box.offsetWidth,h=box.offsetHeight;
+    const left=Math.max(10+ox,Math.min(r.left+ox,vw+ox-w-10));
+    let top=r.bottom+oy+8;
+    if(top+h>vh+oy-10)top=Math.max(10+oy,r.top+oy-h-8);
+    box.style.left=Math.round(left)+'px';box.style.top=Math.round(top)+'px';
+  };
+  requestAnimationFrame(place);
+};
 window.jpNav=function(d){jpMonth+=d;if(jpMonth>12){jpMonth=1;jpYear++}if(jpMonth<1){jpMonth=12;jpYear--}jpRender()};
-window.jpChoose=function(d){if(!jpTarget)return;const time=(jpTarget.value.match(/(\s+\d{1,2}:\d{2}.*)$/)||[])[1]||'';jpTarget.value=fmtJ({y:jpYear,m:jpMonth,d})+time;jpTarget.dispatchEvent(new Event('input',{bubbles:true}));jpTarget.dispatchEvent(new Event('change',{bubbles:true}));window.closeJalaliPicker()};
+window.jpChoose=function(d){
+  if(!jpTarget)return;
+  const target=jpTarget,time=(target.value.match(/(\s+\d{1,2}:\d{2}.*)$/)||[])[1]||'';
+  target.value=fmtJ({y:jpYear,m:jpMonth,d})+time;
+  target.dispatchEvent(new Event('input',{bubbles:true}));
+  target.dispatchEvent(new Event('change',{bubbles:true}));
+  window.closeJalaliPicker();
+};
 window.jpToday=function(){const t=todayJ();jpYear=t.y;jpMonth=t.m;jpChoose(t.d)};
-window.closeJalaliPicker=function(){document.getElementById('jalaliPicker')?.classList.remove('open');jpTarget=null};
-document.addEventListener('pointerdown',e=>{const b=document.getElementById('jalaliPicker');if(b?.classList.contains('open')&&!b.contains(e.target)&&!e.target.closest('.jalali-open'))window.closeJalaliPicker()});
+window.closeJalaliPicker=function(){
+  document.getElementById('jalaliPicker')?.classList.remove('open');
+  document.querySelectorAll('.jalali-open[aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false'));
+  jpTarget=null;
+};
+document.addEventListener('pointerdown',e=>{
+  const b=document.getElementById('jalaliPicker');
+  if(!b?.classList.contains('open'))return;
+  const target=e.target instanceof Element?e.target:e.target?.parentElement;
+  if(!target)return;
+  if(b.contains(target)){e.stopPropagation();return}
+  if(target.closest('.jalali-open'))return;
+  if(target.id==='modalbg')return;
+  window.closeJalaliPicker();
+},true);
+document.getElementById('jalaliPicker')?.addEventListener('click',e=>e.stopPropagation());
 
 const CLOSED=/انجام‌شده|بسته|لغو|برگزارشده|مختومه|حل‌شده|دریافت شد|نهایی/;
 const DATED=['calendar','meetings','tasks','decisions','reports','requests','proposals','disputes','incidents','evaluation'];
@@ -4707,7 +4787,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&personPickerNode()?
 .form-more>summary::-webkit-details-marker{display:none}.form-more>summary:after{content:'＋';font-size:17px;opacity:.7}.form-more[open]>summary:after{content:'−'}
 .form-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;padding:5px 0 10px;border-top:1px solid var(--line)}
 .jalali-input-wrap{display:flex;align-items:stretch;gap:6px}.jalali-input-wrap input{flex:1;min-width:0}.jalali-open{width:44px;flex:0 0 44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--primary);font-size:17px;cursor:pointer}
-#jalaliPicker{position:fixed;z-index:10080;display:none;width:min(330px,calc(100vw - 20px));background:var(--modal-bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 55px rgba(0,0,0,.28);padding:13px}
+#jalaliPicker{position:fixed;z-index:10080;display:none;width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;touch-action:manipulation;background:var(--modal-bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 55px rgba(0,0,0,.28);padding:13px}
 #jalaliPicker.open{display:block;animation:popIn .14s ease-out}.jp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.jp-head button,.jp-foot button{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:8px;padding:5px 10px;cursor:pointer}.jp-title{font-weight:800;font-size:13px}.jp-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.jp-dayname{text-align:center;color:var(--muted);font-size:10px;padding:4px 0}.jp-day{height:34px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}.jp-day:hover,.jp-day.selected{background:var(--primary);color:#fff}.jp-day.today{outline:1px solid var(--primary)}.jp-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
 .meeting-roster{border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--surface);display:grid;gap:12px}.roster-note,.field-hint{font-size:10.5px;color:var(--muted);line-height:1.8}.meeting-roster section>b{display:block;font-size:11px;margin-bottom:7px;color:var(--primary)}.roster-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.roster-checks label{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-size:11.5px;background:var(--surface-solid);min-width:0;min-height:40px;cursor:pointer;transition:border-color .15s,background .15s}.roster-checks label:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}.roster-checks label span{min-width:0;line-height:1.7}.roster-checks input{appearance:none;-webkit-appearance:none;width:15px;height:15px;min-width:15px;min-height:15px;margin:0;border:1.5px solid var(--muted);border-radius:4px;background:transparent;display:grid;place-content:center;cursor:pointer}.roster-checks input:checked{background:var(--primary);border-color:var(--primary)}.roster-checks input:checked:before{content:'✓';font-size:11px;font-weight:900;line-height:1;color:#fff}.roster-checks input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}.vote-rows{display:grid;gap:6px}.vote-rows label{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:8px;font-size:11px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-solid);min-width:0}.vote-rows label span{min-width:0;overflow-wrap:anywhere}.vote-rows select{min-width:0;width:100%;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--input-bg);color:inherit;font:inherit}
 .access-head,.access-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.access-head h2,.access-section-title h2{margin:2px 0;font-size:16px}.access-user-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0 18px}.access-user{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:inherit;cursor:pointer;min-width:0}.access-user.active{border-color:var(--primary);background:var(--primary-soft)}.access-user b,.access-user small{max-width:100%;overflow-wrap:anywhere}.access-user b{font-size:12px}.access-user small{font-size:10px;color:var(--muted)}.access-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.access-profile-grid>label{display:grid;gap:6px;font-size:11px;font-weight:700}.access-profile-grid input:not([type=checkbox]),.access-profile-grid select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:inherit;font:inherit}.access-active{display:flex!important;align-items:center;gap:8px}.access-section-title{margin:10px 0}.access-section-title p{font-size:10px;color:var(--muted);margin:0}.access-table th,.access-table td{text-align:center}.access-table th:first-child,.access-table td:first-child{text-align:right}.access-table input{width:18px;height:18px;accent-color:var(--primary)}.access-actions{justify-content:flex-end;margin:14px 0}.access-actions .btn{min-width:150px}
