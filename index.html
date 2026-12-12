@@ -1468,6 +1468,9 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     try{
       const {error:signOutError}=await sb.auth.signOut();
       if(signOutError) throw signOutError;
+      try{localStorage.removeItem(DBKEY)}catch(e){}
+      db={records:{},audit:[],settings:{}};
+      Object.keys(modules).forEach(k=>db.records[k]=[]);
       window.BASAAER_ROLE=null;window.BASAAER_USER=null;window.BASAAER_IS_SUPER=false;window.BASAAER_PERMISSIONS={};
       document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
       const app=document.querySelector('.app');if(app)app.style.display='none';
@@ -1984,11 +1987,12 @@ const unitInfo=[
 ];
 
 let db={records:{},audit:[],settings:{org:'شورای مجموعه بصائر'}};
-let current='home',editId=null;
+let current='home',editId=null,formSection=null;
 var FIN_SUBS=new Set(['financeall','financevoid']);var FIN_ALL={q:'',dir:'',unit:'',sort:'new',page:1};var FIN_VOID={q:'',dir:'',page:1};var FIN_SEL={all:new Set(),void:new Set(),pageAll:[],pageVoid:[]};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const jsArg=v=>esc(JSON.stringify(String(v??'')));
 
 /* ========== IndexedDB برای فایل‌های پیوست ========== */
 const IDB_NAME='basaeer_files_v1', IDB_STORE='files';
@@ -2130,7 +2134,7 @@ function attachmentsHtml(k,r){
   let html=`<div class="attach-box">
     <div class="attach-head">
       <b>اسناد و پیوست‌ها</b>
-      <button type="button" class="mini" onclick="triggerUpload('${k}','${r.id}')">＋ آپلود فایل</button>
+      <button type="button" class="mini" onclick="triggerUpload(${jsArg(k)},${jsArg(r.id)})">＋ آپلود فایل</button>
     </div>`;
   if(!active.length&&!archived.length){
     html+=`<p class="attach-empty">هنوز فایلی پیوست نشده. می‌توانید صورت‌جلسه، مصوبه، گزارش یا هر سند مرتبط را آپلود کنید.</p>`;
@@ -2143,9 +2147,9 @@ function attachmentsHtml(k,r){
             <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · ${esc(a.at)} · ${esc(a.uploadedByName||'ثبت‌کننده نامشخص')}</small>
           </div>
           <div class="actions">
-            <button class="mini" onclick="downloadAttach('${a.id}','${esc(a.name)}')">دانلود</button>
-            <button class="mini soft" onclick="triggerUpload('${k}','${r.id}','${a.id}')">نسخه جدید</button>
-            ${canDelete(k)?`<button class="mini red" onclick="deleteAttach('${k}','${r.id}','${a.id}')">حذف</button>`:''}
+            <button class="mini" onclick="downloadAttach(${jsArg(a.id)},${jsArg(a.name)})">دانلود</button>
+            <button class="mini soft" onclick="triggerUpload(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">نسخه جدید</button>
+            ${canDelete(k)?`<button class="mini red" onclick="deleteAttach(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">حذف</button>`:''}
           </div>
         </div>`).join('')+`</div>`;
     }
@@ -2158,8 +2162,8 @@ function attachmentsHtml(k,r){
               <small>نسخه ${a.version||1} · ${fmtSize(a.size)} · بایگانی: ${esc(a.archivedAt||a.at)} · ${esc(a.uploadedByName||'ثبت‌کننده نامشخص')}</small>
             </div>
             <div class="actions">
-              <button class="mini" onclick="downloadAttach('${a.id}','${esc(a.name)}')">دانلود</button>
-              ${canDelete(k)?`<button class="mini red" onclick="deleteAttach('${k}','${r.id}','${a.id}')">حذف</button>`:''}
+              <button class="mini" onclick="downloadAttach(${jsArg(a.id)},${jsArg(a.name)})">دانلود</button>
+              ${canDelete(k)?`<button class="mini red" onclick="deleteAttach(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">حذف</button>`:''}
             </div>
           </div>`).join('')+`</div></details>`;
     }
@@ -2178,7 +2182,9 @@ function load(){
     }
   }catch(e){toast('خواندن داده‌های قبلی ممکن نشد؛ از فایل پشتیبان استفاده کنید.')}
   if(!db.records) db.records={};
-  Object.keys(modules).forEach(k=>db.records[k]??=[]);
+  Object.keys(modules).forEach(k=>{
+    db.records[k]=Array.isArray(db.records[k])?db.records[k].filter(r=>r&&typeof r==='object'&&/^[\w-]{1,128}$/.test(String(r.id||''))):[];
+  });
   if(!db.audit) db.audit=[];
   if(!db.settings) db.settings={};
 }
@@ -2198,8 +2204,24 @@ function setSyncState(state,detail){
 }
 /* ===== صف ارسال پایدار (Outbox): تغییرات تا موفقیت واقعی ارسال از بین نمی‌روند ===== */
 const OUTBOX_KEY='basaeer_outbox_v1';
-function outboxLoad(){try{return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]')}catch(e){return []}}
-function outboxSave(a){try{localStorage.setItem(OUTBOX_KEY,JSON.stringify(a));return true}catch(e){return false}}
+function outboxLoad(){
+  try{
+    const uid=window.BASAAER_USER?.id;
+    if(!uid)return [];
+    const all=JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]');
+    // Legacy unowned entries are intentionally never replayed under an authenticated account.
+    return Array.isArray(all)?all.filter(op=>op&&op.userId===uid):[];
+  }catch(e){return []}
+}
+function outboxSave(a){
+  try{
+    const uid=window.BASAAER_USER?.id;
+    const all=JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]');
+    const other=Array.isArray(all)?all.filter(op=>op&&op.userId!==uid):[];
+    localStorage.setItem(OUTBOX_KEY,JSON.stringify(other.concat(Array.isArray(a)?a:[])));
+    return true;
+  }catch(e){return false}
+}
 let flushing=false,retryTimer=null,retryN=0;
 function reapplyOutbox(){
   outboxLoad().forEach(op=>{
@@ -2317,14 +2339,20 @@ async function applyCloudDb(cloud){
   Object.keys(modules).forEach(k=>next.records[k]=[]);
   (cloud.rows||[]).forEach(row=>{
     if(row.section==='_settings'){next.settings=row.data||{};return}
-    if(next.records[row.section] && row.data) next.records[row.section].push(row.data);
+    if(next.records[row.section] && row.data && /^[\w-]{1,128}$/.test(String(row.record_id||row.data.id||'')) && String(row.record_id)===String(row.data.id)) next.records[row.section].push(row.data);
   });
   db=next;
   localStorage.setItem(DBKEY,JSON.stringify(db));
 }
+let lastProfileFocusCheck=0,profileFocusCheckInFlight=false;
 window.addEventListener('focus',async()=>{
-  if(!window.BASAAER_USER?.id||!window.BASAAER_ROLE)return;
-  try{const {data,error}=await sb.from('basaeer_profiles').select('is_active').eq('user_id',window.BASAAER_USER.id).single();if(!error&&data?.is_active===false)await window.authLogout()}catch(e){}
+  const uid=window.BASAAER_USER?.id;
+  if(!uid||!window.BASAAER_ROLE||profileFocusCheckInFlight||Date.now()-lastProfileFocusCheck<60000)return;
+  lastProfileFocusCheck=Date.now();profileFocusCheckInFlight=true;
+  try{
+    const {data,error}=await sb.from('basaeer_profiles').select('is_active').eq('user_id',uid).single();
+    if(window.BASAAER_USER?.id===uid&&!error&&data?.is_active===false)await window.authLogout();
+  }catch(e){}finally{profileFocusCheckInFlight=false}
 });
 window.BASAAER_START_SESSION=async function(user){
   const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role,display_name,email,is_active,avatar_path').eq('user_id',user.id).single();
@@ -2432,7 +2460,7 @@ function save(action,kind,item){
   }
 
   const q=outboxLoad();
-  q.push({oid:Date.now().toString(36)+Math.random().toString(36).slice(2,7),action,kind,item:item?JSON.parse(JSON.stringify(item)):null,audit:{...auditEntry,by:window.BASAAER_USER.id},recordDone:false});
+  q.push({userId:window.BASAAER_USER.id,oid:Date.now().toString(36)+Math.random().toString(36).slice(2,7),action,kind,item:item?JSON.parse(JSON.stringify(item)):null,audit:{...auditEntry,by:window.BASAAER_USER.id},recordDone:false});
   if(!outboxSave(q)){toast('صف ارسال ذخیره نشد؛ فضای مرورگر پر است.');setSyncState('error','فضای مرورگر پر است');return}
   setSyncState(navigator.onLine?'pending':'offline');
   cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(flushOutbox);
@@ -2478,8 +2506,8 @@ function table(k,arr){
     <td><span class="pill ${statusClass(r.status||r.state)}">${esc(r.status||r.state||'ثبت‌شده')}</span></td>
     <td style="font-size:11px">${esc(r.updated||'—')}</td>
     <td><div class="actions">
-      <button class="mini" onclick="detail('${k}','${r.id}')">مشاهده</button>
-      <button class="mini" onclick="openForm('${k}','${r.id}')">ویرایش</button>
+      <button class="mini" onclick="detail(${jsArg(k)},${jsArg(r.id)})">مشاهده</button>
+      <button class="mini" onclick="openForm(${jsArg(k)},${jsArg(r.id)})">ویرایش</button>
     </div></td>
   </tr>`).join('')}</tbody></table></section>`;
 }
@@ -2549,7 +2577,7 @@ function workflowPage(){
   const items=WORKFLOW_KINDS.filter(k=>canView(k)).flatMap(k=>records(k).map(r=>({...r,_kind:k}))).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const columns=stages.map((label,i)=>{const group=items.filter(r=>workflowStage(r)===i);return `<section class="workflow-column"><h3>${label}<b>${faNum(group.length)}</b></h3>${group.length?group.map(r=>{
     const f=modules[r._kind].fields.find(x=>x[0]==='status');const opts=f?.[3]||[];const writable=canWrite(r._kind);
-    return `<article class="workflow-item"><strong>${esc(r.title||'بدون عنوان')}</strong><div class="workflow-meta"><span>${esc(modules[r._kind].title)}</span>${r.code?`<span>${esc(r.code)}</span>`:''}${r.owner?`<span>${esc(r.owner)}</span>`:''}${r.due?`<span>موعد: ${esc(r.due)}</span>`:''}</div><div class="workflow-controls"><select aria-label="تغییر وضعیت" ${writable?'':'disabled'} onchange="workflowSetStatus('${r._kind}','${r.id}',this.value)">${opts.map(o=>`<option value="${esc(o)}" ${r.status===o?'selected':''}>${esc(o)}</option>`).join('')}</select><button class="mini" onclick="detail('${r._kind}','${r.id}')">مشاهده</button></div></article>`;
+    return `<article class="workflow-item"><strong>${esc(r.title||'بدون عنوان')}</strong><div class="workflow-meta"><span>${esc(modules[r._kind].title)}</span>${r.code?`<span>${esc(r.code)}</span>`:''}${r.owner?`<span>${esc(r.owner)}</span>`:''}${r.due?`<span>موعد: ${esc(r.due)}</span>`:''}</div><div class="workflow-controls"><select aria-label="تغییر وضعیت" ${writable?'':'disabled'} onchange="workflowSetStatus('${r._kind}','${r.id}',this.value)">${opts.map(o=>`<option value="${esc(o)}" ${r.status===o?'selected':''}>${esc(o)}</option>`).join('')}</select><button class="mini" onclick="detail(${jsArg(r._kind)},${jsArg(r.id)})">مشاهده</button></div></article>`;
   }).join(''):'<div class="analytics-empty">موردی در این مرحله نیست.</div>'}</section>`}).join('');
   return head('گردش کار','مسیر پیشرفت پیشنهادها، مصوبات، درخواست‌ها، گزارش‌ها و کارها')+
     `<div class="feature-toolbar"><span class="muted">${faNum(items.length)} پرونده در گردش · تغییر وضعیت بر اساس دسترسی هر بخش</span><button class="btn soft" onclick="go('followup')">مشاهده موعدها و پیگیری‌ها</button></div><div class="workflow-board">${columns}</div><p class="footnote">تغییر وضعیت هر پرونده مستقیماً روی همان رکورد ذخیره و در تاریخچه فعالیت ثبت می‌شود. برای حساب‌های مشاهده‌گر، کنترل تغییر وضعیت غیرفعال است.</p>`;
@@ -2576,7 +2604,7 @@ function dashboard(){
   const dueItems=[
     ...records('decisions').filter(r=>!['بسته','لغوشده'].includes(r.status)&&(r.due||r.status==='معوق')).map(r=>({...r,_k:'decisions'})),
     ...records('tasks').filter(r=>r.status!=='انجام‌شده'&&(r.due||r.status==='معوق')).map(r=>({...r,_k:'tasks'}))
-  ].sort((a,b)=>(a.due||'').localeCompare(b.due||'')).slice(0,6);
+  ].sort((a,b)=>compareJalaliDates(a.due,b.due)).slice(0,6);
   const bar=(label,n,max,cls='')=>`<div class="barrow"><span>${label}</span><i><b class="${cls}" style="width:${Math.round((n/Math.max(max,1))*100)}%"></b></i><b>${n}</b></div>`;
 
   return head('داشبورد','نمای زنده وضعیت شورا بر اساس داده‌های ثبت‌شده')+
@@ -2593,35 +2621,35 @@ function dashboard(){
       ${bar('منتظر راهبری',waiting,totalDec,'warn')}
       ${bar('بسته‌شده',closed,totalDec)}
     </div>`)}
-    ${panel('موعدها و پیگیری',dueItems.length?`<div class="rows">${dueItems.map(r=>`<div class="row"><div><b>${esc(r.title)}</b><small>${title(r._k)} · موعد: ${esc(r.due||'—')} · ${esc(r.owner||'')}</small></div><button class="mini" onclick="detail('${r._k}','${r.id}')">باز</button></div>`).join('')}</div>`:empty('مصوبه یا کار دارای موعد ثبت نشده است.'))}
+    ${panel('موعدها و پیگیری',dueItems.length?`<div class="rows">${dueItems.map(r=>`<div class="row"><div><b>${esc(r.title)}</b><small>${title(r._k)} · موعد: ${esc(r.due||'—')} · ${esc(r.owner||'')}</small></div><button class="mini" onclick="detail(${jsArg(r._k)},${jsArg(r.id)})">باز</button></div>`).join('')}</div>`:empty('مصوبه یا کار دارای موعد ثبت نشده است.'))}
   </div>
   <div class="grid two dashboard-row">
     ${panel('آخرین فعالیت‌ها',recent.length
       ?`<div class="rows">${recent.map(r=>`<div class="row"><div><b>${esc(r.title)}</b><small>${title(r._k)} · ${esc(r.updated||'')}</small></div>
-        <button class="mini" onclick="detail('${r._k}','${r.id}')">باز</button></div>`).join('')}</div>`
+        <button class="mini" onclick="detail(${jsArg(r._k)},${jsArg(r.id)})">باز</button></div>`).join('')}</div>`
       :empty('هنوز اطلاعاتی ثبت نشده است.'))}
     ${panel('شروع سریع',`<div class="rows">${
       [['ثبت جلسه','meetings'],['ثبت مصوبه','decisions'],['ثبت پیشنهاد','proposals'],['ثبت گزارش واحد','reports'],['ثبت کار','tasks'],['گزارش به راهبری','guidance']]
-      .map(x=>`<div class="row"><b>${x[0]}</b><button class="mini" onclick="openForm('${x[1]}')">＋ ثبت</button></div>`).join('')
+      .map(x=>`<div class="row"><b>${x[0]}</b><button class="mini" onclick="openForm(${jsArg(x[1])})">＋ ثبت</button></div>`).join('')
     }</div>`)}
   </div>
   <div class="grid quick">${
     [['＋','پیشنهاد جدید','proposals'],['▦','جلسه جدید','meetings'],['✓','مصوبه جدید','decisions'],['↗','گزارش راهبری','guidance']]
-    .map(x=>`<button onclick="openForm('${x[2]}')"><i>${x[0]}</i><b>${x[1]}</b><small>ثبت سریع</small></button>`).join('')
+    .map(x=>`<button onclick="openForm(${jsArg(x[2])})"><i>${x[0]}</i><b>${x[1]}</b><small>ثبت سریع</small></button>`).join('')
   }</div>
   <p class="footnote">داشبورد فقط از داده‌های واقعی شما ساخته می‌شود. آمار نمونه نمایش داده نمی‌شود. جلسات ثبت‌شده: ${meetings} · گزارش‌ها: ${reports}</p>`;
 }
 
 function listPage(k){
   let m=modules[k],arr=records(k);
-  return head(m.title,m.desc,`<button class="btn primary" onclick="openForm('${k}')">＋ ثبت مورد جدید</button>`)+
+  return head(m.title,m.desc,`<button class="btn primary" onclick="openForm(${jsArg(k)})">＋ ثبت مورد جدید</button>`)+
   `<div class="toolbar">
     <div class="search"><input id="search" placeholder="جست‌وجو در عنوان و اطلاعات..." oninput="filterTableD('${k}')"></div>
     <select id="filter" onchange="filterTable('${k}')"><option value="">همه وضعیت‌ها</option>
       ${[...new Set(arr.map(r=>r.status||r.state).filter(Boolean))].map(s=>`<option>${esc(s)}</option>`).join('')}
     </select>
-    <button class="btn soft" onclick="printAll('${k}','list')" title="فهرست جدولی برای چاپ یا PDF">چاپ فهرست</button>
-    <button class="btn soft" onclick="printAll('${k}','full')" title="جزئیات کامل همه موارد">چاپ کامل</button>
+    <button class="btn soft" onclick="printAll(${jsArg(k)},'list')" title="فهرست جدولی برای چاپ یا PDF">چاپ فهرست</button>
+    <button class="btn soft" onclick="printAll(${jsArg(k)},'full')" title="جزئیات کامل همه موارد">چاپ کامل</button>
     <button class="btn" onclick="exportJSON()">پشتیبان</button>
   </div>
   <div id="tablearea">${table(k,arr)}</div>
@@ -2656,14 +2684,14 @@ function detail(k,id){
   if(k==='decisions'){
     extra=decisionCycle(r)+
       `<div class="actions" style="margin-bottom:14px">
-        ${canWrite('tasks')?`<button class="btn soft" onclick="createTaskFromDecision('${id}')">＋ ایجاد کار پیگیری از این مصوبه</button>`:''}
+        ${canWrite('tasks')?`<button class="btn soft" onclick="createTaskFromDecision(${jsArg(id)})">＋ ایجاد کار پیگیری از این مصوبه</button>`:''}
       </div>`;
   }
   let html=head(modules[k].title+' / جزئیات',`شناسه ${r.code||r.id}`,
     `<div class="actions">
-      <button class="btn" onclick="go('${k==='finance'&&window.__finBack?window.__finBack:k}')">بازگشت</button>
-      <button class="btn" onclick="printRecord('${k}','${id}')">چاپ</button>
-      ${canWrite(k)&&!(k==='finance'&&r.voided)?`<button class="btn primary" onclick="openForm('${k}','${id}')">ویرایش</button>`:''}
+      <button class="btn" onclick="go(${jsArg(k==='finance'&&window.__finBack?window.__finBack:k)})">بازگشت</button>
+      <button class="btn" onclick="printRecord(${jsArg(k)},${jsArg(id)})">چاپ</button>
+      ${canWrite(k)&&!(k==='finance'&&r.voided)?`<button class="btn primary" onclick="openForm(${jsArg(k)},${jsArg(id)})">ویرایش</button>`:''}
     </div>`)+
   `<section class="card detail">
     <h2>${esc(r.title)}</h2>
@@ -2677,7 +2705,7 @@ function detail(k,id){
     </div>
     ${attachmentsHtml(k,r)}
     <div class="actions" style="margin-top:20px">
-      ${k==='finance'&&r.voided?`${canWrite('finance')?`<button class="btn soft" onclick="financeVoidRestore('${id}')">بازگردانی سند</button>`:''}${canDelete('finance')?`<button class="btn danger" onclick="financeVoidPurge('${id}')">حذف دائمی سند باطل‌شده</button>`:''}`:(k==='finance'?canWrite(k):canDelete(k))?`<button class="btn danger" onclick="removeRecord('${k}','${id}')">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>`:''}
+      ${k==='finance'&&r.voided?`${canWrite('finance')?`<button class="btn soft" onclick="financeVoidRestore(${jsArg(id)})">بازگردانی سند</button>`:''}${canDelete('finance')?`<button class="btn danger" onclick="financeVoidPurge(${jsArg(id)})">حذف دائمی سند باطل‌شده</button>`:''}`:(k==='finance'?canWrite(k):canDelete(k))?`<button class="btn danger" onclick="removeRecord(${jsArg(k)},${jsArg(id)})">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>`:''}
     </div>
   </section>`;
   $('#view').innerHTML=html;
@@ -2731,7 +2759,7 @@ function isRequiredFormField(f){return f[2]==='select'?f[4]===1:f[3]===1}
 function openForm(k,id=null,financeDirection=null){
   if(!requireWrite(k)) return;
   window.closeJalaliPicker?.();
-  current=k;editId=id;
+  current=k;formSection=k;editId=id;
   let m=modules[k],r=id?records(k).find(x=>x.id===id)||{}:{};
   const activeFinanceDirection=k==='finance'?(r.direction||financeDirection||'پرداخت'):null;
   $('#mtitle').textContent=(id?'ویرایش ':'ثبت ')+(k==='finance'?(activeFinanceDirection==='دریافت'?'دریافت درآمد':'پرداخت هزینه'):m.title);
@@ -2752,7 +2780,7 @@ function openForm(k,id=null,financeDirection=null){
   }else if(k==='finance'){
     const selected=financeFieldsFor(activeFinanceDirection);
     const req=selected.filter(isRequiredFormField),opt=selected.filter(f=>!isRequiredFormField(f));
-    html=`<input type="hidden" name="direction" value="${activeFinanceDirection}">`+req.map(f=>fieldHtml(f,r)).join('')+(opt.length?`<details class="form-more"><summary>اطلاعات تکمیلی و جزئیات ${faNum(opt.length)} فیلد</summary><div class="form-more-grid">${opt.map(f=>fieldHtml(f,r)).join('')}</div></details>`:'');
+    html=`<input type="hidden" name="direction" value="${esc(activeFinanceDirection)}">`+req.map(f=>fieldHtml(f,r)).join('')+(opt.length?`<details class="form-more"><summary>اطلاعات تکمیلی و جزئیات ${faNum(opt.length)} فیلد</summary><div class="form-more-grid">${opt.map(f=>fieldHtml(f,r)).join('')}</div></details>`:'');
   }else if(k==='guidance'){
     const groups=[
       {leg:'مشخصات گزارش',keys:['title','type','period','sent','status']},
@@ -2852,7 +2880,7 @@ function meetingAttendeesField(record){
 function meetingVotesField(value){
   return `<div class="meeting-roster"><div class="roster-note">رأی‌گیری و ثبت آرای هر موضوع را از طریق «دفتر مصوبات» انجام دهید.</div><input type="hidden" name="votes" value="${esc(value||'')}"></div>`;
 }
-function heldMeetings(){return records('meetings').filter(m=>['برگزارشده','صورت‌جلسه ناقص'].includes(m.status)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''),'fa'));}
+function heldMeetings(){return records('meetings').filter(m=>['برگزارشده','صورت‌جلسه ناقص'].includes(m.status)).sort((a,b)=>compareJalaliDates(b.date,a.date));}
 function decisionMeetingField(r){
  const legacy=r.meeting&&!r.meetingId?`<option value="" selected>مرجع قدیمی: ${esc(r.meeting)}</option>`:'';
  return `<select name="meetingId" id="decisionMeetingSelect"><option value="">انتخاب جلسه برگزارشده</option>${legacy}${heldMeetings().map(m=>`<option value="${esc(m.id)}" ${r.meetingId===m.id?'selected':''}>${esc(m.title||'جلسه بدون عنوان')} · ${esc(m.date||'بدون تاریخ')}${m.code?' · '+esc(m.code):''}</option>`).join('')}</select><small class="field-hint">فقط جلسات برگزارشده یا دارای صورت‌جلسه ناقص نمایش داده می‌شوند.</small>`;
@@ -2878,12 +2906,13 @@ function bindFinanceLinkRule(){
 }
 
 function closeModal(){
-  // هنگام باز شدن/جابه‌جایی تقویم یا بستن کیبورد، بستن ناخواستهٔ فرم را رد کن.
-  if(window._jpGuardUntil&&Date.now()<window._jpGuardUntil)return;
+  // تقویم فقط لایهٔ خودش را می‌بندد؛ انتخاب تاریخ نباید بستن فرم را قفل کند.
   window.closeJalaliPicker?.();
   $('#modalbg').classList.remove('show');
   $('#recordform').reset();
   editId=null;
+  formSection=null;
+  setTimeout(()=>{try{checkWeeklyBackup()}catch(e){}},350);
 }
 
 /* سال شمسی تقریبی برای کدگذاری (مطابق سند: ۱۴۰۵) */
@@ -2936,13 +2965,14 @@ function nextCode(k){
 
 async function submitRecord(e){
   e.preventDefault();
-  if(!requireWrite(current)) return;
-  let k=current;if(!modules[k]) return;
+  const k=formSection;
+  if(!k||!modules[k]||!requireWrite(k)) return;
   const submit=$('#recordSubmitBtn');if(submit?.disabled)return;
   if(submit){submit.disabled=true;submit.classList.add('btn-loading');submit.textContent='در حال ذخیره…'}
   try{
-    let fd=new FormData(e.target),r=Object.fromEntries(fd.entries()),now=new Date();
+    let fd=new FormData(e.target),formValues=Object.fromEntries(fd.entries()),now=new Date();
     let old=editId?records(k).find(x=>x.id===editId):null;
+    let r=Object.assign({},old||{},formValues);
     if(k==='decisions'){
       const previous=editId?records('decisions').find(x=>x.id===editId):null;
       const meeting=records('meetings').find(m=>m.id===r.meetingId);
@@ -3253,7 +3283,7 @@ function financePage(){
   const cashStat=finStat(cashTitle,fmtMoney(Math.abs(cashBalance)),'مانده دریافت پس از کسر پرداخت · تومان',cashBalance<0?'−':cashBalance>0?'＋':'＝',cashClass,'نسبت پرداخت به دریافت',received>0?faNum(Math.round(paid/received*100))+'٪':'—',cashBalance<0?'is-danger':'');
   const stats=`<div class="grid finance-stats">${finStat('جمع پرداخت قطعی',fmtMoney(paid),'تومان','↗','','معادل ریال',fmtMoney(paid*10))}${finStat('جمع دریافت قطعی',fmtMoney(received),'تومان','↙','','معادل ریال',fmtMoney(received*10))}${capStat}${cashStat}${finStat('تعداد تراکنش‌ها',faNum(arr.length),'پرداخت و دریافت','▤','','پرداخت '+faNum(payments.length),'دریافت '+faNum(receipts.length))}</div>`;
   const recent=arr.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));const voidCount=all.filter(r=>r.voided).length;
-  const tx=recent.length?`<div class="tblbox"><table class="tbl"><thead><tr><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${recent.slice(0,FIN_RECENT).map(r=>`<tr><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(moneyOf(r))}</td><td>${esc(r.unit||r.category||'—')}</td><td>${esc(r.status||'—')}</td><td><button class="mini" onclick="detail('finance','${r.id}')">جزئیات</button></td></tr>`).join('')}</tbody></table></div>`:empty('هنوز پرداخت یا دریافتی ثبت نشده است.');
+  const tx=recent.length?`<div class="tblbox"><table class="tbl"><thead><tr><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${recent.slice(0,FIN_RECENT).map(r=>`<tr><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(moneyOf(r))}</td><td>${esc(r.unit||r.category||'—')}</td><td>${esc(r.status||'—')}</td><td><button class="mini" onclick="detail('finance',${jsArg(r.id)})">جزئیات</button></td></tr>`).join('')}</tbody></table></div>`:empty('هنوز پرداخت یا دریافتی ثبت نشده است.');
   return head('امور مالی','ثبت ساده و مستقل هر پرداخت و دریافت؛ پیوند اختیاری به مصوبه و کنترل سقف مجوزها.',canWrite('finance')?`<div class="actions"><button class="btn primary" onclick="financeQuick('پرداخت')">＋ ثبت پرداخت</button><button class="btn" onclick="financeQuick('دریافت')">＋ ثبت دریافت</button></div>`:'')+
   `<section class="finance-overview">${stats}
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">${stat('پرداخت بدون پیوند به مصوبه',faNum(unlinked),'برای بررسی مبنای مجوز','!',unlinked?'warn':'')}${stat('مصوبات دارای عبور از سقف',faNum(over),'نیازمند تعیین‌تکلیف','⚠',over?'danger':'')}${stat('اسناد فاقد شماره رسید',faNum(missing),'در صورت نیاز تکمیل شود','▧',missing?'warn':'')}</div>
@@ -3341,11 +3371,11 @@ window.addEventListener('resize',()=>{clearTimeout(window.__fitT);window.__fitT=
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(current==='finance')fitFinanceStats()});
 
 function finSummaryRows(r){return [['شرح',r.title||'—'],['نوع',finKind(r)],['مبلغ',fmtMoney(finMoney(r))+' تومان'],['تاریخ',r.date||'—']]}
-function finBackBtn(to,label){return `<button class="btn" onclick="go('${to}')">→ ${label}</button>`}
+function finBackBtn(to,label){return `<button class="btn" onclick="go(${jsArg(to)})">→ ${label}</button>`}
 function finOpen(from,id){window.__finBack=from;detail('finance',id)}
 function finPager(total,page,fn){
   const pages=Math.max(1,Math.ceil(total/FIN_PAGE));if(pages<=1)return '';
-  return `<div class="fin-pager"><button class="mini" ${page<=1?'disabled':''} onclick="${fn}(${page-1})">‹ قبلی</button><span>صفحه ${faNum(page)} از ${faNum(pages)}</span><button class="mini" ${page>=pages?'disabled':''} onclick="${fn}(${page+1})">بعدی ›</button></div>`;
+  return `<div class="fin-pager"><button class="mini" ${page<=1?'disabled':''} onclick="${jsArg(fn)}(${jsArg(page-1)})">‹ قبلی</button><span>صفحه ${faNum(page)} از ${faNum(pages)}</span><button class="mini" ${page>=pages?'disabled':''} onclick="${jsArg(fn)}(${jsArg(page+1)})">بعدی ›</button></div>`;
 }
 function finUnitOptions(arr,cur){return [...new Set(arr.map(r=>r.unit||r.category).filter(Boolean))].map(u=>`<option ${u===cur?'selected':''}>${esc(u)}</option>`).join('')}
 
@@ -3363,7 +3393,7 @@ function finCkHead(kind){return `<th class="ck"><input type="checkbox" id="finCk
 const FIN_VOID_CHIPS=['ثبت اشتباه','مبلغ نادرست','ثبت تکراری','تراکنش انجام نشد','سند اصلاحی ثبت شد'];
 function finBar(kind){
   const n=FIN_SEL[kind].size;if(!n)return '';const cw=canWrite('finance'),cd=canDelete('finance');
-  return `<div class="fin-bar"><b>${faNum(n)} مورد انتخاب شده</b><span class="sp"></span>${kind==='all'?(cw?`<button class="btn danger" onclick="finBulkVoid()">ابطال انتخاب‌شده‌ها</button>`:''):`${cw?`<button class="btn soft" onclick="finBulkRestore()">بازگردانی</button>`:''}${cd?`<button class="btn danger" onclick="finBulkPurge()">حذف دائمی</button>`:''}`}<button class="btn" onclick="finClearSel('${kind}')">لغو انتخاب</button></div>`;
+  return `<div class="fin-bar"><b>${faNum(n)} مورد انتخاب شده</b><span class="sp"></span>${kind==='all'?(cw?`<button class="btn danger" onclick="finBulkVoid()">ابطال انتخاب‌شده‌ها</button>`:''):`${cw?`<button class="btn soft" onclick="finBulkRestore()">بازگردانی</button>`:''}${cd?`<button class="btn danger" onclick="finBulkPurge()">حذف دائمی</button>`:''}`}<button class="btn" onclick="finClearSel(${jsArg(kind)})">لغو انتخاب</button></div>`;
 }
 function finRefreshBar(kind){
   const el=document.getElementById(kind==='all'?'finBarAll':'finBarVoid');if(el)el.innerHTML=finBar(kind);
@@ -3379,7 +3409,7 @@ function finAllBody(){
   const paid=rows.filter(r=>!finIsReceipt(r)).reduce((n,r)=>n+finMoney(r),0),rec=rows.filter(finIsReceipt).reduce((n,r)=>n+finMoney(r),0);
   const sum=`<div class="fin-sum"><span>تعداد نمایش‌داده‌شده <b>${faNum(rows.length)}</b></span><span class="o">جمع پرداخت <b>${fmtMoney(paid)}</b> تومان</span><span class="g">جمع دریافت <b>${fmtMoney(rec)}</b> تومان</span></div><div id="finBarAll">${finBar('all')}</div>`;
   if(!rows.length)return sum+`<section class="card"><div class="fin-empty-filter"><b style="display:block;color:var(--ink);margin-bottom:6px;font-size:14px">${live.size?'نتیجه‌ای با این فیلتر پیدا نشد.':'هنوز تراکنشی ثبت نشده است.'}</b>${live.size?'عبارت جست‌وجو یا فیلترها را تغییر دهید.':'از صفحهٔ امور مالی، پرداخت یا دریافت جدید ثبت کنید.'}</div></section>`;
-  const out=sum+`<section class="card tblbox"><table class="tbl fin-tbl"><thead><tr>${cw?finCkHead('all'):''}<th>#</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${slice.map((r,i)=>`<tr>${cw?finCk('all',r.id):''}<td data-label="ردیف">${faNum(base+i+1)}</td><td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small style="color:var(--muted)">${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill ${finIsReceipt(r)?'green':'gold'}">${finKind(r)}</span></td><td data-label="تاریخ">${esc(r.date||'—')}</td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="واحد">${esc(r.unit||r.category||'—')}</td><td data-label="وضعیت">${esc(r.status||'—')}</td><td class="act"><button class="mini" onclick="finOpen('financeall','${r.id}')">جزئیات</button></td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finAllPage');
+  const out=sum+`<section class="card tblbox"><table class="tbl fin-tbl"><thead><tr>${cw?finCkHead('all'):''}<th>#</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>واحد</th><th>وضعیت</th><th></th></tr></thead><tbody>${slice.map((r,i)=>`<tr>${cw?finCk('all',r.id):''}<td data-label="ردیف">${faNum(base+i+1)}</td><td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small style="color:var(--muted)">${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill ${finIsReceipt(r)?'green':'gold'}">${finKind(r)}</span></td><td data-label="تاریخ">${esc(r.date||'—')}</td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="واحد">${esc(r.unit||r.category||'—')}</td><td data-label="وضعیت">${esc(r.status||'—')}</td><td class="act"><button class="mini" onclick="finOpen('financeall',${jsArg(r.id)})">جزئیات</button></td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finAllPage');
   setTimeout(()=>finRefreshBar('all'),0);return out;
 }
 function finAllUpdate(p){Object.assign(FIN_ALL,p);if(!('page' in p))FIN_ALL.page=1;const el=document.getElementById('finAllBody');if(el)el.innerHTML=finAllBody()}
@@ -3411,7 +3441,7 @@ function finVoidBody(){
   const total=rows.reduce((n,r)=>n+finMoney(r),0);
   if(!rows.length)return `<section class="card"><div class="empty"><b>${live.size?'نتیجه‌ای پیدا نشد.':'سند مالی باطل‌شده‌ای وجود ندارد.'}</b>${live.size?'عبارت جست‌وجو را تغییر دهید.':'هر سندی که ابطال شود، همراه با دلیلش اینجا نگهداری می‌شود.'}</div></section>`;
   const out=`<div class="fin-sum"><span class="r">تعداد <b>${faNum(rows.length)}</b> سند</span><span>مجموع مبالغ باطل‌شده <b>${fmtMoney(total)}</b> تومان</span></div><div id="finBarVoid">${finBar('void')}</div>
-  <section class="card tblbox"><table class="tbl fin-tbl"><thead><tr>${sel?finCkHead('void'):''}<th>شرح</th><th>نوع</th><th>مبلغ (تومان)</th><th>تاریخ ابطال</th><th>دلیل ابطال</th><th></th></tr></thead><tbody>${slice.map(r=>`<tr class="vd">${sel?finCk('void',r.id):''}<td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small>${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill gray">${finKind(r)}</span></td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="تاریخ ابطال">${esc(r.voidedAt||'—')}${r.voidedBy?`<br><small>${esc(r.voidedBy)}</small>`:''}</td><td class="rsn" data-label="دلیل"><span title="${esc(r.voidReason||'')}">${esc(r.voidReason||'—')}</span></td><td class="act"><button class="mini" onclick="finOpen('financevoid','${r.id}')">جزئیات</button>${cw?`<button class="mini soft" onclick="financeVoidRestore('${r.id}')">بازگردانی</button>`:''}${cd?`<button class="mini red" onclick="financeVoidPurge('${r.id}')">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finVoidPage');
+  <section class="card tblbox"><table class="tbl fin-tbl"><thead><tr>${sel?finCkHead('void'):''}<th>شرح</th><th>نوع</th><th>مبلغ (تومان)</th><th>تاریخ ابطال</th><th>دلیل ابطال</th><th></th></tr></thead><tbody>${slice.map(r=>`<tr class="vd">${sel?finCk('void',r.id):''}<td data-label="شرح"><b>${esc(r.title||'—')}</b>${r.code?`<br><small>${esc(r.code)}</small>`:''}</td><td data-label="نوع"><span class="pill gray">${finKind(r)}</span></td><td class="amt" data-label="مبلغ">${fmtMoney(finMoney(r))}</td><td data-label="تاریخ ابطال">${esc(r.voidedAt||'—')}${r.voidedBy?`<br><small>${esc(r.voidedBy)}</small>`:''}</td><td class="rsn" data-label="دلیل"><span title="${esc(r.voidReason||'')}">${esc(r.voidReason||'—')}</span></td><td class="act"><button class="mini" onclick="finOpen('financevoid',${jsArg(r.id)})">جزئیات</button>${cw?`<button class="mini soft" onclick="financeVoidRestore(${jsArg(r.id)})">بازگردانی</button>`:''}${cd?`<button class="mini red" onclick="financeVoidPurge(${jsArg(r.id)})">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`+finPager(rows.length,f.page,'finVoidPage');
   setTimeout(()=>finRefreshBar('void'),0);return out;
 }
 function finVoidUpdate(p){Object.assign(FIN_VOID,p);if(!('page' in p))FIN_VOID.page=1;const el=document.getElementById('finVoidBody');if(el)el.innerHTML=finVoidBody()}
@@ -3635,14 +3665,14 @@ function inboxItems(){
     if(isCentral&&canView('proposals'))records('proposals').filter(r=>['ثبت‌شده','نیازمند تکمیل','آماده دستورکار'].includes(r.status)).forEach(r=>add('proposals',r,'پیشنهاد برای بررسی یا تعیین دستورکار ثبت شده است.','بررسی پیشنهاد'));
     if(email==='finance@basaeer.ir'&&canView('finance'))records('finance').filter(r=>!r.voided&&['ثبت اولیه','نیازمند تکمیل','نیازمند تعیین‌تکلیف'].includes(r.status)).forEach(r=>add('finance',r,'این تراکنش به بررسی مالی نیاز دارد.','بررسی تراکنش','مالی'));
   }
-  return out.sort((a,b)=>{const p=x=>x.priority==='فوری'?0:x.priority==='بالا'?1:2;return p(a)-p(b)||String(a.due||'9999').localeCompare(String(b.due||'9999'),'fa')});
+  return out.sort((a,b)=>{const p=x=>x.priority==='فوری'?0:x.priority==='بالا'?1:2;return p(a)-p(b)||compareJalaliDates(a.due||'9999',b.due||'9999')});
 }
 function updateInboxBadge(){
   const b=document.getElementById('inboxBadge');if(!b)return;const n=inboxItems().length;b.textContent=n>99?'۹۹+':faNum(n);b.style.display=n?'':'none';
 }
 function inboxPage(){
   const items=inboxItems(),high=items.filter(x=>x.priority==='فوری'||x.priority==='بالا').length;
-  const content=items.length?`<div class="inbox-list">${items.map(x=>`<button type="button" class="inbox-item" onclick="go('${x.k}');setTimeout(()=>detail('${x.k}','${x.r.id}'),0)"><span class="inbox-icon">${x.kind==='راهبری'?'↗':x.k==='tasks'?'◷':x.k==='requests'?'⇢':x.k==='decisions'?'✓':x.k==='reports'?'▤':x.k==='finance'?'◈':'＋'}</span><span class="inbox-main"><b>${esc(x.r.title||x.r.code||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.reason)}</small><small>وضعیت: ${esc(x.status)}${x.due?' · موعد: '+esc(x.due):''}</small></span><span class="inbox-side"><i class="pill ${x.priority==='فوری'?'red':x.priority==='بالا'?'gold':'gray'}">${esc(x.priority)}</i><b>${esc(x.action)}</b></span></button>`).join('')}</div>`:`<section class="card"><div class="empty"><b>موردی در صندوق ارجاعات شما نیست.</b>با ثبت ارجاع، درخواست یا کار مرتبط، موارد لازم برای اقدام در این بخش نمایش داده می‌شوند.</div></section>`;
+  const content=items.length?`<div class="inbox-list">${items.map(x=>`<button type="button" class="inbox-item" onclick="go(${jsArg(x.k)});setTimeout(()=>detail(${jsArg(x.k)},${jsArg(x.r.id)}),0)"><span class="inbox-icon">${x.kind==='راهبری'?'↗':x.k==='tasks'?'◷':x.k==='requests'?'⇢':x.k==='decisions'?'✓':x.k==='reports'?'▤':x.k==='finance'?'◈':'＋'}</span><span class="inbox-main"><b>${esc(x.r.title||x.r.code||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.reason)}</small><small>وضعیت: ${esc(x.status)}${x.due?' · موعد: '+esc(x.due):''}</small></span><span class="inbox-side"><i class="pill ${x.priority==='فوری'?'red':x.priority==='بالا'?'gold':'gray'}">${esc(x.priority)}</i><b>${esc(x.action)}</b></span></button>`).join('')}</div>`:`<section class="card"><div class="empty"><b>موردی در صندوق ارجاعات شما نیست.</b>با ثبت ارجاع، درخواست یا کار مرتبط، موارد لازم برای اقدام در این بخش نمایش داده می‌شوند.</div></section>`;
   return head('صندوق ارجاعات','مواردی که بر اساس مسئولیت، واحد یا نقش حساب نیازمند بررسی و اقدام هستند.')+`<div class="grid stats">${stat('کل موارد',faNum(items.length),'ارجاع‌ها و کارهای باز','↩')}${stat('اولویت بالا و فوری',faNum(high),'نیازمند توجه بیشتر','!')}${stat('در انتظار اقدام',faNum(items.length),'بر اساس اطلاعات ثبت‌شده','◷')}${stat('حساب فعلی',esc(accountRoleTitle({email:window.BASAAER_USER?.email,role:window.BASAAER_ROLE==='guest'?'viewer':window.BASAAER_ROLE})),'مسئولیت فعال','♙')}</div><section class="card panel"><div class="panelhead"><h2>موارد قابل پیگیری</h2><span class="pill">${faNum(items.length)} مورد</span></div>${content}</section><p class="footnote">این صندوق از رکوردها و ارجاعات موجود سامانه ساخته می‌شود؛ منبع اصلی اطلاعات در بخش مربوطه باقی می‌ماند و برای هر مورد می‌توانید پرونده اصلی را باز کنید.</p>`;
 }
 function notifData(){
@@ -3663,12 +3693,12 @@ function updateBell(){
   document.getElementById('bellBtn')?.classList.toggle('has',!!count);updateInboxBadge();
   if(document.getElementById('bellPop')?.classList.contains('show'))renderBell();
 }
-function bellRow(x,t,cls){const d=x.n-t;return `<button class="bell-it" onclick="bellOpen('${x.k}','${x.r.id}')"><i class="${cls}"></i><span><b>${esc(x.r.title||'—')}</b><small>${esc(modules[x.k].title)} · ${fmtJ(x.j)} · ${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</small></span></button>`}
+function bellRow(x,t,cls){const d=x.n-t;return `<button class="bell-it" onclick="bellOpen(${jsArg(x.k)},${jsArg(x.r.id)})"><i class="${cls}"></i><span><b>${esc(x.r.title||'—')}</b><small>${esc(modules[x.k].title)} · ${fmtJ(x.j)} · ${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</small></span></button>`}
 function renderBell(){
   const d=notifData(),items=inboxItems(),el=document.getElementById('bellPop');if(!el)return;
   const sec=(t,a,cls)=>a.length?`<div class="bell-sec">${t} <em>${faNum(a.length)}</em></div>${a.slice(0,4).map(x=>bellRow(x,d.t,cls)).join('')}${a.length>4?`<button class="bell-more" onclick="bellGo('followup')">و ${faNum(a.length-4)} مورد دیگر…</button>`:''}`:'';
-  const inboxPreview=items.slice(0,5).map(x=>`<button class="bell-it" onclick="go('${x.k}');setTimeout(()=>detail('${x.k}','${x.r.id}'),0);closeBell()"><i class="${x.priority==='فوری'?'r':x.priority==='بالا'?'o':'g'}"></i><span><b>${esc(x.r.title||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.action)}</small></span></button>`).join('');
-  el.innerHTML=`<div class="bell-head"><b>صندوق ارجاعات و یادآورها</b><small>${faNum(items.length)} مورد قابل پیگیری · موعدها تا ${faNum(d.days)} روز آینده</small></div><div class="bell-body">${items.length?`<div class="bell-sec">ارجاعات و اقدامات <em>${faNum(items.length)}</em></div>${inboxPreview}`:'<div class="bell-empty"><b>ارجاع بازی وجود ندارد</b>موارد نیازمند اقدام در این بخش نمایش داده می‌شوند.</div>'}${sec('موعدهای معوق',d.overdue,'r')}${sec('نزدیک به موعد',d.soon,'o')}${d.fin.length?`<div class="bell-sec">امور مالی <em>${faNum(d.fin.length)}</em></div>${d.fin.map(f=>`<button class="bell-it" onclick="bellGo('${f.k}')"><i class="${f.d?'r':'o'}"></i><span><b>${f.t}</b><small>${f.s}</small></span></button>`).join('')}`:''}</div>
+  const inboxPreview=items.slice(0,5).map(x=>`<button class="bell-it" onclick="go(${jsArg(x.k)});setTimeout(()=>detail(${jsArg(x.k)},${jsArg(x.r.id)}),0);closeBell()"><i class="${x.priority==='فوری'?'r':x.priority==='بالا'?'o':'g'}"></i><span><b>${esc(x.r.title||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.action)}</small></span></button>`).join('');
+  el.innerHTML=`<div class="bell-head"><b>صندوق ارجاعات و یادآورها</b><small>${faNum(items.length)} مورد قابل پیگیری · موعدها تا ${faNum(d.days)} روز آینده</small></div><div class="bell-body">${items.length?`<div class="bell-sec">ارجاعات و اقدامات <em>${faNum(items.length)}</em></div>${inboxPreview}`:'<div class="bell-empty"><b>ارجاع بازی وجود ندارد</b>موارد نیازمند اقدام در این بخش نمایش داده می‌شوند.</div>'}${sec('موعدهای معوق',d.overdue,'r')}${sec('نزدیک به موعد',d.soon,'o')}${d.fin.length?`<div class="bell-sec">امور مالی <em>${faNum(d.fin.length)}</em></div>${d.fin.map(f=>`<button class="bell-it" onclick="bellGo(${jsArg(f.k)})"><i class="${f.d?'r':'o'}"></i><span><b>${f.t}</b><small>${f.s}</small></span></button>`).join('')}`:''}</div>
   <div class="bell-foot"><button class="btn primary" onclick="bellGo('inbox')">ورود به صندوق ارجاعات</button><button class="btn soft" onclick="bellGo('followup')">مرکز پیگیری</button><button class="btn" onclick="bellGo('settings')">تنظیمات</button></div>`;
 }
 function toggleBell(e){e&&e.stopPropagation();const el=document.getElementById('bellPop');if(!el)return;const on=!el.classList.contains('show');if(on)renderBell();el.classList.toggle('show',on);document.getElementById('bellBtn').setAttribute('aria-expanded',on)}
@@ -3707,6 +3737,7 @@ function settingsPrefsPanel(){
 }
 async function checkWeeklyBackup(){
   if(!(window.BASAAER_ROLE==='admin'||window.BASAAER_IS_SUPER))return;
+  if(document.getElementById('modalbg')?.classList.contains('show'))return;
   const p=prefs(),now=Date.now(),W=7*864e5;
   if(!p.weeklyBackup||now-p.lastBackup<W||now-p.askedBackup<864e5)return;
   setPref('askedBackup',now);
@@ -3844,7 +3875,7 @@ function renderAccessAdmin(){
   const isSelf=user.user_id===window.BASAAER_USER?.id;
   const roleLabels={admin:'دسترسی کامل',viewer:'راهبری / مشاهده',manager:'مدیر واحد',finance:'مدیر بخش مالی'};
   host.innerHTML=`<div class="access-head"><div><span class="eyebrow">حساب‌های ثبت‌شده</span><h2>انتخاب حساب</h2></div><span class="pill ${user.is_active===false?'red':'green'}">${user.is_active===false?'غیرفعال':'فعال'}</span></div>
-  <div class="access-user-list">${ACCESS_USERS.map(u=>`<button type="button" class="access-user ${u.user_id===ACCESS_SELECTED?'active':''}" onclick="selectAccessUser('${u.user_id}')"><b>${esc(String(u.email||'').toLowerCase()==='mehman@basaeer.ir'?'راهبری':(u.display_name||u.email||'کاربر'))}</b><small>${esc(u.email||'بدون ایمیل')} · ${esc(accountRoleTitle(u))}${u.is_active===false?' · غیرفعال':''}</small></button>`).join('')}</div>
+  <div class="access-user-list">${ACCESS_USERS.map(u=>`<button type="button" class="access-user ${u.user_id===ACCESS_SELECTED?'active':''}" onclick="selectAccessUser(${jsArg(u.user_id)})"><b>${esc(String(u.email||'').toLowerCase()==='mehman@basaeer.ir'?'راهبری':(u.display_name||u.email||'کاربر'))}</b><small>${esc(u.email||'بدون ایمیل')} · ${esc(accountRoleTitle(u))}${u.is_active===false?' · غیرفعال':''}</small></button>`).join('')}</div>
   <div class="access-profile-grid"><label>نام نمایشی<input id="accessDisplayName" value="${esc(isGuidanceAccount?'راهبری':ACCESS_FORM.display_name)}" ${isGuidanceAccount?'disabled':''} onchange="accessProfileChange('display_name',this.value)"></label><label>نقش پایه<select id="accessRole" onchange="accessProfileChange('role',this.value)" ${isGuidanceAccount||isSelf?'disabled':''}>${isGuidanceAccount?`<option value="manager" selected>راهبری (نقش ذخیره‌شده حفظ می‌شود)</option>`:`<option value="viewer" ${ACCESS_FORM.role==='viewer'?'selected':''}>راهبری / مشاهده</option><option value="manager" ${ACCESS_FORM.role==='manager'?'selected':''}>مدیر واحد</option><option value="finance" ${ACCESS_FORM.role==='finance'?'selected':''}>مدیر مالی</option><option value="admin" ${ACCESS_FORM.role==='admin'?'selected':''}>دسترسی کامل</option>`}</select>${isGuidanceAccount?'<small>ایمیل، رمز و نقش ذخیره‌شده این حساب تغییر نمی‌کند.</small>':''}</label><label class="access-active"><input type="checkbox" ${ACCESS_FORM.is_active?'checked':''} ${isSelf||isGuidanceAccount?'disabled':''} onchange="accessProfileChange('is_active',this.checked)"> حساب فعال باشد</label></div>
   <div class="access-avatar-row"><div class="access-avatar-preview"><img id="accessAvatarPreview" alt="تصویر حساب" hidden><span id="accessAvatarFallback">ب</span></div><div class="access-avatar-controls"><b>تصویر حساب کاربری</b><small>تصویر در فضای ابری ذخیره می‌شود و برای کاربران سامانه قابل مشاهده است. فرمت JPG، PNG یا WebP · حداکثر ۲ مگابایت</small><input id="accessAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadAccessAvatar(this.files&&this.files[0])"><div class="actions"><button type="button" class="mini soft" onclick="removeAccessAvatar()" ${user.avatar_path?'':'disabled'}>حذف تصویر</button></div></div></div>
   <div class="access-section-title"><h2>مجوزهای بخش‌ها</h2><p>ثبت و ویرایش یک سطح مشترک است؛ حذف جداگانه کنترل می‌شود.</p></div>
@@ -3966,22 +3997,84 @@ function download(blob,name){
 
 $('#importfile').onchange=async e=>{
   if(!requireAdmin()){e.target.value='';return}
-  let f=e.target.files[0];if(!f) return;
+  let f=e.target.files[0];if(!f)return;
   try{
-    let x=JSON.parse(await f.text());
-    if(!x||typeof x.records!=='object'||Array.isArray(x.records)||!Object.values(x.records).every(v=>Array.isArray(v))){
+    const x=JSON.parse(await f.text());
+    if(!x||!x.records||typeof x.records!=='object'||Array.isArray(x.records)||
+       !Object.values(x.records).every(v=>Array.isArray(v))){
       toast('ساختار فایل پشتیبان معتبر نیست.');return;
     }
-    if(!(await uiConfirm({tone:'danger',title:'بازیابی از فایل پشتیبان',message:'بازیابی، اطلاعات فعلی را جایگزین می‌کند. ادامه می‌دهید؟',check:'از اطلاعات فعلی پشتیبان گرفته‌ام یا جایگزینی آن‌ها را می‌پذیرم.',okText:'جایگزین کن',cancelText:'انصراف',focusCancel:true}))){e.target.value='';return}
-    let restored={records:{},audit:Array.isArray(x.audit)?x.audit:[],settings:x.settings&&typeof x.settings==='object'?x.settings:{}};
-    Object.keys(modules).forEach(k=>{restored.records[k]=Array.isArray(x.records[k])?x.records[k]:[]});
-    db=restored;localStorage.setItem(DBKEY,JSON.stringify(db));
-    await sb.from('basaeer_records').delete().gt('id',0);
-    await sb.from('basaeer_audit').delete().gt('id',0);
-    await writeFullLocalDbToCloud();
-    toast('بازیابی و همگام‌سازی آنلاین انجام شد');go('home');
-  }catch(err){toast('فایل پشتیبان معتبر نیست.')}
-  e.target.value='';
+    const restored={records:{},audit:Array.isArray(x.audit)?x.audit:[],settings:x.settings&&typeof x.settings==='object'?x.settings:{}};
+    Object.keys(modules).forEach(k=>{
+      const list=Array.isArray(x.records[k])?x.records[k]:[];
+      restored.records[k]=list.filter(r=>r&&typeof r==='object'&&/^[\w-]{1,128}$/.test(String(r.id||'')));
+    });
+    if(!(await uiConfirm({tone:'danger',title:'بازیابی از فایل پشتیبان',
+      message:'ابتدا اطلاعات پشتیبان روی سرور ثبت می‌شود و فقط پس از موفقیت، رکوردهای اضافه حذف می‌شوند. تاریخچه تغییرات فعلی سرور حفظ خواهد شد.',
+      check:'از اطلاعات فعلی پشتیبان گرفته‌ام یا جایگزینی آن‌ها را می‌پذیرم.',
+      okText:'بازیابی ایمن',cancelText:'انصراف',focusCancel:true})))return;
+    if(!window.BASAAER_USER?.id)throw new Error('نشست کاربری معتبر نیست.');
+    // فایل‌های پیوست محلی نیز پیش از ثبت رکوردها به فضای ذخیره‌سازی منتقل می‌شوند.
+    for(const section of Object.keys(modules)){
+      for(const rec of restored.records[section]){
+        for(const att of (rec.attachments||[])){
+          if(att.storagePath)continue;
+          const blob=await idbGet(att.id).catch(()=>null);
+          if(!blob)continue;
+          const path=window.BASAAER_USER.id+'/'+att.id;
+          const {error:uploadError}=await sb.storage.from('basaeer-files').upload(path,blob,{upsert:true,contentType:att.mime||'application/octet-stream'});
+          if(uploadError)throw uploadError;
+          att.storagePath=path;
+        }
+      }
+    }
+
+    const rows=[];
+    Object.keys(modules).forEach(section=>restored.records[section].forEach(r=>
+      rows.push({section,record_id:String(r.id),data:r})));
+    rows.push({section:'_settings',record_id:'main',data:restored.settings});
+
+    // مرحله اول: ثبت همه داده‌های پشتیبان؛ تا موفقیت کامل هیچ رکوردی حذف نمی‌شود.
+    const {error:upsertError}=await sb.from('basaeer_records').upsert(rows,{onConflict:'section,record_id'});
+    if(upsertError)throw upsertError;
+
+    // تاریخچه فعلی سرور را بخوان و فقط رویدادهای غایبِ نسخه پشتیبان را اضافه کن.
+    const cloudBeforePrune=await readCloudDb();
+    const auditKey=a=>String(a?.atIso||a?.id||[a?.at,a?.action,a?.kind,a?.id].join('|'));
+    const existingAudit=new Set((cloudBeforePrune.logs||[]).map(v=>v.data).filter(Boolean).map(auditKey));
+    const missingAudit=restored.audit.filter(a=>a&&!existingAudit.has(auditKey(a)));
+    if(missingAudit.length){
+      const {error:auditError}=await sb.from('basaeer_audit').insert(missingAudit.map(data=>({data})));
+      if(auditError)throw auditError;
+    }
+
+    // مرحله دوم: حذف فقط رکوردهایی که در نسخه پشتیبان وجود ندارند.
+    const {data:serverRows,error:readError}=await sb.from('basaeer_records').select('section,record_id');
+    if(readError)throw readError;
+    const keep=new Set(rows.map(r=>r.section+'|'+r.record_id));
+    for(const row of (serverRows||[])){
+      if(row.section==='_settings'||keep.has(row.section+'|'+row.record_id))continue;
+      const {error:deleteError}=await sb.from('basaeer_records').delete()
+        .eq('section',row.section).eq('record_id',row.record_id);
+      if(deleteError)throw deleteError;
+    }
+
+    // تاریخچه موجود سرور پاک نمی‌شود؛ تاریخچه پشتیبان نیز در نسخه محلی ادغام می‌شود.
+    const cloud=await readCloudDb();
+    const auditMap=new Map();
+    [...(cloud.logs||[]).map(v=>v.data).filter(Boolean),...restored.audit].forEach(a=>{
+      if(!a)return;
+      const key=auditKey(a);
+      if(!auditMap.has(key))auditMap.set(key,a);
+    });
+    db={records:restored.records,audit:[...auditMap.values()].slice(0,500),settings:restored.settings};
+    localStorage.setItem(DBKEY,JSON.stringify(db));
+    toast('بازیابی اطلاعات انجام شد؛ تاریخچه سرور حفظ شد.');
+    go('home');
+  }catch(err){
+    console.error('Safe restore failed:',err);
+    toast('بازیابی کامل نشد؛ اطلاعات سرور پیش از مرحله حذف دست‌نخورده مانده‌اند. '+(err?.message||'خطای ارتباط'));
+  }finally{e.target.value=''}
 };
 
 async function resetDB(){
@@ -4017,7 +4110,7 @@ function applySecMode(){
 function limitedHome(){
   const keys=Object.keys(modules).filter(k=>canView(k));
   return head('خوش آمدید','بخش‌هایی که به آن‌ها دسترسی دارید')+
-  `<div class="grid quick">${keys.map(k=>`<button onclick="go('${k}')"><i>${canWrite(k)?'✎':'◉'}</i><b>${esc(modules[k].title)}</b><small>${records(k).length} مورد · ${canWrite(k)?'مشاهده، ثبت و ویرایش':'فقط مشاهده'}</small></button>`).join('')}</div>`;
+  `<div class="grid quick">${keys.map(k=>`<button onclick="go(${jsArg(k)})"><i>${canWrite(k)?'✎':'◉'}</i><b>${esc(modules[k].title)}</b><small>${records(k).length} مورد · ${canWrite(k)?'مشاهده، ثبت و ویرایش':'فقط مشاهده'}</small></button>`).join('')}</div>`;
 }
 
 /* ===== مسیریابی SPA تک‌فایلی =====
@@ -4061,7 +4154,7 @@ function archivePrintList(){
   const groups=buildArchiveGroups();
   const entries=[...groups.entries()].flatMap(([category,items])=>items.map(item=>({category,...item})));
   if(!entries.length){toast('موردی برای چاپ در بایگانی وجود ندارد');return}
-  const ordered=entries.sort((a,b)=>a.category.localeCompare(b.category,'fa')||String(b.date).localeCompare(String(a.date),'fa'));
+  const ordered=entries.sort((a,b)=>a.category.localeCompare(b.category,'fa')||compareJalaliDates(b.date,a.date));
   const body=printLetterhead('فهرست بایگانی اسناد',[['تعداد کل',faNum(ordered.length)],['تاریخ چاپ',printDate()]])+
     `<h1 class="doc-title">فهرست بایگانی اسناد</h1><table class="tbl"><thead><tr><th>ردیف</th><th>دسته‌بندی</th><th>عنوان سند / پرونده</th><th>بخش / مالک</th><th>تاریخ</th><th>شناسه / توضیح</th><th>نوع ثبت</th></tr></thead><tbody>${ordered.map((it,i)=>`<tr><td>${faNum(i+1)}</td><td>${esc(it.category)}</td><td><b>${esc(it.title)}</b></td><td>${esc(it.owner||'—')}</td><td>${esc(it.date||'—')}</td><td>${esc(it.note||'—')}</td><td>${it.kind==='manual'?'ثبت دستی':it.kind==='attachment'?'نسخه پیوست':'بایگانی خودکار'}</td></tr>`).join('')}</tbody></table>`+
     `<div class="endnote"><span>سامانه مدیریت شورای بصائر</span><span>چاپ فهرست بایگانی · ${new Date().toLocaleString('fa-IR')}</span></div>`;
@@ -4072,7 +4165,7 @@ function archivePage(){
   const order=['سند ساختاری','نسخه‌های قبلی اسناد ساختاری','اسناد ساختاری منسوخ','مصوبات مختومه','گزارش‌های بررسی‌شده','درخواست‌های مختومه','افراد و جایگاه‌های پیشین','پرونده‌های تغییر مسئولیت','پیشنهادهای تعیین‌تکلیف‌شده','اختلافات حل‌شده','گزارش‌های نهایی راهبری','ارزیابی‌های نهایی','رخدادهای مختومه','کارهای انجام‌شده','نسخه‌های قبلی پیوست‌ها','صورت‌جلسه','مصوبه','گزارش واحد','درخواست بین‌واحدی','فرد و جایگاه','تغییر مسئولیت','ارزیابی','پرونده','مالی','سایر'];
   const keys=[...groups.keys()].sort((a,b)=>{const x=order.indexOf(a),y=order.indexOf(b);return (x<0?999:x)-(y<0?999:y)||a.localeCompare(b,'fa')});
   const total=[...groups.values()].reduce((n,a)=>n+a.length,0);
-  const content=keys.map(type=>`<section class="card panel archive-group"><div class="panelhead"><h2>${esc(type)}</h2><span class="pill">${faNum(groups.get(type).length)} سند</span></div><div class="archive-items">${groups.get(type).sort((a,b)=>String(b.date).localeCompare(String(a.date),'fa')).map(it=>`<article class="archive-entry"><div class="archive-entry-main"><b>${esc(it.title)}</b><small>${esc(it.owner||'—')} ${it.date?'· '+esc(it.date):''} ${it.note?'· '+esc(it.note):''}</small></div><div class="actions">${it.kind==='attachment'?`<button class="mini" onclick="downloadAttach('${it.attachment.id}','${esc(it.attachment.name)}')">دریافت نسخه</button><button class="mini soft" onclick="go('${it.section}');setTimeout(()=>detail('${it.section}','${it.record.id}'),0)">پرونده اصلی</button>`:it.kind==='record'?`<button class="mini" onclick="go('${it.section}');setTimeout(()=>detail('${it.section}','${it.record.id}'),0)">مشاهده پرونده</button>`:`<button class="mini" onclick="detail('archive','${it.record.id}')">جزئیات</button>`}</div></article>`).join('')}</div></section>`).join('');
+  const content=keys.map(type=>`<section class="card panel archive-group"><div class="panelhead"><h2>${esc(type)}</h2><span class="pill">${faNum(groups.get(type).length)} سند</span></div><div class="archive-items">${groups.get(type).sort((a,b)=>compareJalaliDates(b.date,a.date)).map(it=>`<article class="archive-entry"><div class="archive-entry-main"><b>${esc(it.title)}</b><small>${esc(it.owner||'—')} ${it.date?'· '+esc(it.date):''} ${it.note?'· '+esc(it.note):''}</small></div><div class="actions">${it.kind==='attachment'?`<button class="mini" onclick="downloadAttach(${jsArg(it.attachment.id)},${jsArg(it.attachment.name)})">دریافت نسخه</button><button class="mini soft" onclick="go(${jsArg(it.section)});setTimeout(()=>detail(${jsArg(it.section)},${jsArg(it.record.id)}),0)">پرونده اصلی</button>`:it.kind==='record'?`<button class="mini" onclick="go(${jsArg(it.section)});setTimeout(()=>detail(${jsArg(it.section)},${jsArg(it.record.id)}),0)">مشاهده پرونده</button>`:`<button class="mini" onclick="detail('archive',${jsArg(it.record.id)})">جزئیات</button>`}</div></article>`).join('')}</div></section>`).join('');
   return head('بایگانی اسناد','گردآوری خودکار اسناد تعیین‌تکلیف‌شده، نسخه‌های پیشین و اسناد ثبت‌شده',`<button class="btn" onclick="archivePrintList()">چاپ فهرست</button><button class="btn primary" onclick="openForm('archive')">＋ ثبت سند دستی</button>`)+`<div class="archive-summary"><b>${faNum(total)}</b><span>مورد در بایگانی</span><small>این فهرست از سوابق موجود ساخته می‌شود؛ اطلاعات اصلی در پرونده مبدأ باقی می‌ماند.</small></div>${content||'<section class="card"><div class="empty">هنوز سندی برای بایگانی وجود ندارد.</div></section>'}`;
 }
 
@@ -4268,13 +4361,6 @@ document.addEventListener('keydown',e=>{
       e.preventDefault();e.stopImmediatePropagation();active.blur();return;
     }
     if($('#modalbg').classList.contains('show')){
-      // اگر تازه تقویم باز شده، Escape اول تقویم را ببندد نه کل فرم را
-      if(window._jpGuardUntil&&Date.now()<window._jpGuardUntil){
-        const picker=document.getElementById('jalaliPicker');
-        if(picker?.classList.contains('open')){
-          e.preventDefault();e.stopImmediatePropagation();window.closeJalaliPicker?.();return;
-        }
-      }
       e.preventDefault();e.stopImmediatePropagation();closeModal();return;
     }
     closeMenu();gDrop.classList.remove('show');e.stopImmediatePropagation();return;
@@ -4353,7 +4439,7 @@ function todayJ(){const n=new Date(),j=g2j(n.getFullYear(),n.getMonth()+1,n.getD
 function jDayNum(j){const g=j2g(j.y,j.m,j.d);return dayNum(g[0],g[1],g[2])}
 function jMonthLen(y,m){const ny=m===12?y+1:y,nm=m===12?1:m+1;return jDayNum({y:ny,m:nm,d:1})-jDayNum({y,m,d:1})}
 let jpYear=0,jpMonth=0,jpTarget=null;
-function jpRender(){const box=document.getElementById('jalaliPicker');if(!box)return;const today=todayJ(),len=jMonthLen(jpYear,jpMonth),g=j2g(jpYear,jpMonth,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;let html=`<div class="jp-head"><button type="button" onclick="jpNav(-1)">‹</button><b class="jp-title">${FA_MONTHS[jpMonth-1]} ${faPlain(jpYear)}</b><button type="button" onclick="jpNav(1)">›</button></div><div class="jp-grid">${FA_DAYS.map(d=>`<span class="jp-dayname">${d.slice(0,1)}</span>`).join('')}`;for(let i=0;i<first;i++)html+='<span></span>';for(let d=1;d<=len;d++){const selected=jpTarget&&parseDate(jpTarget.value),isSel=selected&&selected.y===jpYear&&selected.m===jpMonth&&selected.d===d,isToday=today.y===jpYear&&today.m===jpMonth&&today.d===d;html+=`<button type="button" class="jp-day${isSel?' selected':''}${isToday?' today':''}" onclick="jpChoose(${d})">${faNum(d)}</button>`}html+=`</div><div class="jp-foot"><button type="button" onclick="jpToday()">امروز</button><button type="button" onclick="closeJalaliPicker()">بستن</button></div>`;box.innerHTML=html}
+function jpRender(){const box=document.getElementById('jalaliPicker');if(!box)return;const today=todayJ(),len=jMonthLen(jpYear,jpMonth),g=j2g(jpYear,jpMonth,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;let html=`<div class="jp-head"><button type="button" onclick="jpNav(-1)">‹</button><b class="jp-title">${FA_MONTHS[jpMonth-1]} ${faPlain(jpYear)}</b><button type="button" onclick="jpNav(1)">›</button></div><div class="jp-grid">${FA_DAYS.map(d=>`<span class="jp-dayname">${d.slice(0,1)}</span>`).join('')}`;for(let i=0;i<first;i++)html+='<span></span>';for(let d=1;d<=len;d++){const selected=jpTarget&&parseDate(jpTarget.value),isSel=selected&&selected.y===jpYear&&selected.m===jpMonth&&selected.d===d,isToday=today.y===jpYear&&today.m===jpMonth&&today.d===d;html+=`<button type="button" class="jp-day${isSel?' selected':''}${isToday?' today':''}" onclick="jpChoose(${jsArg(d)})">${faNum(d)}</button>`}html+=`</div><div class="jp-foot"><button type="button" onclick="jpToday()">امروز</button><button type="button" onclick="closeJalaliPicker()">بستن</button></div>`;box.innerHTML=html}
 window._jpGuardUntil=0;
 window.openJalaliPicker=function(btn,ev){
   if(ev){try{ev.preventDefault();ev.stopPropagation()}catch(e){}}
@@ -4431,8 +4517,15 @@ function collectDated(){const out=[];DATED.forEach(k=>{if(!modules[k]||!canView(
 function classify(){const t=jDayNum(todayJ()),it=collectDated();const open=it.filter(x=>!x.closed);return{t,all:it,overdue:open.filter(x=>x.n<t||x.st==='معوق').sort((a,b)=>a.n-b.n),soon:open.filter(x=>x.n>=t&&x.n-t<=7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),later:open.filter(x=>x.n-t>7&&x.st!=='معوق').sort((a,b)=>a.n-b.n),done:it.filter(x=>x.closed)}}
 function refreshNotif(first){const c=classify(),n=c.overdue.length+c.soon.length,b=document.getElementById('followBadge');if(b){b.textContent='';b.style.display=n?'':'none'}if(first&&n)toast(faNum(c.overdue.length)+' مورد معوق و '+faNum(c.soon.length)+' مورد نزدیک به موعد؛ مرکز پیگیری را ببینید.')}
 const faPlain=n=>Number(n).toLocaleString('fa-IR',{useGrouping:false});
-const fmtJ=j=>faPlain(j.y)+'/'+faNum(String(j.m).padStart(2,'0'))+'/'+faNum(String(j.d).padStart(2,'0'));
-function fuTable(arr,t){if(!arr.length)return '<div class="empty"><b>موردی نیست.</b></div>';return `<div class="tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>موعد</th><th>فاصله</th><th>وضعیت</th><th></th></tr></thead><tbody>${arr.map(x=>{const d=x.n-t;return `<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${fmtJ(x.j)}</td><td>${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</td><td><span class="pill ${statusClass(x.st)}">${esc(x.st||'—')}</span></td><td><button class="mini" onclick="detail('${x.k}','${x.r.id}')">مشاهده</button></td></tr>`}).join('')}</tbody></table></div>`}
+const faPadded=n=>String(n).padStart(2,'0').replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const fmtJ=j=>faPlain(j.y)+'/'+faPadded(j.m)+'/'+faPadded(j.d);
+function compareJalaliDates(a,b){
+  const x=parseDate(a),y=parseDate(b);
+  if(x&&y)return jDayNum(x)-jDayNum(y);
+  if(x)return -1;if(y)return 1;
+  return String(a||'').localeCompare(String(b||''),'fa');
+}
+function fuTable(arr,t){if(!arr.length)return '<div class="empty"><b>موردی نیست.</b></div>';return `<div class="tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>موعد</th><th>فاصله</th><th>وضعیت</th><th></th></tr></thead><tbody>${arr.map(x=>{const d=x.n-t;return `<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${fmtJ(x.j)}</td><td>${d<0?faNum(-d)+' روز تأخیر':d===0?'امروز':faNum(d)+' روز مانده'}</td><td><span class="pill ${statusClass(x.st)}">${esc(x.st||'—')}</span></td><td><button class="mini" onclick="detail(${jsArg(x.k)},${jsArg(x.r.id)})">مشاهده</button></td></tr>`}).join('')}</tbody></table></div>`}
 function followupPage(){const c=classify();return head('مرکز پیگیری','کارها، مصوبات و موعدهای باز بر اساس نزدیکی به موعد')+`<div class="grid">${stat('معوق',faNum(c.overdue.length),'نیازمند اقدام فوری','!','')}${stat('تا ۷ روز آینده',faNum(c.soon.length),'نزدیک به موعد','◷','')}${stat('باز (دورتر)',faNum(c.later.length),'در برنامه','▤','')}${stat('تکمیل‌شده',faNum(c.done.length),'بسته یا انجام‌شده','✓','')}</div><div class="followup-panels">${panel('معوق',fuTable(c.overdue,c.t))}${panel('نزدیک به موعد',fuTable(c.soon,c.t))}${panel('باز و دورتر',fuTable(c.later,c.t))}</div>`}
 let calY=0,calM=0;
 function calendarPage(){const t=todayJ();if(!calY){calY=t.y;calM=t.m}return `<div id="calBox">${calGrid()}</div>`+listPage('calendar')}
@@ -4549,7 +4642,7 @@ setTimeout(go,3500)})()<\/script></body></html>`);
   w.document.close();
 }
 
-function calGrid(){const t=todayJ(),len=jMonthLen(calY,calM),g=j2g(calY,calM,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;const ev={};collectDated().forEach(x=>{if(x.j.y===calY&&x.j.m===calM)(ev[x.j.d]=ev[x.j.d]||[]).push(x)});let cells='';for(let i=0;i<first;i++)cells+='<div class="cal-c off"></div>';for(let d=1;d<=len;d++){const e=ev[d]||[],isT=t.y===calY&&t.m===calM&&t.d===d,hn=calHoliday(calY,calM,d),isF=(first+d-1)%7===6;cells+=`<div class="cal-c${isT?' today':''}${hn||isF?' hol':''}"><span class="cal-n">${faNum(d)}</span>${hn?`<small class="cal-hn">${esc(hn)}</small>`:''}${e.slice(0,2).map(x=>`<a class="cal-e ${x.closed?'done':''}" onclick="detail('${x.k}','${x.r.id}')" title="${esc(x.r.title||'')}">${esc(x.r.title||'—')}</a>`).join('')}${e.length>2?`<small>+${faNum(e.length-2)} مورد</small>`:''}</div>`}return `<style>.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;text-align:center;opacity:.65;padding:4px 0}.cal-c{min-height:84px;border:1px solid rgb(var(--a2)/.18);border-radius:10px;padding:5px;overflow:hidden}.cal-c.off{border:0}.cal-c.today{border-color:rgb(var(--a2));background:rgb(var(--a2)/.1)}.cal-n{font-size:11px;font-weight:700}.cal-e{display:block;font-size:10.5px;margin-top:3px;padding:1px 5px;border-radius:6px;background:rgb(var(--a2)/.16);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-e.done{opacity:.5;text-decoration:line-through}@media(max-width:680px){.cal-c{min-height:56px;padding:3px}.cal-e{font-size:9.5px}}</style>`+head('تقویم شمسی','جلسات، موعد مصوبات و تحویل گزارش‌ها',`<div class="cal-actions"><span><button class="btn" onclick="calNav(-1)">‹</button> <b>${FA_MONTHS[calM-1]} ${faPlain(calY)}</b> <button class="btn" onclick="calNav(1)">›</button></span><button class="btn soft" onclick="calPrintDialog()" title="چاپ تقویم این ماه برای نصب روی دیوار یا میز">⎙ چاپ تقویم</button></div>`)+`<section class="card panel"><div class="cal-g">${FA_DAYS.map(d=>`<div class="cal-h">${d}</div>`).join('')}${cells}</div></section>`}
+function calGrid(){const t=todayJ(),len=jMonthLen(calY,calM),g=j2g(calY,calM,1),first=(new Date(Date.UTC(g[0],g[1]-1,g[2])).getUTCDay()+1)%7;const ev={};collectDated().forEach(x=>{if(x.j.y===calY&&x.j.m===calM)(ev[x.j.d]=ev[x.j.d]||[]).push(x)});let cells='';for(let i=0;i<first;i++)cells+='<div class="cal-c off"></div>';for(let d=1;d<=len;d++){const e=ev[d]||[],isT=t.y===calY&&t.m===calM&&t.d===d,hn=calHoliday(calY,calM,d),isF=(first+d-1)%7===6;cells+=`<div class="cal-c${isT?' today':''}${hn||isF?' hol':''}"><span class="cal-n">${faNum(d)}</span>${hn?`<small class="cal-hn">${esc(hn)}</small>`:''}${e.slice(0,2).map(x=>`<a class="cal-e ${x.closed?'done':''}" onclick="detail(${jsArg(x.k)},${jsArg(x.r.id)})" title="${esc(x.r.title||'')}">${esc(x.r.title||'—')}</a>`).join('')}${e.length>2?`<small>+${faNum(e.length-2)} مورد</small>`:''}</div>`}return `<style>.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-h{font-size:11px;text-align:center;opacity:.65;padding:4px 0}.cal-c{min-height:84px;border:1px solid rgb(var(--a2)/.18);border-radius:10px;padding:5px;overflow:hidden}.cal-c.off{border:0}.cal-c.today{border-color:rgb(var(--a2));background:rgb(var(--a2)/.1)}.cal-n{font-size:11px;font-weight:700}.cal-e{display:block;font-size:10.5px;margin-top:3px;padding:1px 5px;border-radius:6px;background:rgb(var(--a2)/.16);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-e.done{opacity:.5;text-decoration:line-through}@media(max-width:680px){.cal-c{min-height:56px;padding:3px}.cal-e{font-size:9.5px}}</style>`+head('تقویم شمسی','جلسات، موعد مصوبات و تحویل گزارش‌ها',`<div class="cal-actions"><span><button class="btn" onclick="calNav(-1)">‹</button> <b>${FA_MONTHS[calM-1]} ${faPlain(calY)}</b> <button class="btn" onclick="calNav(1)">›</button></span><button class="btn soft" onclick="calPrintDialog()" title="چاپ تقویم این ماه برای نصب روی دیوار یا میز">⎙ چاپ تقویم</button></div>`)+`<section class="card panel"><div class="cal-g">${FA_DAYS.map(d=>`<div class="cal-h">${d}</div>`).join('')}${cells}</div></section>`}
 const SNAP={};
 function seedSnap(){Object.keys(modules).forEach(k=>records(k).forEach(r=>{SNAP[k+'|'+r.id]=JSON.stringify(r)}))}
 const lbl=(k,f)=>(modules[k]?.fields.find(x=>x[0]===f)||[])[1]||f;
@@ -4558,7 +4651,7 @@ function diffObj(kind,a,b){const out=[];new Set([...Object.keys(a||{}),...Object
 function diffItem(action,kind,item){if(!item||!item.id||kind==='settings')return[];const key=kind+'|'+item.id;if(action==='حذف'){delete SNAP[key];return[]}const old=SNAP[key];SNAP[key]=JSON.stringify(item);return old?diffObj(kind,JSON.parse(old),item):[]}
 function changesHtml(c){if(!c||!c.length)return '—';return c.map(x=>`<div><b>${esc(x.f)}:</b> <s style="opacity:.6">${esc(x.from)||'∅'}</s> ← ${esc(x.to)||'∅'}</div>`).join('')}
 function conflictList(){try{return JSON.parse(localStorage.getItem('basaeer_conflicts_v1')||'[]')}catch(e){return[]}}
-function conflictsPage(){const L=conflictList();return head('تعارض‌های ذخیره','تغییراتی که هم‌زمان با ویرایش کاربر دیگر رد شده‌اند؛ برای هر مورد نسخه مطلوب را انتخاب کنید')+(L.length?L.map((c,i)=>{const op=c.op||{},it=op.item||{},srv=(records(op.kind)||[]).find(r=>r.id===it.id),d=diffObj(op.kind,srv,it);return panel(esc(it.title||'—')+' — '+esc(title(op.kind)),`<div class="tblbox"><table class="tbl"><thead><tr><th>فیلد</th><th>نسخه سرور</th><th>نسخه شما</th></tr></thead><tbody>${d.map(x=>`<tr><td>${esc(x.f)}</td><td>${esc(x.from)||'∅'}</td><td>${esc(x.to)||'∅'}</td></tr>`).join('')||'<tr><td colspan="3">تفاوتی دیده نشد.</td></tr>'}</tbody></table></div><div class="actions" style="margin-top:10px"><button class="mini" onclick="conflictApply(${i})">اعمال نسخه من</button><button class="mini" onclick="conflictDrop(${i})">نگه‌داشتن نسخه سرور</button></div>`)}).join(''):`<section class="card"><div class="empty"><b>تعارضی ثبت نشده است.</b></div></section>`)}
+function conflictsPage(){const L=conflictList();return head('تعارض‌های ذخیره','تغییراتی که هم‌زمان با ویرایش کاربر دیگر رد شده‌اند؛ برای هر مورد نسخه مطلوب را انتخاب کنید')+(L.length?L.map((c,i)=>{const op=c.op||{},it=op.item||{},srv=(records(op.kind)||[]).find(r=>r.id===it.id),d=diffObj(op.kind,srv,it);return panel(esc(it.title||'—')+' — '+esc(title(op.kind)),`<div class="tblbox"><table class="tbl"><thead><tr><th>فیلد</th><th>نسخه سرور</th><th>نسخه شما</th></tr></thead><tbody>${d.map(x=>`<tr><td>${esc(x.f)}</td><td>${esc(x.from)||'∅'}</td><td>${esc(x.to)||'∅'}</td></tr>`).join('')||'<tr><td colspan="3">تفاوتی دیده نشد.</td></tr>'}</tbody></table></div><div class="actions" style="margin-top:10px"><button class="mini" onclick="conflictApply(${jsArg(i)})">اعمال نسخه من</button><button class="mini" onclick="conflictDrop(${jsArg(i)})">نگه‌داشتن نسخه سرور</button></div>`)}).join(''):`<section class="card"><div class="empty"><b>تعارضی ثبت نشده است.</b></div></section>`)}
 function conflictDrop(i){const L=conflictList();L.splice(i,1);localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(L));go('conflicts')}
 function conflictApply(i){const L=conflictList(),c=L.splice(i,1)[0];localStorage.setItem('basaeer_conflicts_v1',JSON.stringify(L));if(!c)return;const op=c.op;if(op.item&&op.kind&&db.records[op.kind]){const arr=db.records[op.kind],x=arr.findIndex(r=>r.id===op.item.id);if(x>-1)arr[x]=op.item;else arr.push(op.item)}op.recordDone=false;const q=outboxLoad();q.push(op);outboxSave(q);try{localStorage.setItem(DBKEY,JSON.stringify(db))}catch(e){}setSyncState('pending');flushOutbox();toast('نسخه شما برای ارسال در صف قرار گرفت.');go('conflicts')}
 /* ===== ورودی مبلغ با ممیز هزار، و گزارش مالی ===== */
@@ -4750,7 +4843,7 @@ function refreshTrashBadge(){const b=document.getElementById('trashBadge');if(!b
 function trashPage(){
   const L=trashItems();
   return head('سطل زباله','رکوردهای حذف‌شده تا زمانی که حذف دائمی نکنید قابل بازیابی‌اند')+(L.length?
-  `<section class="card tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>حذف‌کننده</th><th>زمان حذف</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${esc(x.r.deletedBy||'—')}</td><td>${new Date(x.r.deletedAt).toLocaleString('fa-IR')}</td><td>${canWrite(x.k)?`<button class="mini" onclick="trashRestore('${x.k}','${x.r.id}')">بازیابی</button>`:''} ${canDelete(x.k)?`<button class="mini" onclick="trashPurge('${x.k}','${x.r.id}')">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`
+  `<section class="card tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>حذف‌کننده</th><th>زمان حذف</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${esc(x.r.deletedBy||'—')}</td><td>${new Date(x.r.deletedAt).toLocaleString('fa-IR')}</td><td>${canWrite(x.k)?`<button class="mini" onclick="trashRestore(${jsArg(x.k)},${jsArg(x.r.id)})">بازیابی</button>`:''} ${canDelete(x.k)?`<button class="mini" onclick="trashPurge(${jsArg(x.k)},${jsArg(x.r.id)})">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`
   :`<section class="card"><div class="empty"><b>سطل زباله خالی است.</b></div></section>`);
 }
 function trashRestore(k,id){if(!requireWrite(k))return;const r=rawRecords(k).find(x=>x.id===id);if(!r)return;delete r.deletedAt;delete r.deletedBy;r.updatedAt=Date.now();save('بازیابی از سطل زباله',k,r);toast('رکورد بازیابی شد');go('trash')}
@@ -4853,9 +4946,14 @@ function pplShow(el){
   pplMatches=pplNames().filter(x=>(!q||pplNorm(x.n).includes(q))&&!(q&&pplNorm(x.n)===q));
   if(!pplMatches.length){pplHide();return}
   box.innerHTML='';pplMatches.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span></span><small></small>';b.children[0].textContent=x.n;b.children[1].textContent=x.p;
-    b.addEventListener('click',e=>{e.preventDefault();pplPick(i)});box.appendChild(b)});
-  const r=el.getBoundingClientRect();box.style.display='block';box.style.left=Math.max(8,Math.min(r.left,innerWidth-box.offsetWidth-8))+'px';
-  const below=innerHeight-r.bottom>box.offsetHeight+10;box.style.top=(below?r.bottom+4:Math.max(8,r.top-box.offsetHeight-4))+'px';pplIdx=-1;
+    // انتخاب را در pointerdown انجام بده تا blur ورودی فرصت بستن فهرست را نداشته باشد.
+    b.addEventListener('pointerdown',e=>{e.preventDefault();pplPick(i)});box.appendChild(b)});
+  const r=el.getBoundingClientRect(),vv=window.visualViewport;
+  const ox=vv?.offsetLeft||0,oy=vv?.offsetTop||0,vw=vv?.width||innerWidth,vh=vv?.height||innerHeight;
+  box.style.display='block';
+  box.style.left=Math.max(ox+8,Math.min(r.left+ox,ox+vw-box.offsetWidth-8))+'px';
+  const below=vh-(r.bottom+oy)>box.offsetHeight+10;
+  box.style.top=(below?r.bottom+oy+4:Math.max(oy+8,r.top+oy-box.offsetHeight-4))+'px';pplIdx=-1;
 }
 function pplHide(){const b=document.getElementById('pplSug');if(b)b.style.display='none';pplIdx=-1}
 function pplMove(d){const bs=document.querySelectorAll('#pplSug button');if(!bs.length)return;pplIdx=(pplIdx+d+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle('on',i===pplIdx))}
