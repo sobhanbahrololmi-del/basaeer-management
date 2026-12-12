@@ -749,10 +749,11 @@ html[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,rgb(var(-
 
 /* ===== UNITS ===== */
 .unitgrid{grid-template-columns:repeat(2,1fr)}
-.unitcard{padding:20px}
-.unitcard h3{font-size:14.5px;margin:0 0 8px;font-weight:800}
-.unitcard p{font-size:12.5px;color:var(--muted);line-height:1.8;margin:0}
-.unitcard footer{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;font-size:11.5px;color:var(--muted)}
+.unitcard{padding:20px;display:flex;flex-direction:column;min-height:218px}
+.unitcard h3{font-size:14.5px;margin:0 0 8px;font-weight:800;min-height:24px;display:flex;align-items:center}
+.unitcard p{font-size:12.5px;color:var(--muted);line-height:1.8;margin:0;min-height:48px}
+.unitcard footer{border-top:1px solid var(--line);margin-top:auto;padding-top:12px;font-size:11.5px;color:var(--muted)}
+.unitcard>.mini{align-self:flex-start}
 
 /* ===== REF PAGE ===== */
 .refgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -2821,7 +2822,7 @@ function fieldHtml(f,r){
       :f[2]==='money'
         ?`<input name="${f[0]}" value="${fmtMoneyStr(r[f[0]])}" inputmode="numeric" autocomplete="off" data-money="1" placeholder="مثلاً 1,000,000" ${req?'required':''}>`
       :isJalaliDateField(f)
-        ?`<div class="jalali-input-wrap"><input name="${f[0]}" value="${val}" placeholder="۱۴۰۵/۰۹/۱۹" autocomplete="off" data-jdate="1" ${req?'required':''}><button type="button" class="jalali-open" aria-label="انتخاب تاریخ" onclick="openJalaliPicker(this,event)">▦</button></div>`
+        ?`<div class="jalali-input-wrap"><input name="${f[0]}" value="${val}" placeholder="۱۴۰۵/۰۹/۱۹" autocomplete="off" data-jdate="1" ${req?'required':''}><button type="button" class="jalali-open" aria-label="انتخاب تاریخ" aria-haspopup="dialog" aria-expanded="false">▦</button></div>`
       :`<input name="${f[0]}" value="${val}" ${req?'required':''}>`;
   const dateClass=isJalaliDateField(f)?' date-field':'';
   const specialClass=['attendees','votes','decisionVotes'].includes(f[2])?' full':'';
@@ -4487,20 +4488,6 @@ document.addEventListener('pointerdown',e=>{
   const target=e.target instanceof Element?e.target:e.target?.parentElement;
   if(!target)return;
   // باز کردن تقویم: از انتشار رویداد به پس‌زمینهٔ مودال جلوگیری می‌شود تا فرم بسته نشود.
-  const openBtn=target.closest?.('.jalali-open');
-  if(openBtn&&!openBtn.disabled){
-    e.stopPropagation();
-    // اگر کیبورد باز نیست، همین‌جا باز کن (مسیر لمس پایدارتر از اتکا به click پس از blur است)
-    const ae=document.activeElement;
-    const editable=ae&&(ae.tagName==='TEXTAREA'||ae.isContentEditable||(ae.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|file|hidden)$/i.test(ae.type||'')));
-    const vv=window.visualViewport;
-    const kb=editable&&vv&&((window._jpBaseH||innerHeight)-vv.height>90);
-    if(!kb){
-      e.preventDefault();
-      window.openJalaliPicker(openBtn,e);
-    }
-    return;
-  }
   const b=document.getElementById('jalaliPicker');
   if(!b?.classList.contains('open'))return;
   if(b.contains(target)){e.stopPropagation();return}
@@ -4510,6 +4497,7 @@ document.addEventListener('pointerdown',e=>{
 },true);
 document.getElementById('jalaliPicker')?.addEventListener('click',e=>e.stopPropagation());
 document.getElementById('jalaliPicker')?.addEventListener('pointerdown',e=>e.stopPropagation());
+document.addEventListener('click',e=>{const b=e.target.closest?.('.jalali-open');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();window.openJalaliPicker(b,e)});
 
 const CLOSED=/انجام‌شده|بسته|لغو|برگزارشده|مختومه|حل‌شده|دریافت شد|نهایی/;
 const DATED=['calendar','meetings','tasks','decisions','reports','requests','proposals','disputes','incidents','evaluation'];
@@ -4843,7 +4831,7 @@ function refreshTrashBadge(){const b=document.getElementById('trashBadge');if(!b
 function trashPage(){
   const L=trashItems();
   return head('سطل زباله','رکوردهای حذف‌شده تا زمانی که حذف دائمی نکنید قابل بازیابی‌اند')+(L.length?
-  `<section class="card tblbox"><table class="tbl"><thead><tr><th>عنوان</th><th>بخش</th><th>حذف‌کننده</th><th>زمان حذف</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${esc(x.r.deletedBy||'—')}</td><td>${new Date(x.r.deletedAt).toLocaleString('fa-IR')}</td><td>${canWrite(x.k)?`<button class="mini" onclick="trashRestore(${jsArg(x.k)},${jsArg(x.r.id)})">بازیابی</button>`:''} ${canDelete(x.k)?`<button class="mini" onclick="trashPurge(${jsArg(x.k)},${jsArg(x.r.id)})">حذف دائمی</button>`:''}</td></tr>`).join('')}</tbody></table></section>`
+  `<section class="card tblbox trash-table-wrap"><table class="tbl trash-table"><thead><tr><th>عنوان</th><th>بخش</th><th>حذف‌کننده</th><th>زمان حذف</th><th>عملیات</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.r.title||'—')}</b></td><td>${esc(modules[x.k].title)}</td><td>${esc(x.r.deletedBy||'—')}</td><td>${new Date(x.r.deletedAt).toLocaleString('fa-IR')}</td><td><div class="trash-actions">${canWrite(x.k)?`<button class="mini" onclick="trashRestore(${jsArg(x.k)},${jsArg(x.r.id)})">بازیابی</button>`:''} ${canDelete(x.k)?`<button class="mini" onclick="trashPurge(${jsArg(x.k)},${jsArg(x.r.id)})">حذف دائمی</button>`:''}</div></td></tr>`).join('')}</tbody></table></section>`
   :`<section class="card"><div class="empty"><b>سطل زباله خالی است.</b></div></section>`);
 }
 function trashRestore(k,id){if(!requireWrite(k))return;const r=rawRecords(k).find(x=>x.id===id);if(!r)return;delete r.deletedAt;delete r.deletedBy;r.updatedAt=Date.now();save('بازیابی از سطل زباله',k,r);toast('رکورد بازیابی شد');go('trash')}
@@ -4922,7 +4910,7 @@ const _openForm=openForm;
 openForm=function(k,id,fd){const r=_openForm.apply(this,arguments);setTimeout(()=>{try{draftBind(k,id||null);pplBind(k)}catch(e){console.error(e)}},0);return r};
 /* ===== تکمیل خودکار نام افراد (متصل به «افراد و جایگاه‌ها») ===== */
 const PPL_LABEL=/مسئول(?!یت)|حاضر|نماینده|پیشنهاددهنده|گزارش‌دهنده|مجری|ذی‌نفع|سخنران|ثبت‌کننده/;
-let pplEl=null,pplIdx=-1,pplMatches=[];
+let pplEl=null,pplIdx=-1,pplMatches=[],pplGesture=null;
 function pplNames(){return records('people').filter(r=>r.status!=='غیرفعال'&&r.title).map(r=>({n:r.title.trim(),p:r.position||''}))}
 function pplBind(k){
   if(k==='people'||!modules[k])return;
@@ -4931,7 +4919,7 @@ function pplBind(k){
     if(!(f[2]==='text'||f[2]==='textarea')||!PPL_LABEL.test(f[1]))return;
     const el=form.elements[f[0]];if(!el||el._ppl)return;el._ppl=true;el.setAttribute('autocomplete','off');
     el.addEventListener('input',()=>pplShow(el));el.addEventListener('focus',()=>pplShow(el));
-    el.addEventListener('blur',()=>setTimeout(pplHide,160));
+    el.addEventListener('blur',()=>setTimeout(()=>{if(pplGesture)return;const box=document.getElementById('pplSug');if(box&&!box.contains(document.activeElement))pplHide()},260));
     el.addEventListener('keydown',e=>{const box=document.getElementById('pplSug');if(!box||box.style.display!=='block')return;
       if(e.key==='ArrowDown'){e.preventDefault();pplMove(1)}else if(e.key==='ArrowUp'){e.preventDefault();pplMove(-1)}
       else if(e.key==='Enter'&&pplIdx>=0){e.preventDefault();pplPick(pplIdx)}else if(e.key==='Escape')pplHide()});
@@ -4946,8 +4934,10 @@ function pplShow(el){
   pplMatches=pplNames().filter(x=>(!q||pplNorm(x.n).includes(q))&&!(q&&pplNorm(x.n)===q));
   if(!pplMatches.length){pplHide();return}
   box.innerHTML='';pplMatches.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span></span><small></small>';b.children[0].textContent=x.n;b.children[1].textContent=x.p;
-    // انتخاب را در pointerdown انجام بده تا blur ورودی فرصت بستن فهرست را نداشته باشد.
-    b.addEventListener('pointerdown',e=>{e.preventDefault();pplPick(i)});box.appendChild(b)});
+    // انتخاب فقط پس از یک ضربهٔ بدون جابه‌جایی انجام می‌شود؛ کشیدن انگشت برای اسکرول انتخاب محسوب نمی‌شود.
+    b.addEventListener('pointerdown',e=>{pplGesture={i,x:e.clientX,y:e.clientY,id:e.pointerId}});
+    b.addEventListener('click',e=>{if(e.detail===0){e.preventDefault();pplPick(i)}});
+    box.appendChild(b)});
   const r=el.getBoundingClientRect(),vv=window.visualViewport;
   const ox=vv?.offsetLeft||0,oy=vv?.offsetTop||0,vw=vv?.width||innerWidth,vh=vv?.height||innerHeight;
   box.style.display='block';
@@ -4956,6 +4946,9 @@ function pplShow(el){
   box.style.top=(below?r.bottom+oy+4:Math.max(oy+8,r.top+oy-box.offsetHeight-4))+'px';pplIdx=-1;
 }
 function pplHide(){const b=document.getElementById('pplSug');if(b)b.style.display='none';pplIdx=-1}
+document.addEventListener('pointerup',e=>{const g=pplGesture;if(!g||g.id!==e.pointerId)return;pplGesture=null;const dx=e.clientX-g.x,dy=e.clientY-g.y,hit=e.target.closest?.('#pplSug button');if(Math.hypot(dx,dy)<=9&&hit&&document.getElementById('pplSug')?.contains(hit)){pplPick(g.i)}});
+document.addEventListener('pointercancel',()=>{pplGesture=null});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#pplSug')&&e.target!==pplEl)pplHide()},true);
 function pplMove(d){const bs=document.querySelectorAll('#pplSug button');if(!bs.length)return;pplIdx=(pplIdx+d+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle('on',i===pplIdx))}
 function pplPick(i){
   const el=pplEl,x=pplMatches[i];if(!el||!x)return;
@@ -5038,6 +5031,30 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&personPickerNode()?
 .access-head,.access-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.access-head h2,.access-section-title h2{margin:2px 0;font-size:16px}.access-user-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0 18px}.access-user{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:inherit;cursor:pointer;min-width:0}.access-user.active{border-color:var(--primary);background:var(--primary-soft)}.access-user b,.access-user small{max-width:100%;overflow-wrap:anywhere}.access-user b{font-size:12px}.access-user small{font-size:10px;color:var(--muted)}.access-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.access-profile-grid>label{display:grid;gap:6px;font-size:11px;font-weight:700}.access-profile-grid input:not([type=checkbox]),.access-profile-grid select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:inherit;font:inherit}.access-active{display:flex!important;align-items:center;gap:8px}.access-section-title{margin:10px 0}.access-section-title p{font-size:10px;color:var(--muted);margin:0}.access-table th,.access-table td{text-align:center}.access-table th:first-child,.access-table td:first-child{text-align:right}.access-table input{width:18px;height:18px;accent-color:var(--primary)}.access-actions{justify-content:flex-end;margin:14px 0}.access-actions .btn{min-width:150px}
 @media(max-width:600px){.form-more-grid,.roster-checks,.access-profile-grid{grid-template-columns:minmax(0,1fr)}.roster-checks label{min-height:42px;padding:9px 11px}.vote-rows label{grid-template-columns:minmax(0,1fr) 105px}.access-table{min-width:490px}.access-user-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .side .nav button[data-p="trash"] span{font-family:Arial,sans-serif;font-size:17px!important;font-weight:700;filter:none!important;color:rgb(var(--a1))!important;opacity:1!important}
+/* ===== اصلاح تعامل لمسی و ثبات چیدمان ===== */
+#pplSug{touch-action:pan-y;overscroll-behavior-y:contain;max-height:min(320px,42vh)}
+#pplSug button{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.trash-table{min-width:940px!important;table-layout:fixed}
+.trash-table th:nth-child(1),.trash-table td:nth-child(1){width:27%}
+.trash-table th:nth-child(2),.trash-table td:nth-child(2){width:17%}
+.trash-table th:nth-child(3),.trash-table td:nth-child(3){width:17%}
+.trash-table th:nth-child(4),.trash-table td:nth-child(4){width:23%;white-space:nowrap}
+.trash-table th:nth-child(5),.trash-table td:nth-child(5){width:16%;white-space:nowrap}
+.trash-actions{display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-start;gap:7px;white-space:nowrap}
+.trash-actions .mini{flex:0 0 auto;white-space:nowrap}
+.jalali-open{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+@media(hover:none),(pointer:coarse){
+  button:hover,.mini:hover,.btn:hover,.card:hover,.stat:hover,.row:hover,.pill:hover,.quick button:hover,.nav button:hover{
+    transform:none!important;filter:none!important;
+  }
+  .card:hover,.stat:hover,.quick button:hover,.mini:hover,.btn:hover{
+    box-shadow:var(--shadow)!important;
+  }
+  button,.mini,.btn,.card,.stat,.row,.pill,.quick button,.nav button{
+    transition:background-color .12s,border-color .12s,color .12s!important;
+  }
+}
+@media(max-width:600px){.unitcard{min-height:210px;padding:15px}.trash-table{min-width:940px!important}}
 </style>
 <div id="jalaliPicker" role="dialog" aria-label="انتخاب تاریخ شمسی"></div>
 <style id="basaeer-v2">
@@ -5251,7 +5268,7 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
   window.addEventListener('orientationchange',()=>setTimeout(()=>{base=vv?vv.height:innerHeight;window._jpBaseH=base},500));
   const isEditable=el=>el&&(el.tagName==='TEXTAREA'||el.isContentEditable||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|color|range|file|image|hidden)$/i.test(el.type||'')));
   const keyboardUp=()=>isEditable(document.activeElement)&&(vv?(base-vv.height>90):matchMedia('(pointer:coarse)').matches);
-  const TRIG='.cs-btn,[data-person-picker],.jalali-open';
+  const TRIG='.cs-btn,[data-person-picker]';
   function afterKeyboard(fn){
     const ae=document.activeElement;let done=false,t;
     const run=()=>{if(done)return;done=true;clearTimeout(t);vv&&vv.removeEventListener('resize',onr);requestAnimationFrame(()=>setTimeout(fn,40))};
