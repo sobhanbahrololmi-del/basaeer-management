@@ -1636,7 +1636,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       window.BASAAER_ROLE=null;window.BASAAER_USER=null;window.BASAAER_UNIT=null;window.BASAAER_IS_SUPER=false;window.BASAAER_PERMISSIONS={};
       document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
       const app=document.querySelector('.app');if(app)app.style.display='none';
-      document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;window.BASAAER_AVATAR_PATH=null;window.BASAAER_REFRESH_AVATAR?.(null);document.getElementById('sidebarAccountName')?.replaceChildren();gate.style.display='flex';input.value='';error.textContent='';resetLoginMotion();if(loginHint){loginHint.textContent='با موفقیت از حساب خارج شدید.';loginHint.classList.add('logout-success')}
+      document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;window.BASAAER_PERSON_ID=null;window.BASAAER_UNIT=null;window.BASAAER_AVATAR_PATH=null;window.BASAAER_REFRESH_AVATAR?.(null);document.getElementById('sidebarAccountName')?.replaceChildren();gate.style.display='flex';input.value='';error.textContent='';resetLoginMotion();if(loginHint){loginHint.textContent='با موفقیت از حساب خارج شدید.';loginHint.classList.add('logout-success')}
       setSyncState('local');
     }catch(err){
       console.error('Sign out failed:',err);
@@ -2528,7 +2528,7 @@ window.addEventListener('focus',async()=>{
   }catch(e){}finally{profileFocusCheckInFlight=false}
 });
 window.BASAAER_START_SESSION=async function(user){
-  const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role,display_name,email,is_active,avatar_path').eq('user_id',user.id).single();
+  const {data:profile,error:pe}=await sb.from('basaeer_profiles').select('role,display_name,email,is_active,avatar_path,person_record_id,unit').eq('user_id',user.id).single();
   if(pe||!profile) throw new Error('پروفایل کاربری پیدا نشد. اجرای ساخت جدول کاربران و ساخت حساب را بررسی کنید.');
   if(profile.is_active===false) throw new Error('این حساب توسط مدیر سامانه غیرفعال شده است.');
   const profileEmail=String(user.email||profile.email||'').toLowerCase();
@@ -2538,7 +2538,8 @@ window.BASAAER_START_SESSION=async function(user){
   if(!ROLE_MAP[profile.role]) throw new Error('نقش کاربری معتبر نیست.');
   window.BASAAER_ROLE=isGuidanceAccount?'guest':ROLE_MAP[profile.role];
   window.BASAAER_USER=user;
-  window.BASAAER_UNIT=null;try{const {data:unitRow,error:unitErr}=await sb.from('basaeer_profiles').select('unit').eq('user_id',user.id).single();if(!unitErr&&unitRow?.unit)window.BASAAER_UNIT=unitRow.unit}catch(e){}
+  window.BASAAER_PERSON_ID=profile.person_record_id||null;
+  window.BASAAER_UNIT=profile.unit||null;
 window.BASAAER_AVATAR_PATH=profile.avatar_path||null;
   await window.BASAAER_REFRESH_AVATAR?.(window.BASAAER_AVATAR_PATH);
   window.BASAAER_IS_SUPER=String(user.email||profile.email||'').toLowerCase()==='sobhanbahrololmi@gmail.com';
@@ -3830,8 +3831,10 @@ const PREF_DEF={notifDays:3,browserNotif:false,weeklyBackup:true,lastBackup:0,as
 function prefs(){try{return Object.assign({},PREF_DEF,JSON.parse(localStorage.getItem('basaeer_prefs')||'{}'))}catch(e){return Object.assign({},PREF_DEF)}}
 function setPref(k,v){const p=prefs();p[k]=v;try{localStorage.setItem('basaeer_prefs',JSON.stringify(p))}catch(e){}}
 function inboxUnitForUser(){
+  const profileUnit=String(window.BASAAER_UNIT||'').trim();
+  if(profileUnit)return profileUnit;
   const email=String(window.BASAAER_USER?.email||'').toLowerCase();
-  return ({'sports@basaeer.ir':'ورزشی','culture@basaeer.ir':'فرهنگی','finance@basaeer.ir':'مالی','secretary@basaeer.ir':'شورا و دبیرخانه','sobhanbahrololmi@gmail.com':'شورا و دبیرخانه'}[email]||'');
+  return ({'sports@basaeer.ir':'ورزشی','culture@basaeer.ir':'فرهنگی','finance@basaeer.ir':'مالی','secretary@basaeer.ir':'شورا و دبیرخانه','sobhanbahrololmi@gmail.com':'رسانه'}[email]||'');
 }
 function inboxItems(){
   const email=String(window.BASAAER_USER?.email||'').toLowerCase(),unit=inboxUnitForUser();
@@ -3839,16 +3842,22 @@ function inboxItems(){
   const norm=x=>String(x||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').trim().toLocaleLowerCase();
   const open=x=>!/(انجام‌شده|انجام شده|مختومه|تحویل‌شده|تحویل شده|ردشده|رد شده|بسته|لغوشده|لغو شده|حل‌شده|حل شده|باطل‌شده)/.test(String(x.status||x.state||''));
   const out=[],seen=new Set();
-  const add=(k,r,reason,action,kind='ارجاع')=>{if(!r||!canView(k))return;const key=k+'|'+r.id;if(seen.has(key))return;seen.add(key);out.push({k,r,reason,action,kind,status:r.status||r.state||'ثبت‌شده',due:r.due||r.deadline||'',priority:r.priority||'عادی'})};
   const people=canView('people')?records('people'):[];
-  const personIds=people.filter(p=>norm(p.title)===norm(name)).map(p=>String(p.id));
+  const personIds=new Set(people.filter(p=>norm(p.title)===norm(name)).map(p=>String(p.id)));
+  if(window.BASAAER_PERSON_ID)personIds.add(String(window.BASAAER_PERSON_ID));
+  const assignedDecision=r=>!!r&&!!r.ownerPersonId&&personIds.has(String(r.ownerPersonId));
+  const add=(k,r,reason,action,kind='ارجاع',allowAssignedDecision=false)=>{
+    if(!r||(!canView(k)&&!(k==='decisions'&&allowAssignedDecision&&assignedDecision(r))))return;
+    const key=k+'|'+r.id;if(seen.has(key))return;seen.add(key);
+    out.push({k,r,reason,action,kind,status:r.status||r.state||'ثبت‌شده',due:r.due||r.deadline||'',priority:r.priority||'عادی',restricted:k==='decisions'&&!canView('decisions')});
+  };
   if(isGuidance){
     if(canView('disputes'))records('disputes').filter(r=>r.status==='ارجاع به راهبری').forEach(r=>add('disputes',r,'پرونده برای بررسی راهبری ارجاع شده است.','بررسی ارجاع','راهبری'));
     if(canView('cases'))records('cases').filter(r=>r.status==='در انتظار راهبری').forEach(r=>add('cases',r,'تصمیم یا اعلام نظر راهبری مورد انتظار است.','بررسی پرونده','راهبری'));
     if(canView('decisions'))records('decisions').filter(r=>r.status==='منتظر راهبری').forEach(r=>add('decisions',r,'اجرای مصوبه منتظر نظر راهبری است.','مشاهده مصوبه','راهبری'));
   }else{
     if(canView('tasks'))records('tasks').filter(r=>open(r)).filter(r=>{const o=norm(r.owner);return (name&&o.includes(norm(name)))||(unit&&o.includes(norm(unit)))||(isCentral&&/(شورا|دبیرخانه|مدیر شورا)/.test(o))}).forEach(r=>add('tasks',r,'این کار به نام یا واحد شما ثبت شده است.','پیگیری کار'));
-    if(canView('decisions'))records('decisions').filter(r=>open(r)).filter(r=>personIds.includes(String(r.ownerPersonId||''))||(name&&norm(r.owner).includes(norm(name)))).forEach(r=>add('decisions',r,'شما به‌عنوان مسئول اجرای مصوبه ثبت شده‌اید.','پیگیری مصوبه'));
+    records('decisions').filter(r=>open(r)).filter(assignedDecision).forEach(r=>add('decisions',r,'شما به‌عنوان مسئول اجرای مصوبه ثبت شده‌اید.','پیگیری مصوبه','ارجاع',true));
     if(canView('requests'))records('requests').filter(r=>open(r)).filter(r=>isCentral|| (unit&&norm(r.to)===norm(unit))).forEach(r=>add('requests',r,isCentral?'درخواست بین‌واحدی برای بررسی شورا ثبت شده است.':'این درخواست به واحد شما ارجاع شده است.',isCentral?'بررسی درخواست':'پاسخ به درخواست'));
     if(isCentral&&canView('reports'))records('reports').filter(r=>['ارسال‌شده','نیازمند اصلاح'].includes(r.status)).forEach(r=>add('reports',r,'گزارش واحد برای بررسی شورا ارسال شده است.','بررسی گزارش'));
     if(isCentral&&canView('proposals'))records('proposals').filter(r=>['ثبت‌شده','نیازمند تکمیل','آماده دستورکار'].includes(r.status)).forEach(r=>add('proposals',r,'پیشنهاد برای بررسی یا تعیین دستورکار ثبت شده است.','بررسی پیشنهاد'));
@@ -3856,12 +3865,26 @@ function inboxItems(){
   }
   return out.sort((a,b)=>{const p=x=>x.priority==='فوری'?0:x.priority==='بالا'?1:2;return p(a)-p(b)||compareJalaliDates(a.due||'9999',b.due||'9999')});
 }
+function openInboxItem(k,id){
+  const item=inboxItems().find(x=>x.k===k&&String(x.r.id)===String(id));
+  if(!item)return;
+  if(k==='decisions'&&item.restricted){restrictedAssignedDecisionDetail(id);return;}
+  go(k);setTimeout(()=>detail(k,id),0);
+}
+function restrictedAssignedDecisionDetail(id){
+  const r=records('decisions').find(x=>String(x.id)===String(id));
+  if(!r||!window.BASAAER_PERSON_ID||String(r.ownerPersonId)!==String(window.BASAAER_PERSON_ID))return;
+  const safe=(label,value)=>`<div class="detailitem"><label>${label}</label><div>${esc(value||'—')}</div></div>`;
+  const html=head('جزئیات مصوبه ارجاع‌شده','نمایش محدود بر اساس مسئولیت اجرای ثبت‌شده',`<button class="btn" onclick="go('inbox')">بازگشت به صندوق ارجاعات</button>`)+
+    `<section class="card detail"><h2>${esc(r.title||'مصوبه بدون عنوان')}</h2><div class="meta">${esc(r.code||'')} · <span class="pill ${statusClass(r.status||'')}">${esc(r.status||'—')}</span></div><div class="detailgrid">${safe('متن مصوبه',r.text)}${safe('مسئول اجرا',r.owner)}${safe('مهلت اجرا',r.due)}${safe('وضعیت اجرا',r.status)}${safe('مستند اجرای مصوبه',r.evidence)}</div><p class="footnote">این نمایش فقط اطلاعات لازم برای پیگیری مسئول اجرا را نشان می‌دهد. برای مشاهده سایر جزئیات، دسترسی دفتر مصوبات لازم است.</p></section>`;
+  current='inbox';applySecMode();$('#view').innerHTML=html;$('#crumb').textContent='جزئیات مصوبه ارجاع‌شده';window.scrollTo({top:0,behavior:'auto'});
+}
 function updateInboxBadge(){
   const b=document.getElementById('inboxBadge');if(!b)return;const n=inboxItems().length;b.textContent=n>99?'۹۹+':faNum(n);b.style.display=n?'':'none';
 }
 function inboxPage(){
   const items=inboxItems(),high=items.filter(x=>x.priority==='فوری'||x.priority==='بالا').length;
-  const content=items.length?`<div class="inbox-list">${items.map(x=>`<button type="button" class="inbox-item" onclick="go(${jsArg(x.k)});setTimeout(()=>detail(${jsArg(x.k)},${jsArg(x.r.id)}),0)"><span class="inbox-icon">${x.kind==='راهبری'?'↗':x.k==='tasks'?'◷':x.k==='requests'?'⇢':x.k==='decisions'?'✓':x.k==='reports'?'▤':x.k==='finance'?'◈':'＋'}</span><span class="inbox-main"><b>${esc(x.r.title||x.r.code||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.reason)}</small><small>وضعیت: ${esc(x.status)}${x.due?' · موعد: '+esc(x.due):''}</small></span><span class="inbox-side"><i class="pill ${x.priority==='فوری'?'red':x.priority==='بالا'?'gold':'gray'}">${esc(x.priority)}</i><b>${esc(x.action)}</b></span></button>`).join('')}</div>`:`<section class="card"><div class="empty"><b>موردی در صندوق ارجاعات شما نیست.</b>با ثبت ارجاع، درخواست یا کار مرتبط، موارد لازم برای اقدام در این بخش نمایش داده می‌شوند.</div></section>`;
+  const content=items.length?`<div class="inbox-list">${items.map(x=>`<button type="button" class="inbox-item" onclick="openInboxItem(${jsArg(x.k)},${jsArg(x.r.id)})"><span class="inbox-icon">${x.kind==='راهبری'?'↗':x.k==='tasks'?'◷':x.k==='requests'?'⇢':x.k==='decisions'?'✓':x.k==='reports'?'▤':x.k==='finance'?'◈':'＋'}</span><span class="inbox-main"><b>${esc(x.r.title||x.r.code||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.reason)}</small><small>وضعیت: ${esc(x.status)}${x.due?' · موعد: '+esc(x.due):''}</small></span><span class="inbox-side"><i class="pill ${x.priority==='فوری'?'red':x.priority==='بالا'?'gold':'gray'}">${esc(x.priority)}</i><b>${esc(x.action)}</b></span></button>`).join('')}</div>`:`<section class="card"><div class="empty"><b>موردی در صندوق ارجاعات شما نیست.</b>با ثبت ارجاع، درخواست یا کار مرتبط، موارد لازم برای اقدام در این بخش نمایش داده می‌شوند.</div></section>`;
   return head('صندوق ارجاعات','مواردی که بر اساس مسئولیت، واحد یا نقش حساب نیازمند بررسی و اقدام هستند.')+`<div class="grid stats">${stat('کل موارد',faNum(items.length),'ارجاع‌ها و کارهای باز','↩')}${stat('اولویت بالا و فوری',faNum(high),'نیازمند توجه بیشتر','!')}${stat('در انتظار اقدام',faNum(items.length),'بر اساس اطلاعات ثبت‌شده','◷')}${stat('حساب فعلی',esc(accountRoleTitle({email:window.BASAAER_USER?.email,role:window.BASAAER_ROLE==='guest'?'viewer':window.BASAAER_ROLE})),'مسئولیت فعال','♙')}</div><section class="card panel"><div class="panelhead"><h2>موارد قابل پیگیری</h2><span class="pill">${faNum(items.length)} مورد</span></div>${content}</section><p class="footnote">این صندوق از رکوردها و ارجاعات موجود سامانه ساخته می‌شود؛ منبع اصلی اطلاعات در بخش مربوطه باقی می‌ماند و برای هر مورد می‌توانید پرونده اصلی را باز کنید.</p>`;
 }
 function notifData(){
@@ -3886,7 +3909,7 @@ function bellRow(x,t,cls){const d=x.n-t;return `<button class="bell-it" onclick=
 function renderBell(){
   const d=notifData(),items=inboxItems(),el=document.getElementById('bellPop');if(!el)return;
   const sec=(t,a,cls)=>a.length?`<div class="bell-sec">${t} <em>${faNum(a.length)}</em></div>${a.slice(0,4).map(x=>bellRow(x,d.t,cls)).join('')}${a.length>4?`<button class="bell-more" onclick="bellGo('followup')">و ${faNum(a.length-4)} مورد دیگر…</button>`:''}`:'';
-  const inboxPreview=items.slice(0,5).map(x=>`<button class="bell-it" onclick="go(${jsArg(x.k)});setTimeout(()=>detail(${jsArg(x.k)},${jsArg(x.r.id)}),0);closeBell()"><i class="${x.priority==='فوری'?'r':x.priority==='بالا'?'o':'g'}"></i><span><b>${esc(x.r.title||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.action)}</small></span></button>`).join('');
+  const inboxPreview=items.slice(0,5).map(x=>`<button class="bell-it" onclick="openInboxItem(${jsArg(x.k)},${jsArg(x.r.id)});closeBell()"><i class="${x.priority==='فوری'?'r':x.priority==='بالا'?'o':'g'}"></i><span><b>${esc(x.r.title||'بدون عنوان')}</b><small>${esc(modules[x.k]?.title||x.k)} · ${esc(x.action)}</small></span></button>`).join('');
   el.innerHTML=`<div class="bell-head"><b>صندوق ارجاعات و یادآورها</b><small>${faNum(items.length)} مورد قابل پیگیری · موعدها تا ${faNum(d.days)} روز آینده</small></div><div class="bell-body">${items.length?`<div class="bell-sec">ارجاعات و اقدامات <em>${faNum(items.length)}</em></div>${inboxPreview}`:'<div class="bell-empty"><b>ارجاع بازی وجود ندارد</b>موارد نیازمند اقدام در این بخش نمایش داده می‌شوند.</div>'}${sec('موعدهای معوق',d.overdue,'r')}${sec('نزدیک به موعد',d.soon,'o')}${d.fin.length?`<div class="bell-sec">امور مالی <em>${faNum(d.fin.length)}</em></div>${d.fin.map(f=>`<button class="bell-it" onclick="bellGo(${jsArg(f.k)})"><i class="${f.d?'r':'o'}"></i><span><b>${f.t}</b><small>${f.s}</small></span></button>`).join('')}`:''}</div>
   <div class="bell-foot"><button class="btn primary" onclick="bellGo('inbox')">ورود به صندوق ارجاعات</button><button class="btn soft" onclick="bellGo('followup')">مرکز پیگیری</button><button class="btn" onclick="bellGo('settings')">تنظیمات</button></div>`;
 }
