@@ -996,10 +996,45 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 #loginGate .login-hint.logout-success::before{content:'✓';display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#0f9f6e;color:#fff;font-size:11px;font-weight:800}
 @keyframes loginHintPop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 .login-password-wrap{position:relative;width:100%;}
-.login-password-wrap input{position:relative;z-index:1;background:transparent!important;color:transparent!important;text-shadow:none!important;caret-color:#0d9488;letter-spacing:1.6px!important;text-align:left!important;direction:ltr!important;padding-left:14px!important;padding-right:14px!important;font-family:monospace!important;font-size:14px!important}
-.login-password-wrap input::placeholder{color:var(--muted,#71817f);opacity:1}
-.login-dots{position:absolute;z-index:2;inset:0;display:flex;align-items:center;justify-content:flex-start;padding-left:14px;gap:4px;pointer-events:none;overflow:hidden}
-.login-dots i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.88;transform:translate3d(0,0,0);}
+/* متن واقعی رمز نامرئی می‌ماند؛ فقط نقطه‌های سفارشی وسط‌چین دیده می‌شوند */
+.login-password-wrap input{
+  position:relative;z-index:1;
+  background:var(--input,#fff)!important;
+  color:transparent!important;
+  -webkit-text-fill-color:transparent!important;
+  text-shadow:none!important;
+  caret-color:#0d9488!important;
+  letter-spacing:0!important;
+  text-align:center!important;
+  direction:ltr!important;
+  padding-left:14px!important;
+  padding-right:14px!important;
+  font-family:inherit!important;
+  font-size:14px!important;
+}
+.login-password-wrap input::placeholder{
+  color:var(--muted,#71817f)!important;
+  -webkit-text-fill-color:var(--muted,#71817f)!important;
+  opacity:1;
+  letter-spacing:0;
+  font-family:inherit;
+  text-align:center;
+}
+@keyframes onAutoFillStart{from{opacity:.99}to{opacity:1}}
+.login-password-wrap input:-webkit-autofill,
+.login-password-wrap input:-webkit-autofill:hover,
+.login-password-wrap input:-webkit-autofill:focus,
+.login-password-wrap input:-webkit-autofill:active{
+  -webkit-text-fill-color:transparent!important;
+  color:transparent!important;
+  caret-color:#0d9488!important;
+  transition:background-color 99999s ease-out 0s;
+  box-shadow:0 0 0 1000px var(--input,#fff) inset!important;
+  background-color:var(--input,#fff)!important;
+  animation-name:onAutoFillStart;
+}
+.login-dots{position:absolute;z-index:2;inset:0;display:flex;align-items:center;justify-content:center;padding:0 14px;gap:5px;pointer-events:none;overflow:hidden}
+.login-dots i{display:block;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.9;transform:translate3d(0,0,0);flex:none}
 .login-check{position:absolute;z-index:3;inset:0;display:grid;place-items:center;color:#059669;font-size:0;font-weight:800;opacity:0;pointer-events:none}
 .login-password-wrap.gather .login-dots i{animation:loginDotGather .9s cubic-bezier(.22,.72,.18,1) both}
 .login-password-wrap.gather .login-check{animation:loginCheck .38s .58s ease-out both}
@@ -1453,18 +1488,36 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   function paintLoginDots(){
     if(!loginDots)return;
     const count=Math.min(input.value.length,14);
-    const width=passwordWrap.clientWidth||input.clientWidth||320;
-    const center=width/2;
+    /* فاصله هر نقطه: ۷px خود نقطه + ۵px gap = ۱۲px */
+    const totalW=count>0?(count*7+(count-1)*5):0;
     loginDots.innerHTML=Array.from({length:count},(_,i)=>{
-      const dotCenter=14+i*10+3;
-      return `<i style="--gather-x:${(center-dotCenter).toFixed(1)}px;animation-delay:${Math.min(i,13)*24}ms"></i>`;
+      const offsetFromCenter=(-totalW/2)+(i*12)+3.5;
+      return `<i style="--gather-x:${(-offsetFromCenter).toFixed(1)}px;animation-delay:${Math.min(i,13)*24}ms"></i>`;
     }).join('');
+    /* اطمینان از مخفی ماندن متن بومی بعد از autofill */
+    try{
+      input.style.setProperty('color','transparent','important');
+      input.style.setProperty('-webkit-text-fill-color','transparent','important');
+      input.style.setProperty('caret-color','#0d9488','important');
+    }catch(e){}
   }
   input.addEventListener('input',()=>{
     error.textContent='';
     passwordWrap.classList.remove('invalid','gather','success');
     paintLoginDots();
   });
+  input.addEventListener('change',paintLoginDots);
+  input.addEventListener('animationstart',e=>{if((e.animationName||'').indexOf('onAutoFillStart')>=0)paintLoginDots()});
+  function watchAutofillDots(){
+    paintLoginDots();
+    let n=0;
+    const t=setInterval(()=>{paintLoginDots();if(++n>15)clearInterval(t)},150);
+  }
+  if(document.readyState==='complete')watchAutofillDots();
+  else window.addEventListener('load',watchAutofillDots);
+  setTimeout(paintLoginDots,80);
+  setTimeout(paintLoginDots,400);
+  setTimeout(paintLoginDots,1000);
   function resetLoginMotion(){clearTimeout(loginMotionTimer);passwordWrap.classList.remove('invalid','gather','success');paintLoginDots()}
   function animateLoginFailure(message='رمز عبور نادرست است.'){
     clearTimeout(loginMotionTimer);
@@ -5531,8 +5584,15 @@ html[data-fx="lite"] #portalLoader{transition-duration:.55s!important}
 html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
 @media(prefers-reduced-motion:reduce){html[data-fx="lite"] #portalLoader.show .portal-loader-inner{animation:none!important}}
 
-/* عنوان فیلد رمز عبور (placeholder) مثل فیلد ایمیل وسط‌چین باشد؛ نقطه‌ها هنگام تایپ مثل قبل از چپ شروع می‌شوند */
-.login-password-wrap input:placeholder-shown{text-align:center!important;direction:rtl!important;letter-spacing:0!important;font-family:inherit!important}
+/* placeholder رمز مثل ایمیل وسط‌چین و خوانا */
+.login-password-wrap input:placeholder-shown{
+  text-align:center!important;
+  direction:ltr!important;
+  letter-spacing:0!important;
+  font-family:inherit!important;
+  -webkit-text-fill-color:var(--muted,#71817f)!important;
+  color:var(--muted,#71817f)!important;
+}
 </style>
 
 <script id="basaeer-offline-page">
