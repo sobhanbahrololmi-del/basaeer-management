@@ -996,23 +996,22 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 #loginGate .login-hint.logout-success::before{content:'✓';display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#0f9f6e;color:#fff;font-size:11px;font-weight:800}
 @keyframes loginHintPop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 .login-password-wrap{position:relative;width:100%;}
-.login-password-wrap input{position:relative;z-index:1;background:transparent!important;color:transparent!important;text-shadow:none!important;caret-color:#0d9488;letter-spacing:0!important}
+.login-password-wrap input{position:relative;z-index:1;background:transparent!important;color:transparent!important;text-shadow:none!important;caret-color:#0d9488;letter-spacing:1.6px!important;text-align:left!important;direction:ltr!important;padding-left:14px!important;padding-right:14px!important;font-family:monospace!important;font-size:14px!important}
 .login-password-wrap input::placeholder{color:var(--muted,#71817f);opacity:1}
-.login-dots{position:absolute;z-index:2;inset:0;display:flex;align-items:center;justify-content:center;gap:7px;pointer-events:none;overflow:visible}
+.login-dots{position:absolute;z-index:2;inset:0;display:flex;align-items:center;justify-content:flex-start;padding-left:14px;gap:4px;pointer-events:none;overflow:hidden}
 .login-dots i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.88;transform:translate3d(0,0,0);}
 .login-check{position:absolute;z-index:3;inset:0;display:grid;place-items:center;color:#059669;font-size:0;font-weight:800;opacity:0;pointer-events:none}
-.login-password-wrap.spill .login-dots i{animation:loginDotSpill .48s cubic-bezier(.3,.7,.4,1) both}
-.login-password-wrap.gather .login-dots i{animation:loginDotGather .42s cubic-bezier(.2,.75,.25,1) both}
-.login-password-wrap.gather .login-check{animation:loginCheck .32s .22s ease-out both}
-.login-password-wrap.shake{animation:loginFieldShake .32s ease-in-out}
+.login-password-wrap.gather .login-dots i{animation:loginDotGather .9s cubic-bezier(.22,.72,.18,1) both}
+.login-password-wrap.gather .login-check{animation:loginCheck .38s .58s ease-out both}
+.login-password-wrap.invalid .login-dots i{animation:loginDotFade .3s ease-out both}
 #loginGate .login-password-wrap.success input{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.10)}
 #loginGate button:disabled{opacity:.72;cursor:wait}
-@keyframes loginDotSpill{0%{opacity:.9;transform:translate3d(0,0,0) scale(1)}55%{opacity:1}100%{opacity:0;transform:translate3d(var(--dx),var(--dy),0) scale(.35)}}
-@keyframes loginDotGather{0%{opacity:.9;transform:translate3d(var(--sx),0,0) scale(1)}75%{opacity:1;transform:translate3d(0,0,0) scale(.45)}100%{opacity:0;transform:translate3d(0,0,0) scale(0)}}
-@keyframes loginCheck{0%{opacity:0;font-size:0;transform:scale(.65)}100%{opacity:1;font-size:24px;transform:scale(1)}}
-@keyframes loginFieldShake{0%,100%{transform:translateX(0)}25%{transform:translateX(5px)}50%{transform:translateX(-4px)}75%{transform:translateX(2px)}}
-@media(prefers-reduced-motion:reduce){.login-password-wrap.spill .login-dots i,.login-password-wrap.gather .login-dots i,.login-password-wrap.gather .login-check,.login-password-wrap.shake{animation:none!important}.login-password-wrap.gather .login-check{opacity:1;font-size:22px}}
+@keyframes loginDotGather{0%{opacity:.9;transform:translate3d(0,0,0) scale(1)}70%{opacity:.72}100%{opacity:0;transform:translate3d(var(--gather-x),0,0) scale(.18)}}
+@keyframes loginDotFade{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(.45)}}
+@keyframes loginCheck{0%{opacity:0;font-size:0;transform:scale(.78)}100%{opacity:1;font-size:24px;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.login-password-wrap.gather .login-dots i,.login-password-wrap.invalid .login-dots i,.login-password-wrap.gather .login-check{animation:none!important}.login-password-wrap.gather .login-check{opacity:1;font-size:22px}.login-password-wrap.gather .login-dots i{opacity:0}}
 body.auth-locked .app,body.auth-locked .modalbg,body.auth-locked .toast{display:none!important}
+body.auth-locked .toast.connection-toast{display:flex!important;z-index:200001!important}
 body.auth-guest .brand{flex-wrap:nowrap}
 .brand{flex-wrap:nowrap}
 body.sec-ro button[onclick*="openForm"],body.sec-ro button[onclick*="triggerUpload"],body.sec-ro #recordform button[type="submit"]{display:none!important}
@@ -1463,26 +1462,38 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   function paintLoginDots(){
     if(!loginDots)return;
     const count=Math.min(input.value.length,14);
-    loginDots.innerHTML=Array.from({length:count},(_,i)=>`<i style="--dx:${((i%5)-2)*9}px;--dy:${18+(i%4)*8}px;--sx:${(7-(i%14))*3}px;animation-delay:${Math.min(i,8)*12}ms"></i>`).join('');
+    const width=passwordWrap.clientWidth||input.clientWidth||320;
+    const center=width/2;
+    loginDots.innerHTML=Array.from({length:count},(_,i)=>{
+      const dotCenter=14+i*10+3;
+      return `<i style="--gather-x:${(center-dotCenter).toFixed(1)}px;animation-delay:${Math.min(i,13)*24}ms"></i>`;
+    }).join('');
   }
-  input.addEventListener('input',()=>{passwordWrap.classList.remove('spill','gather','shake','success');paintLoginDots()});
-  function resetLoginMotion(){clearTimeout(loginMotionTimer);passwordWrap.classList.remove('spill','gather','shake','success');paintLoginDots()}
-  function animateLoginFailure(){
-    clearTimeout(loginMotionTimer);
-    passwordWrap.classList.remove('spill','shake','gather','success');
+  input.addEventListener('input',()=>{
+    error.textContent='';
+    passwordWrap.classList.remove('invalid','gather','success');
     paintLoginDots();
-    passwordWrap.classList.add('spill','shake');
+  });
+  function resetLoginMotion(){clearTimeout(loginMotionTimer);passwordWrap.classList.remove('invalid','gather','success');paintLoginDots()}
+  function animateLoginFailure(message='رمز عبور نادرست است.'){
+    clearTimeout(loginMotionTimer);
+    error.textContent='';
+    passwordWrap.classList.remove('invalid','gather','success');
+    paintLoginDots();
+    passwordWrap.classList.add('invalid');
     loginMotionTimer=setTimeout(()=>{
-      // پاک‌کردن مقدار واقعی input باعث می‌شود هیچ نقطه‌ای پس از پایان افکت برنگردد.
       input.value='';
-      passwordWrap.classList.remove('spill','shake');
+      passwordWrap.classList.remove('invalid');
       paintLoginDots();
+      error.textContent=message;
       input.focus();
-    },520);
+    },320);
   }
   async function animateLoginSuccess(){
-    resetLoginMotion();passwordWrap.classList.add('gather','success');
-    await new Promise(r=>setTimeout(r,470));
+    resetLoginMotion();
+    paintLoginDots();
+    passwordWrap.classList.add('gather','success');
+    await new Promise(r=>setTimeout(r,1120));
     input.value='';paintLoginDots();passwordWrap.classList.remove('gather','success');
   }
   function beginPortalLoading(){loaderStarted=Date.now();loader.classList.remove('leaving');loader.classList.add('show');loader.setAttribute('aria-hidden','false')}
@@ -1655,7 +1666,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     loginSubmit.disabled=true;loginSubmit.textContent='در حال بررسی…';
     try{
       const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
-      if(authError){error.textContent=loginType==='guest'?'ورود راهبری ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';animateLoginFailure();return}
+      if(authError){animateLoginFailure('رمز عبور نادرست است.');return}
       await window.BASAAER_START_SESSION(data.user);
       await animateLoginSuccess();
       beginPortalLoading();
@@ -1669,16 +1680,22 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     }finally{loginSubmit.disabled=false;loginSubmit.textContent='ورود به سامانه'}
   });
   window.BASAAER_RESTORE_SESSION=async function(){
-    const {data}=await sb.auth.getSession();
-    if(!data.session) return;
+    let data;
+    try{({data}=await sb.auth.getSession())}catch(err){window.BASAAER_PENDING_SESSION_RESTORE=true;return}
+    if(!data?.session) return;
     beginPortalLoading();
     try{
       await window.BASAAER_START_SESSION(data.session.user);
+      window.BASAAER_PENDING_SESSION_RESTORE=false;
       activate(window.BASAAER_ROLE,data.session.user);
       await finishPortalLoading();
     }catch(err){
       loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true');
-      await sb.auth.signOut();error.textContent=err?.message||'بازیابی ورود انجام نشد.';
+      const detail=String(err?.message||err||'');
+      const transient=err instanceof TypeError||/failed to fetch|network|offline|internet|timeout|load failed|networkerror|اتصال|شبکه/i.test(detail);
+      if(transient){window.BASAAER_PENDING_SESSION_RESTORE=true;return}
+      window.BASAAER_PENDING_SESSION_RESTORE=false;
+      await sb.auth.signOut();error.textContent=detail||'بازیابی ورود انجام نشد.';
     }
   };
 })();
@@ -1832,8 +1849,8 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 <section id="offlineGate" role="dialog" aria-modal="true" aria-labelledby="offlineTitle" aria-hidden="true">
   <div class="offline-card">
     <div class="offline-symbol" aria-hidden="true">⌁</div>
-    <h2 id="offlineTitle">ارتباط اینترنت قطع شده</h2>
-    <p>در حال حاضر امکان ارتباط با سرور بصائر وجود ندارد. تغییراتی که تا این لحظه ثبت شده‌اند در دستگاه شما محفوظ می‌مانند و پس از بازگشت اتصال همگام‌سازی می‌شوند.</p>
+    <h2 id="offlineTitle">ارتباط با سرور برقرار نیست</h2>
+    <p id="offlineMessage" aria-live="polite">در حال حاضر امکان ارتباط با سرور بصائر وجود ندارد. تغییراتی که تا این لحظه ثبت شده‌اند در دستگاه شما محفوظ می‌مانند و پس از بازگشت اتصال همگام‌سازی می‌شوند.</p>
     <div class="offline-actions"><button type="button" id="offlineContinue">ادامه در حالت آفلاین</button><button type="button" class="offline-retry" id="offlineRetry">تلاش مجدد</button></div>
   </div>
 </section>
@@ -5462,15 +5479,78 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
 
 <script id="basaeer-offline-page">
 (function(){
-  const panel=document.getElementById('offlineGate'),proceed=document.getElementById('offlineContinue'),retry=document.getElementById('offlineRetry');
+  const panel=document.getElementById('offlineGate');
+  const proceed=document.getElementById('offlineContinue');
+  const retry=document.getElementById('offlineRetry');
+  const message=document.getElementById('offlineMessage');
+  const toastNode=document.getElementById('toast');
   if(!panel||!proceed||!retry)return;
-  function showOffline(){panel.classList.add('show');panel.setAttribute('aria-hidden','false')}
+  const defaultMessage='در حال حاضر امکان ارتباط با سرور بصائر وجود ندارد. تغییراتی که تا این لحظه ثبت شده‌اند در دستگاه شما محفوظ می‌مانند و پس از بازگشت اتصال همگام‌سازی می‌شوند.';
+  const supabaseUrl='https://dunyyxkujpxmfmtihdor.supabase.co';
+  const supabaseKey='sb_publishable_dWFdeU8Vorz8Bq1KOcV1TQ_nTFoMDqe';
+  let offlineDetected=false,continuedOffline=false,checking=false,toastTimer=0;
+  function showOffline(){offlineDetected=true;panel.classList.add('show');panel.setAttribute('aria-hidden','false')}
   function hideOffline(){panel.classList.remove('show');panel.setAttribute('aria-hidden','true')}
-  proceed.addEventListener('click',hideOffline);
-  retry.addEventListener('click',function(){if(navigator.onLine)location.reload();else showOffline()});
-  window.addEventListener('offline',showOffline);
-  window.addEventListener('online',hideOffline);
+  async function checkServer(){
+    if(!navigator.onLine)return false;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),5000);
+    try{
+      const response=await fetch(supabaseUrl+'/auth/v1/health',{method:'GET',headers:{apikey:supabaseKey},cache:'no-store',signal:controller.signal});
+      return response.status<500;
+    }catch(e){return false}
+    finally{clearTimeout(timer)}
+  }
+  function showConnectionToast(){
+    if(!toastNode)return;
+    const icon=toastNode.querySelector('.toast-icon');
+    const body=toastNode.querySelector('.toast-message');
+    if(icon)icon.textContent='✓';
+    if(body)body.textContent='اتصال اینترنت و سرور بصائر دوباره برقرار شد.';
+    toastNode.dataset.kind='success';
+    toastNode.classList.add('connection-toast','show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>toastNode.classList.remove('show','connection-toast'),3200);
+  }
+  async function verifyConnection(fromRetry){
+    if(checking)return;
+    checking=true;
+    const oldLabel=retry.textContent;
+    retry.disabled=true;
+    retry.textContent='در حال بررسی…';
+    if(message)message.textContent='در حال بررسی ارتباط با سرور بصائر…';
+    const connected=await checkServer();
+    checking=false;
+    retry.disabled=false;
+    retry.textContent=oldLabel;
+    if(connected){
+      const shouldNotify=offlineDetected;
+      hideOffline();
+      if(message)message.textContent=defaultMessage;
+      offlineDetected=false;
+      continuedOffline=false;
+      if(shouldNotify)showConnectionToast();
+      if(window.BASAAER_PENDING_SESSION_RESTORE&&typeof window.BASAAER_RESTORE_SESSION==='function'){
+        window.BASAAER_RESTORE_SESSION();
+      }
+      return true;
+    }
+    if(message)message.textContent=navigator.onLine
+      ?'اینترنت دستگاه وصل است، اما سرور بصائر هنوز پاسخ نمی‌دهد. چند لحظه دیگر دوباره تلاش کنید.'
+      :'اتصال اینترنت برقرار نیست. پس از وصل‌شدن، دوباره تلاش کنید.';
+    if(!continuedOffline)showOffline();
+    return false;
+  }
+  proceed.addEventListener('click',()=>{continuedOffline=true;hideOffline()});
+  retry.addEventListener('click',()=>{continuedOffline=false;verifyConnection(true)});
+  window.addEventListener('offline',()=>{
+    continuedOffline=false;
+    showOffline();
+    if(message)message.textContent=defaultMessage;
+  });
+  window.addEventListener('online',()=>verifyConnection(false));
   if(!navigator.onLine)showOffline();
+  verifyConnection(false);
 })();
 </script>
 </body>
