@@ -279,10 +279,6 @@ input,textarea,select{transition:border-color .25s,box-shadow .25s,background-co
 .view-anim .card,
 .view-anim .stat,
 .view-anim .quick button{animation:fadeUp .32s ease-out backwards}
-#view.remote-loading{position:relative}
-#view.remote-loading::before{content:"";position:absolute;z-index:5;top:0;right:0;left:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgb(var(--a1)),transparent);background-size:200% 100%;animation:shimmer 1.25s linear infinite}
-html[data-fx="lite"] #view.remote-loading::before{animation-duration:1.8s}
-@media(prefers-reduced-motion:reduce){#view.remote-loading::before{animation:none;background:rgb(var(--a1))}}
 
 /* ===== SIDEBAR (کشویی در همه عرض‌ها؛ همیشه تیره با ته‌رنگ تم) ===== */
 .side{
@@ -996,7 +992,9 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 #loginGate button{width:100%;height:46px;margin-top:12px;border:0;border-radius:12px;background:#0d9488;color:white;font:600 14px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
 #loginGate .login-error{min-height:22px;margin-top:10px;color:#dc2626;font-size:12px}
 #loginGate .login-hint{margin-top:15px;color:var(--muted,#71817f);font-size:11px;transition:color .18s}
-#loginGate .login-hint.logout-success{color:#059669}
+#loginGate .login-hint.logout-success{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin:15px auto 0;padding:7px 13px;border:1px solid rgb(15 159 110/.2);border-radius:999px;background:rgb(15 159 110/.08);color:#07865e;font-size:11px;font-weight:600;animation:loginHintPop .22s ease-out both}
+#loginGate .login-hint.logout-success::before{content:'✓';display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#0f9f6e;color:#fff;font-size:11px;font-weight:800}
+@keyframes loginHintPop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 .login-password-wrap{position:relative;width:100%;}
 .login-password-wrap input{position:relative;z-index:1;background:transparent!important;color:transparent!important;text-shadow:none!important;caret-color:#0d9488;letter-spacing:0!important}
 .login-password-wrap input::placeholder{color:var(--muted,#71817f);opacity:1}
@@ -1374,6 +1372,26 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 }
 </style>
 
+
+<style id="basaeer-toast-offline-refinements">
+/* اعلان‌های عملیاتی: کپسول مینیمال، وسط صفحه و بازشونده از مرکز */
+.toast{left:50%!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;width:min(360px,calc(100vw - 76px))!important;max-width:calc(100vw - 76px)!important;min-width:0;justify-content:center;gap:8px;padding:9px 14px!important;border-radius:999px!important;background:var(--toast-bg);box-shadow:0 7px 20px rgb(0 0 0/.19);transform:translate3d(-50%,7px,0) scaleX(.78)!important;transform-origin:50% 50%;transition:opacity .2s ease,transform .24s cubic-bezier(.2,.75,.25,1)!important}
+.toast.show{opacity:1;transform:translate3d(-50%,0,0) scaleX(1)!important}
+.toast-icon{width:19px;height:19px;flex:0 0 19px;font-size:12px}
+.toast-message{font-size:11.5px;line-height:1.55;text-align:center}
+@media(max-width:380px){.toast{width:calc(100vw - 48px)!important;max-width:calc(100vw - 48px)!important}}
+@media(prefers-reduced-motion:reduce){.toast{transition:opacity .01ms!important;transform:translate3d(-50%,0,0)!important}}
+#offlineGate{position:fixed;inset:0;z-index:200000;display:none;align-items:center;justify-content:center;padding:24px;background:var(--bgL,#f3f7f7);color:var(--ink,#183432);font-family:Vazirmatn,Tahoma,sans-serif}
+#offlineGate.show{display:flex}
+.offline-card{width:min(100%,410px);padding:32px 26px;text-align:center;border:1px solid var(--line);border-radius:24px;background:var(--surface-solid,var(--card,#fff));box-shadow:0 18px 55px rgb(0 0 0/.09)}
+.offline-symbol{width:66px;height:66px;margin:0 auto 18px;display:grid;place-items:center;border-radius:21px;background:var(--neutral-soft);color:var(--muted);font-size:29px}
+.offline-card h2{margin:0 0 9px;font-size:19px;font-weight:800}
+.offline-card p{margin:0 auto;color:var(--muted);font-size:12.5px;line-height:2;max-width:310px}
+.offline-actions{display:flex;gap:9px;margin-top:22px}
+.offline-actions button{flex:1;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.offline-actions .offline-retry{background:rgb(var(--a2));border-color:rgb(var(--a2));color:#fff}
+@media(max-width:420px){.offline-card{padding:27px 19px;border-radius:20px}.offline-actions{flex-direction:column}}
+</style>
 </head>
 <body class="auth-locked">
 <div id="loginGate">
@@ -1450,8 +1468,17 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   input.addEventListener('input',()=>{passwordWrap.classList.remove('spill','gather','shake','success');paintLoginDots()});
   function resetLoginMotion(){clearTimeout(loginMotionTimer);passwordWrap.classList.remove('spill','gather','shake','success');paintLoginDots()}
   function animateLoginFailure(){
-    resetLoginMotion();passwordWrap.classList.add('spill','shake');
-    loginMotionTimer=setTimeout(()=>{passwordWrap.classList.remove('spill','shake');paintLoginDots()},500);
+    clearTimeout(loginMotionTimer);
+    passwordWrap.classList.remove('spill','shake','gather','success');
+    paintLoginDots();
+    passwordWrap.classList.add('spill','shake');
+    loginMotionTimer=setTimeout(()=>{
+      // پاک‌کردن مقدار واقعی input باعث می‌شود هیچ نقطه‌ای پس از پایان افکت برنگردد.
+      input.value='';
+      passwordWrap.classList.remove('spill','shake');
+      paintLoginDots();
+      input.focus();
+    },520);
   }
   async function animateLoginSuccess(){
     resetLoginMotion();passwordWrap.classList.add('gather','success');
@@ -1628,7 +1655,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     loginSubmit.disabled=true;loginSubmit.textContent='در حال بررسی…';
     try{
       const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
-      if(authError){error.textContent=loginType==='guest'?'ورود راهبری ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';animateLoginFailure();input.select();return}
+      if(authError){error.textContent=loginType==='guest'?'ورود راهبری ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';animateLoginFailure();return}
       await window.BASAAER_START_SESSION(data.user);
       await animateLoginSuccess();
       beginPortalLoading();
@@ -1802,6 +1829,15 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   </section>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-icon" aria-hidden="true">i</span><span class="toast-message"></span></div>
+<section id="offlineGate" role="dialog" aria-modal="true" aria-labelledby="offlineTitle" aria-hidden="true">
+  <div class="offline-card">
+    <div class="offline-symbol" aria-hidden="true">⌁</div>
+    <h2 id="offlineTitle">ارتباط اینترنت قطع شده</h2>
+    <p>در حال حاضر امکان ارتباط با سرور بصائر وجود ندارد. تغییراتی که تا این لحظه ثبت شده‌اند در دستگاه شما محفوظ می‌مانند و پس از بازگشت اتصال همگام‌سازی می‌شوند.</p>
+    <div class="offline-actions"><button type="button" id="offlineContinue">ادامه در حالت آفلاین</button><button type="button" class="offline-retry" id="offlineRetry">تلاش مجدد</button></div>
+  </div>
+</section>
+
 <input type="file" id="importfile" accept=".json,application/json" hidden>
 
 <script>
@@ -4303,12 +4339,7 @@ function go(k,routeOptions={}){
   const view=$('#view');
   view.classList.remove('view-anim');
   view.innerHTML=html;
-  if(k==='access'){
-    const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-    const slowNet=!!(conn&&(conn.saveData||/^(slow-2g|2g)$/.test(conn.effectiveType||'')));
-    if(slowNet){view.classList.add('remote-loading');view.setAttribute('aria-busy','true')}
-    Promise.resolve(loadAccessAdmin()).finally(()=>{view.classList.remove('remote-loading');view.removeAttribute('aria-busy')});
-  }
+  if(k==='access') Promise.resolve(loadAccessAdmin());
   if(k==='inbox') updateInboxBadge();
   if(k==='finance') fitFinanceStats();
   void view.offsetWidth;
@@ -5426,6 +5457,20 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
       e.preventDefault();e.stopImmediatePropagation();
     }
   },true);
+})();
+</script>
+
+<script id="basaeer-offline-page">
+(function(){
+  const panel=document.getElementById('offlineGate'),proceed=document.getElementById('offlineContinue'),retry=document.getElementById('offlineRetry');
+  if(!panel||!proceed||!retry)return;
+  function showOffline(){panel.classList.add('show');panel.setAttribute('aria-hidden','false')}
+  function hideOffline(){panel.classList.remove('show');panel.setAttribute('aria-hidden','true')}
+  proceed.addEventListener('click',hideOffline);
+  retry.addEventListener('click',function(){if(navigator.onLine)location.reload();else showOffline()});
+  window.addEventListener('offline',showOffline);
+  window.addEventListener('online',hideOffline);
+  if(!navigator.onLine)showOffline();
 })();
 </script>
 </body>
