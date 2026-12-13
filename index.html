@@ -1837,14 +1837,6 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   </section>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-icon" aria-hidden="true">i</span><span class="toast-message"></span></div>
-<section id="offlineGate" role="dialog" aria-modal="true" aria-labelledby="offlineTitle" aria-hidden="true">
-  <div class="offline-card">
-    <div class="offline-symbol" aria-hidden="true">⌁</div>
-    <h2 id="offlineTitle">ارتباط با سرور برقرار نیست</h2>
-    <p id="offlineMessage" aria-live="polite">در حال حاضر امکان ارتباط با سرور بصائر وجود ندارد. تغییراتی که تا این لحظه ثبت شده‌اند در دستگاه شما محفوظ می‌مانند و پس از بازگشت اتصال همگام‌سازی می‌شوند.</p>
-    <div class="offline-actions"><button type="button" id="offlineContinue">ادامه در حالت آفلاین</button><button type="button" class="offline-retry" id="offlineRetry">تلاش مجدد</button></div>
-  </div>
-</section>
 
 <input type="file" id="importfile" accept=".json,application/json" hidden>
 
@@ -5538,82 +5530,19 @@ html[data-fx="lite"] *,html[data-fx="lite"] *::before,html[data-fx="lite"] *::af
 html[data-fx="lite"] #portalLoader{transition-duration:.55s!important}
 html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
 @media(prefers-reduced-motion:reduce){html[data-fx="lite"] #portalLoader.show .portal-loader-inner{animation:none!important}}
+
+/* عنوان فیلد رمز عبور (placeholder) مثل فیلد ایمیل وسط‌چین باشد؛ نقطه‌ها هنگام تایپ مثل قبل از چپ شروع می‌شوند */
+.login-password-wrap input:placeholder-shown{text-align:center!important;direction:rtl!important;letter-spacing:0!important;font-family:inherit!important}
 </style>
 
 <script id="basaeer-offline-page">
+/* پنجرهٔ «ارتباط با سرور برقرار نیست» حذف شد. وضعیت اتصال در نشانگر همگام‌سازی بالای صفحه دیده می‌شود
+   و تغییرات در صف محلی می‌مانند. فقط اگر بازیابی نشست به‌خاطر قطعی ناموفق مانده بود، با برگشت اینترنت دوباره تلاش می‌شود. */
 (function(){
-  const panel=document.getElementById('offlineGate');
-  const proceed=document.getElementById('offlineContinue');
-  const retry=document.getElementById('offlineRetry');
-  const message=document.getElementById('offlineMessage');
-  const toastNode=document.getElementById('toast');
-  if(!panel||!proceed||!retry)return;
-  const defaultMessage='در حال حاضر امکان ارتباط با سرور بصائر وجود ندارد. تغییراتی که تا این لحظه ثبت شده‌اند در دستگاه شما محفوظ می‌مانند و پس از بازگشت اتصال همگام‌سازی می‌شوند.';
-  const supabaseUrl='https://dunyyxkujpxmfmtihdor.supabase.co';
-  const supabaseKey='sb_publishable_dWFdeU8Vorz8Bq1KOcV1TQ_nTFoMDqe';
-  let offlineDetected=false,continuedOffline=false,checking=false,toastTimer=0;
-  function showOffline(){offlineDetected=true;panel.classList.add('show');panel.setAttribute('aria-hidden','false')}
-  function hideOffline(){panel.classList.remove('show');panel.setAttribute('aria-hidden','true')}
-  async function checkServer(){
-    if(!navigator.onLine)return false;
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),5000);
-    try{
-      const response=await fetch(supabaseUrl+'/auth/v1/health',{method:'GET',headers:{apikey:supabaseKey},cache:'no-store',signal:controller.signal});
-      return response.status<500;
-    }catch(e){return false}
-    finally{clearTimeout(timer)}
+  function retry(){
+    if(window.BASAAER_PENDING_SESSION_RESTORE&&typeof window.BASAAER_RESTORE_SESSION==='function')window.BASAAER_RESTORE_SESSION();
   }
-  function showConnectionToast(){
-    if(!toastNode)return;
-    const icon=toastNode.querySelector('.toast-icon');
-    const body=toastNode.querySelector('.toast-message');
-    if(icon)icon.textContent='✓';
-    if(body)body.textContent='اتصال اینترنت و سرور بصائر دوباره برقرار شد.';
-    toastNode.dataset.kind='success';
-    toastNode.classList.add('connection-toast','show');
-    clearTimeout(toastTimer);
-    toastTimer=setTimeout(()=>toastNode.classList.remove('show','connection-toast'),3200);
-  }
-  async function verifyConnection(fromRetry){
-    if(checking)return;
-    checking=true;
-    const oldLabel=retry.textContent;
-    retry.disabled=true;
-    retry.textContent='در حال بررسی…';
-    if(message)message.textContent='در حال بررسی ارتباط با سرور بصائر…';
-    const connected=await checkServer();
-    checking=false;
-    retry.disabled=false;
-    retry.textContent=oldLabel;
-    if(connected){
-      const shouldNotify=offlineDetected;
-      hideOffline();
-      if(message)message.textContent=defaultMessage;
-      offlineDetected=false;
-      continuedOffline=false;
-      if(shouldNotify)showConnectionToast();
-      if(window.BASAAER_PENDING_SESSION_RESTORE&&typeof window.BASAAER_RESTORE_SESSION==='function'){
-        window.BASAAER_RESTORE_SESSION();
-      }
-      return true;
-    }
-    if(message)message.textContent=navigator.onLine
-      ?'اینترنت دستگاه وصل است، اما سرور بصائر هنوز پاسخ نمی‌دهد. چند لحظه دیگر دوباره تلاش کنید.'
-      :'اتصال اینترنت برقرار نیست. پس از وصل‌شدن، دوباره تلاش کنید.';
-    if(!continuedOffline)showOffline();
-    return false;
-  }
-  proceed.addEventListener('click',()=>{continuedOffline=true;hideOffline()});
-  retry.addEventListener('click',()=>{continuedOffline=false;verifyConnection(true)});
-  window.addEventListener('offline',()=>{
-    continuedOffline=false;
-    showOffline();
-    if(message)message.textContent=defaultMessage;
-  });
-  window.addEventListener('online',()=>verifyConnection(false));
-  if(!navigator.onLine)showOffline();
-  verifyConnection(false);
+  window.addEventListener('online',retry);
 })();
 </script>
 </body>
