@@ -1131,7 +1131,7 @@ html[data-fx="lite"][data-dance="on"] body::after,
 html[data-fx="lite"][data-dance="on"] body::before{animation:none!important}
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.js"></script>
 <style>
 /* ===== Ambient Mode + Command Palette ===== */
 #cmdk{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;padding:12vh 12px 0;background:rgba(0,0,0,.45)}
@@ -1472,7 +1472,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       try{localStorage.removeItem(DBKEY)}catch(e){}
       db={records:{},audit:[],settings:{}};
       Object.keys(modules).forEach(k=>db.records[k]=[]);
-      window.BASAAER_ROLE=null;window.BASAAER_USER=null;window.BASAAER_IS_SUPER=false;window.BASAAER_PERMISSIONS={};
+      window.BASAAER_ROLE=null;window.BASAAER_USER=null;window.BASAAER_UNIT=null;window.BASAAER_IS_SUPER=false;window.BASAAER_PERMISSIONS={};
       document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
       const app=document.querySelector('.app');if(app)app.style.display='none';
       document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;window.BASAAER_AVATAR_PATH=null;window.BASAAER_REFRESH_AVATAR?.(null);document.getElementById('sidebarAccountName')?.replaceChildren();gate.style.display='flex';input.value='';error.textContent='';
@@ -2366,7 +2366,8 @@ window.BASAAER_START_SESSION=async function(user){
   if(!ROLE_MAP[profile.role]) throw new Error('نقش کاربری معتبر نیست.');
   window.BASAAER_ROLE=isGuidanceAccount?'guest':ROLE_MAP[profile.role];
   window.BASAAER_USER=user;
-  window.BASAAER_AVATAR_PATH=profile.avatar_path||null;
+  window.BASAAER_UNIT=null;try{const {data:unitRow,error:unitErr}=await sb.from('basaeer_profiles').select('unit').eq('user_id',user.id).single();if(!unitErr&&unitRow?.unit)window.BASAAER_UNIT=unitRow.unit}catch(e){}
+window.BASAAER_AVATAR_PATH=profile.avatar_path||null;
   await window.BASAAER_REFRESH_AVATAR?.(window.BASAAER_AVATAR_PATH);
   window.BASAAER_IS_SUPER=String(user.email||profile.email||'').toLowerCase()==='sobhanbahrololmi@gmail.com';
   const {data:ownPerms,error:permError}=await sb.from('basaeer_permissions').select('section,can_view,can_write,can_delete').eq('user_id',user.id);
@@ -2805,7 +2806,9 @@ function fieldHtml(f,r){
   let fieldValue=r[f[0]]??'';
   if(current==='people'&&f[0]==='membership'&&!fieldValue)fieldValue=r.unit==='شورا'?'عضو شورای مجموعه':r.unit==='راهبری'?'عضو شورای راهبری':r.unit?'عضو واحد':'بدون عضویت سازمانی';
   if(current==='people'&&f[0]==='unit'&&['شورا','راهبری'].includes(fieldValue)){const pos=String(r.position||'');fieldValue=/رسانه/.test(pos)?'رسانه':/فرهنگی/.test(pos)?'فرهنگی':/ورزشی/.test(pos)?'ورزشی':/مالی/.test(pos)?'مالی':'بدون واحد';}
-  const val=esc(fieldValue);
+  const lockUnit=window.BASAAER_ROLE==='manager'&&!!window.BASAAER_UNIT&&((current==='reports'&&f[0]==='unit')||(current==='requests'&&f[0]==='from'));
+if(lockUnit)fieldValue=window.BASAAER_UNIT;
+const val=esc(fieldValue);
   // آرایه گزینه‌های select در خانه چهارم است؛ اجباری بودن select در خانه پنجم تعریف می‌شود.
   const req=f[2]==='select' ? f[4]===1 : f[3]===1;
   let inp=f[2]==='decision'
@@ -2818,7 +2821,7 @@ function fieldHtml(f,r){
     :f[2]==='textarea'
     ?`<textarea name="${f[0]}" ${req?'required':''}>${val}</textarea>`
     :f[2]==='select'
-      ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${f[3].map(o=>`<option value="${esc(o)}" ${fieldValue===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+      ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${(lockUnit?[window.BASAAER_UNIT]:f[3]).map(o=>`<option value="${esc(o)}" ${fieldValue===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
       :f[2]==='money'
         ?`<input name="${f[0]}" value="${fmtMoneyStr(r[f[0]])}" inputmode="numeric" autocomplete="off" data-money="1" placeholder="مثلاً 1,000,000" ${req?'required':''}>`
       :isJalaliDateField(f)
