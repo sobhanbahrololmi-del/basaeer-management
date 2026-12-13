@@ -275,10 +275,14 @@ input,textarea,select{transition:border-color .25s,box-shadow .25s,background-co
 
 .wrap{-webkit-overflow-scrolling:touch}
 /* fill-mode: backwards => بعد از پایان انیمیشن، لایه‌ی GPU آزاد می‌شود */
-.view-anim{animation:fadeUp .45s var(--ease) backwards}
+.view-anim{animation:fadeUp .28s ease-out backwards}
 .view-anim .card,
 .view-anim .stat,
-.view-anim .quick button{animation:fadeUp .5s var(--ease) backwards}
+.view-anim .quick button{animation:fadeUp .32s ease-out backwards}
+#view.remote-loading{position:relative}
+#view.remote-loading::before{content:"";position:absolute;z-index:5;top:0;right:0;left:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgb(var(--a1)),transparent);background-size:200% 100%;animation:shimmer 1.25s linear infinite}
+html[data-fx="lite"] #view.remote-loading::before{animation-duration:1.8s}
+@media(prefers-reduced-motion:reduce){#view.remote-loading::before{animation:none;background:rgb(var(--a1))}}
 
 /* ===== SIDEBAR (کشویی در همه عرض‌ها؛ همیشه تیره با ته‌رنگ تم) ===== */
 .side{
@@ -714,16 +718,22 @@ html[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,rgb(var(-
 
 /* ===== TOAST ===== */
 .toast{
-  position:fixed;bottom:22px;left:22px;
+  position:fixed;bottom:18px;left:18px;max-width:min(440px,calc(100vw - 36px));
+  display:flex;align-items:center;gap:10px;
   background:var(--toast-bg);color:#fff;
   border:1px solid rgb(255 255 255/.12);
-  border-radius:13px;padding:13px 20px;font-size:13px;font-weight:600;
-  opacity:0;transform:translate3d(0,16px,0) scale(.96);
-  transition:opacity .3s,transform .3s cubic-bezier(.4,0,.2,1);z-index:50;
-  box-shadow:0 10px 28px rgb(0 0 0/.28);
-  pointer-events:none;
+  border-radius:13px;padding:11px 15px;font-size:12.5px;font-weight:600;line-height:1.7;
+  opacity:0;transform:translate3d(0,10px,0) scale(.985);
+  transition:opacity .2s ease,transform .2s ease;z-index:50;
+  box-shadow:0 8px 22px rgb(0 0 0/.22);pointer-events:none;
 }
-.toast.show{opacity:1;transform:translate3d(0,0,0) scale(1);pointer-events:auto}
+.toast-icon{width:21px;height:21px;flex:0 0 21px;border-radius:50%;display:grid;place-items:center;background:rgb(255 255 255/.16);font-size:13px;font-weight:800}
+.toast-message{min-width:0;overflow-wrap:anywhere}
+.toast[data-kind="success"] .toast-icon{background:#0f9f6e;color:#fff}
+.toast[data-kind="error"] .toast-icon{background:#dc4545;color:#fff}
+.toast[data-kind="warning"] .toast-icon{background:#b7791f;color:#fff}
+.toast.show{opacity:1;transform:translate3d(0,0,0) scale(1)}
+@media(max-width:560px){.toast{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:none;padding:10px 13px}}
 
 .footnote{font-size:11.5px;color:var(--muted);line-height:1.8;margin-top:12px}
 
@@ -799,12 +809,39 @@ html[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,rgb(var(-
   .topright{gap:6px}
 }
 
-/* ===== حالت سبک (اختیاری از منوی ظاهر) و احترام به تنظیم «کاهش حرکت» سیستم =====
-   انیمیشن‌ها حذف نمی‌شوند؛ فقط کوتاه‌تر و بدون تأخیر می‌شوند. */
+/* ===== حالت سبک: فقط انیمیشن‌های یک‌باره کوتاه می‌شوند =====
+   انیمیشن‌های پیوسته (لودینگ و چرخش ذخیره‌سازی) نباید با سرعت بسیار زیاد اجرا شوند. */
+html[data-fx="lite"] .view-anim,
+html[data-fx="lite"] .view-anim .quick button,
+html[data-fx="lite"] .stats .stat,
+html[data-fx="lite"] .quick button,
+html[data-fx="lite"] .gdrop.show,
+html[data-fx="lite"] .thememenu.show,
+html[data-fx="lite"] .modalbg.show,
+html[data-fx="lite"] .modalbg.show .modal,
+html[data-fx="lite"] .person-picker-backdrop.open,
+html[data-fx="lite"] .person-picker-backdrop.open .person-picker-dialog,
+html[data-fx="lite"] #authTools.open .auth-account-menu,
+html[data-fx="lite"] .navgroup .nav,
+html[data-fx="lite"] #jalaliPicker.open,
+html[data-fx="lite"] .dlg-bg,
+html[data-fx="lite"] .dlg,
+html[data-fx="lite"] .cs-pop,
+html[data-fx="lite"] .cs-bg,
+html[data-fx="lite"] .bell-pop.show,
+html[data-fx="lite"] .fin-bar{
+  animation-duration:.22s!important;animation-delay:0s!important;
+}
 html[data-fx="lite"] *,html[data-fx="lite"] *::before,html[data-fx="lite"] *::after{
-  animation-duration:.18s!important;animation-delay:0s!important;
   transition-duration:.15s!important;
 }
+/* لودینگ باید زمان طبیعی خود را حفظ کند؛ هاله‌های محو در حالت سبک حذف می‌شوند. */
+html[data-fx="lite"] #portalLoader{transition-duration:.42s!important}
+html[data-fx="lite"] #portalLoader .portal-progress i{animation-duration:1.8s!important}
+html[data-fx="lite"] #portalLoader .portal-loader-orb{display:none!important}
+html[data-fx="lite"] .btn-loading::before,
+html[data-fx="lite"] .sync-status[data-state="syncing"]::before,
+html[data-fx="lite"] #busyOv .sp{animation-duration:1s!important}
 html[data-fx="lite"] .card,html[data-fx="lite"] .quick button,html[data-fx="lite"] .btn{box-shadow:none}
 html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transform:none}
 @media (prefers-reduced-motion:reduce){
@@ -958,7 +995,25 @@ html[data-fx="lite"] .stat:hover,html[data-fx="lite"] .quick button:hover{transf
 #loginGate .login-modes .login-mode.active{background:#0d9488;color:#fff;border-color:#0d9488}
 #loginGate button{width:100%;height:46px;margin-top:12px;border:0;border-radius:12px;background:#0d9488;color:white;font:600 14px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
 #loginGate .login-error{min-height:22px;margin-top:10px;color:#dc2626;font-size:12px}
-#loginGate .login-hint{margin-top:15px;color:var(--muted,#71817f);font-size:11px}
+#loginGate .login-hint{margin-top:15px;color:var(--muted,#71817f);font-size:11px;transition:color .18s}
+#loginGate .login-hint.logout-success{color:#059669}
+.login-password-wrap{position:relative;width:100%;}
+.login-password-wrap input{position:relative;z-index:1;background:transparent!important;color:transparent!important;text-shadow:none!important;caret-color:#0d9488;letter-spacing:0!important}
+.login-password-wrap input::placeholder{color:var(--muted,#71817f);opacity:1}
+.login-dots{position:absolute;z-index:2;inset:0;display:flex;align-items:center;justify-content:center;gap:7px;pointer-events:none;overflow:visible}
+.login-dots i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.88;transform:translate3d(0,0,0);}
+.login-check{position:absolute;z-index:3;inset:0;display:grid;place-items:center;color:#059669;font-size:0;font-weight:800;opacity:0;pointer-events:none}
+.login-password-wrap.spill .login-dots i{animation:loginDotSpill .48s cubic-bezier(.3,.7,.4,1) both}
+.login-password-wrap.gather .login-dots i{animation:loginDotGather .42s cubic-bezier(.2,.75,.25,1) both}
+.login-password-wrap.gather .login-check{animation:loginCheck .32s .22s ease-out both}
+.login-password-wrap.shake{animation:loginFieldShake .32s ease-in-out}
+#loginGate .login-password-wrap.success input{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.10)}
+#loginGate button:disabled{opacity:.72;cursor:wait}
+@keyframes loginDotSpill{0%{opacity:.9;transform:translate3d(0,0,0) scale(1)}55%{opacity:1}100%{opacity:0;transform:translate3d(var(--dx),var(--dy),0) scale(.35)}}
+@keyframes loginDotGather{0%{opacity:.9;transform:translate3d(var(--sx),0,0) scale(1)}75%{opacity:1;transform:translate3d(0,0,0) scale(.45)}100%{opacity:0;transform:translate3d(0,0,0) scale(0)}}
+@keyframes loginCheck{0%{opacity:0;font-size:0;transform:scale(.65)}100%{opacity:1;font-size:24px;transform:scale(1)}}
+@keyframes loginFieldShake{0%,100%{transform:translateX(0)}25%{transform:translateX(5px)}50%{transform:translateX(-4px)}75%{transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){.login-password-wrap.spill .login-dots i,.login-password-wrap.gather .login-dots i,.login-password-wrap.gather .login-check,.login-password-wrap.shake{animation:none!important}.login-password-wrap.gather .login-check{opacity:1;font-size:22px}}
 body.auth-locked .app,body.auth-locked .modalbg,body.auth-locked .toast{display:none!important}
 body.auth-guest .brand{flex-wrap:nowrap}
 .brand{flex-wrap:nowrap}
@@ -1184,8 +1239,8 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 .workflow-controls{display:flex;gap:6px;align-items:center}
 .workflow-controls select{min-width:0;flex:1;font-size:11px!important;padding:7px}
 .workflow-controls button{white-space:nowrap}
-.btn-loading{opacity:.75;pointer-events:none}.btn-loading:before{content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-left-color:transparent;border-radius:50%;vertical-align:-2px;margin-inline-end:7px;animation:busyspin .7s linear infinite}
-.sync-status[data-state="syncing"]:before{width:10px;height:10px;border:2px solid currentColor;border-left-color:transparent;background:transparent;animation:busyspin .7s linear infinite}
+.btn-loading{opacity:.75;pointer-events:none}.btn-loading:before{content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-left-color:transparent;border-radius:50%;vertical-align:-2px;margin-inline-end:7px;animation:busyspin 1s linear infinite}
+.sync-status[data-state="syncing"]:before{width:10px;height:10px;border:2px solid currentColor;border-left-color:transparent;background:transparent;animation:busyspin 1s linear infinite}
 @media(max-width:900px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-panels{grid-template-columns:1fr}.workflow-board{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.analytics-card{padding:12px}.analytics-card strong{font-size:22px}.feature-toolbar{align-items:stretch}.feature-toolbar>*{flex:1}}
 </style>
@@ -1331,8 +1386,12 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       <button type="button" class="login-mode" id="guestLoginMode">ورود راهبری</button>
     </div>
     <input id="loginEmail" type="email" placeholder="ایمیل" autocomplete="username" required autofocus style="margin-bottom:9px;letter-spacing:0;text-align:center">
-    <input id="loginPassword" type="password" placeholder="رمز عبور" autocomplete="current-password" required>
-    <button type="submit">ورود به سامانه</button>
+    <div class="login-password-wrap" id="loginPasswordWrap">
+      <input id="loginPassword" type="password" placeholder="رمز عبور" autocomplete="current-password" required aria-label="رمز عبور">
+      <span class="login-dots" id="loginDots" aria-hidden="true"></span>
+      <span class="login-check" aria-hidden="true">✓</span>
+    </div>
+    <button type="submit" id="loginSubmit">ورود به سامانه</button>
     <div class="login-error" id="loginError" aria-live="polite"></div>
     <div class="login-hint">ورود امن با حساب کاربری سامانه</div>
   </form>
@@ -1354,7 +1413,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 .portal-title{margin-top:24px;font-size:clamp(17px,4vw,23px);font-weight:800;letter-spacing:-.35px;color:#000}
 .portal-subtitle{margin-top:8px;font-size:12px;color:#000;letter-spacing:.15px}
 .portal-progress{width:min(210px,62vw);height:3px;margin-top:28px;border-radius:9px;overflow:hidden;background:rgb(0 0 0/.12)}
-.portal-progress i{display:block;width:38%;height:100%;border-radius:9px;background:#000;animation:portalLoad 1.35s ease-in-out infinite}
+.portal-progress i{display:block;width:38%;height:100%;border-radius:9px;background:#000;animation:portalLoad 1.6s ease-in-out infinite}
 .portal-loader-orb{position:absolute;width:38vw;max-width:440px;aspect-ratio:1;border-radius:50%;filter:blur(75px);opacity:.12;pointer-events:none;background:rgb(var(--a1));animation:portalDrift 7s ease-in-out infinite alternate}
 .portal-loader-orb.orb-one{top:-20%;right:-12%}.portal-loader-orb.orb-two{bottom:-24%;left:-12%;animation-delay:-3.5s;background:rgb(var(--b))}
 #portalLoader.leaving{opacity:0;visibility:hidden}
@@ -1378,7 +1437,27 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   const guestMode=document.getElementById('guestLoginMode');
   let loginType='admin';
   const loader=document.getElementById('portalLoader');
-  let loaderStarted=0;
+  const passwordWrap=document.getElementById('loginPasswordWrap');
+  const loginDots=document.getElementById('loginDots');
+  const loginSubmit=document.getElementById('loginSubmit');
+  const loginHint=document.querySelector('#loginGate .login-hint');
+  let loaderStarted=0,loginMotionTimer=0;
+  function paintLoginDots(){
+    if(!loginDots)return;
+    const count=Math.min(input.value.length,14);
+    loginDots.innerHTML=Array.from({length:count},(_,i)=>`<i style="--dx:${((i%5)-2)*9}px;--dy:${18+(i%4)*8}px;--sx:${(7-(i%14))*3}px;animation-delay:${Math.min(i,8)*12}ms"></i>`).join('');
+  }
+  input.addEventListener('input',()=>{passwordWrap.classList.remove('spill','gather','shake','success');paintLoginDots()});
+  function resetLoginMotion(){clearTimeout(loginMotionTimer);passwordWrap.classList.remove('spill','gather','shake','success');paintLoginDots()}
+  function animateLoginFailure(){
+    resetLoginMotion();passwordWrap.classList.add('spill','shake');
+    loginMotionTimer=setTimeout(()=>{passwordWrap.classList.remove('spill','shake');paintLoginDots()},500);
+  }
+  async function animateLoginSuccess(){
+    resetLoginMotion();passwordWrap.classList.add('gather','success');
+    await new Promise(r=>setTimeout(r,470));
+    input.value='';paintLoginDots();passwordWrap.classList.remove('gather','success');
+  }
   function beginPortalLoading(){loaderStarted=Date.now();loader.classList.remove('leaving');loader.classList.add('show');loader.setAttribute('aria-hidden','false')}
   async function finishPortalLoading(){const wait=Math.max(0,850-(Date.now()-loaderStarted));if(wait)await new Promise(r=>setTimeout(r,wait));loader.classList.add('leaving');setTimeout(()=>{loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true')},460)}
   const GUEST_EMAIL='mehman@basaeer.ir';
@@ -1389,7 +1468,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     email.type=type==='admin'?'email':'text';
     email.placeholder=type==='admin'?'ایمیل مدیر':'ایمیل راهبری یا نام کاربری محفوظ';
     email.autocomplete='username';
-    email.value='';input.value='';error.textContent='';
+    email.value='';input.value='';error.textContent='';resetLoginMotion();
   }
   adminMode.addEventListener('click',()=>setLoginType('admin'));
   guestMode.addEventListener('click',()=>setLoginType('guest'));
@@ -1475,7 +1554,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       window.BASAAER_ROLE=null;window.BASAAER_USER=null;window.BASAAER_UNIT=null;window.BASAAER_IS_SUPER=false;window.BASAAER_PERMISSIONS={};
       document.body.classList.add('auth-locked');document.body.classList.remove('auth-guest','auth-nodel','sec-ro');
       const app=document.querySelector('.app');if(app)app.style.display='none';
-      document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;window.BASAAER_AVATAR_PATH=null;window.BASAAER_REFRESH_AVATAR?.(null);document.getElementById('sidebarAccountName')?.replaceChildren();gate.style.display='flex';input.value='';error.textContent='';
+      document.getElementById('authTools')?.remove();document.getElementById('accountPasswordDialog')?.remove();window.BASAAER_DISPLAY_NAME=null;window.BASAAER_AVATAR_PATH=null;window.BASAAER_REFRESH_AVATAR?.(null);document.getElementById('sidebarAccountName')?.replaceChildren();gate.style.display='flex';input.value='';error.textContent='';resetLoginMotion();if(loginHint){loginHint.textContent='با موفقیت از حساب خارج شدید.';loginHint.classList.add('logout-success')}
       setSyncState('local');
     }catch(err){
       console.error('Sign out failed:',err);
@@ -1540,23 +1619,27 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   window.requireSuperAdmin=function(){if(window.BASAAER_IS_SUPER)return true;denyMsg('مدیریت حساب‌ها فقط در اختیار مدیر اصلی سامانه است.');return false};
   form.addEventListener('submit',async function(e){
     e.preventDefault();
+    if(loginSubmit.disabled)return;
     const entered=email.value.trim();
     const gl=entered.toLowerCase();
     const em=loginType==='guest'?((gl==='mehman'||gl===GUEST_EMAIL)?GUEST_EMAIL:'') : entered;
     if(!em){error.textContent='نام کاربری راهبری صحیح نیست.';return}
     error.textContent='در حال بررسی اطلاعات ورود…';
-    const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
-    if(authError){error.textContent=loginType==='guest'?'ورود راهبری ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';input.select();return}
-    beginPortalLoading();
+    loginSubmit.disabled=true;loginSubmit.textContent='در حال بررسی…';
     try{
+      const {data,error:authError}=await sb.auth.signInWithPassword({email:em,password:input.value});
+      if(authError){error.textContent=loginType==='guest'?'ورود راهبری ناموفق بود؛ نام کاربری و رمز را بررسی کنید.':'ورود ناموفق بود؛ ایمیل و رمز عبور را بررسی کنید.';animateLoginFailure();input.select();return}
       await window.BASAAER_START_SESSION(data.user);
+      await animateLoginSuccess();
+      beginPortalLoading();
       activate(window.BASAAER_ROLE,data.user);
       await finishPortalLoading();
     }catch(err){
-      await sb.auth.signOut();
+      try{await sb.auth.signOut()}catch(signOutError){}
       loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true');
       error.textContent=err?.message||'اتصال به اطلاعات سامانه انجام نشد.';
-    }
+      resetLoginMotion();
+    }finally{loginSubmit.disabled=false;loginSubmit.textContent='ورود به سامانه'}
   });
   window.BASAAER_RESTORE_SESSION=async function(){
     const {data}=await sb.auth.getSession();
@@ -1718,7 +1801,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     <footer class="person-picker-foot"><span>برای انتخاب، روی نام فرد بزنید.</span><button type="button" class="btn" data-person-picker-close>انصراف</button></footer>
   </section>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-icon" aria-hidden="true">i</span><span class="toast-message"></span></div>
 <input type="file" id="importfile" accept=".json,application/json" hidden>
 
 <script>
@@ -4220,7 +4303,12 @@ function go(k,routeOptions={}){
   const view=$('#view');
   view.classList.remove('view-anim');
   view.innerHTML=html;
-  if(k==='access') loadAccessAdmin();
+  if(k==='access'){
+    const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    const slowNet=!!(conn&&(conn.saveData||/^(slow-2g|2g)$/.test(conn.effectiveType||'')));
+    if(slowNet){view.classList.add('remote-loading');view.setAttribute('aria-busy','true')}
+    Promise.resolve(loadAccessAdmin()).finally(()=>{view.classList.remove('remote-loading');view.removeAttribute('aria-busy')});
+  }
   if(k==='inbox') updateInboxBadge();
   if(k==='finance') fitFinanceStats();
   void view.offsetWidth;
@@ -4253,9 +4341,21 @@ $('#modalbg').addEventListener('pointerdown',e=>{
 $('#recordform').onsubmit=submitRecord;
 
 let toastTimer;
-function toast(t){
-  $('#toast').textContent=t;$('#toast').classList.add('show');
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2200);
+function toast(t,kind){
+  const el=$('#toast');if(!el)return;
+  const msg=String(t??'');
+  if(!kind){
+    if(/ناموفق|خطا|نشد|نمی‌توان|ندارید|معتبر نیست|اشتباه|باقی ماند/.test(msg))kind='error';
+    else if(/توجه|هشدار|نزدیک به موعد|معوق|تعارض|فضای مرورگر/.test(msg))kind='warning';
+    else if(/ذخیره شد|ثبت شد|با موفقیت|آماده شد|به‌روزرسانی شد|به روزرسانی شد|بازیابی شد|حذف شد|باطل شد|منتقل شد|بازگردانده شد|تغییر کرد/.test(msg))kind='success';
+    else kind='info';
+  }
+  el.dataset.kind=kind;
+  const icon=el.querySelector('.toast-icon'),body=el.querySelector('.toast-message');
+  if(icon)icon.textContent=kind==='success'?'✓':kind==='error'?'×':kind==='warning'?'!':'i';
+  if(body)body.textContent=msg;else el.textContent=msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),kind==='error'?2400:1850);
 }
 
 (function themeUI(){
@@ -4401,16 +4501,26 @@ window.BASAAER_RESTORE_SESSION();
   const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   let mode='off';try{mode=localStorage.getItem(KEY)||'off'}catch(e){}
   if(!speeds.hasOwnProperty(mode)||reduce)mode='off';
-  let h=170,raf=0,last=0;
+  let h=170,raf=0,last=0,lastPaint=0;
   const root=document.documentElement,base=['--a1','--a2','--a3'].map(k=>root.style.getPropertyValue(k));
   function rgb(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return [f(0),f(8),f(4)].map(x=>Math.round(x*255)).join(' ')}
-  function tick(t){const dt=t-last;last=t;h=(h+speeds[mode]*dt)%360;
-    root.style.setProperty('--a1',rgb(h,70,55));root.style.setProperty('--a2',rgb(h,72,38));root.style.setProperty('--a3',rgb(h,75,30));
-    raf=requestAnimationFrame(tick)}
-  function apply(){cancelAnimationFrame(raf);document.querySelectorAll('#ambSeg button').forEach(b=>b.classList.toggle('on',b.dataset.a===mode));
+  function tick(t){
+    if(document.hidden){raf=0;return}
+    const lite=root.dataset.fx==='lite';
+    const interval=lite?100:0; // در حالت سبک حداکثر ۱۰ به‌روزرسانی رنگ در ثانیه
+    if(!interval||t-lastPaint>=interval){
+      const dt=last?Math.min(250,t-last):0;last=t;lastPaint=t;
+      h=(h+speeds[mode]*dt*(lite ? .55 : 1))%360;
+      root.style.setProperty('--a1',rgb(h,70,55));root.style.setProperty('--a2',rgb(h,72,38));root.style.setProperty('--a3',rgb(h,75,30));
+    }
+    raf=requestAnimationFrame(tick)
+  }
+  function start(){if(mode!=='off'&&!document.hidden&&!raf){last=performance.now();lastPaint=0;raf=requestAnimationFrame(tick)}}
+  function apply(){cancelAnimationFrame(raf);raf=0;document.querySelectorAll('#ambSeg button').forEach(b=>b.classList.toggle('on',b.dataset.a===mode));
     if(mode==='off'){['--a1','--a2','--a3'].forEach((k,i)=>base[i]?root.style.setProperty(k,base[i]):root.style.removeProperty(k))}
-    else{last=performance.now();raf=requestAnimationFrame(tick)}
+    else start();
     try{localStorage.setItem(KEY,mode)}catch(e){}}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0}else start()});
   document.querySelectorAll('#ambSeg button').forEach(b=>b.addEventListener('click',()=>{
     if(reduce){toast('حرکت در تنظیمات سیستم کاهش یافته است.');return}
     mode=b.dataset.a;apply()}));
@@ -4729,7 +4839,7 @@ async function printRecord(k,id){
   }
   try{printRecordCore(k,id)}finally{window.__finImgs=''}
 }
-(function(){const st=document.createElement('style');st.textContent='#busyOv{position:fixed;inset:12px 0 auto;z-index:400;display:none;align-items:center;justify-content:center;pointer-events:none;background:transparent}#busyOv.show{display:flex}#busyOv .bx{display:flex;align-items:center;gap:9px;background:var(--surface-solid);color:var(--ink);padding:8px 13px;border-radius:999px;box-shadow:0 8px 28px rgb(0 0 0/.13);border:1px solid var(--surface-border);font-size:11px;max-width:min(92vw,360px)}#busyOv .bx b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#busyOv .sp{flex:0 0 15px;width:15px;height:15px;border-radius:50%;border:2px solid rgb(var(--a1)/.2);border-top-color:rgb(var(--a1));animation:busyspin .75s linear infinite}@keyframes busyspin{to{transform:rotate(360deg)}}';document.head.appendChild(st)})();
+(function(){const st=document.createElement('style');st.textContent='#busyOv{position:fixed;inset:12px 0 auto;z-index:400;display:none;align-items:center;justify-content:center;pointer-events:none;background:transparent}#busyOv.show{display:flex}#busyOv .bx{display:flex;align-items:center;gap:9px;background:var(--surface-solid);color:var(--ink);padding:8px 13px;border-radius:999px;box-shadow:0 8px 28px rgb(0 0 0/.13);border:1px solid var(--surface-border);font-size:11px;max-width:min(92vw,360px)}#busyOv .bx b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#busyOv .sp{flex:0 0 15px;width:15px;height:15px;border-radius:50%;border:2px solid rgb(var(--a1)/.2);border-top-color:rgb(var(--a1));animation:busyspin 1s linear infinite}@keyframes busyspin{to{transform:rotate(360deg)}}';document.head.appendChild(st)})();
 </script>
 <style>
 /* ===== منوی کناری آکاردئونی + سنجاق ===== */
