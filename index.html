@@ -1681,6 +1681,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   window.canView=function(k){
     if(!window.BASAAER_ROLE) return false;
     if(k==='access') return !!window.BASAAER_IS_SUPER;
+    if(k==='yearly') return true; // دسترسی هر سند را همان بخش خودش (و RLS) تعیین می‌کند
     if(k==='inbox') return ['followup','tasks','requests','disputes','guidance','proposals','reports'].some(x=>effectivePermission(x,'view'));
     return effectivePermission(k,'view');
   };
@@ -1787,6 +1788,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       <button data-p="guidance"><span>↗</span>گزارش به راهبری</button>
       <button data-p="evaluation"><span>◎</span>ارزیابی عملکرد</button>
       <button data-p="archive"><span>▣</span>بایگانی اسناد</button>
+      <button data-p="yearly"><span>▦</span>بایگانی سالانه</button>
       <button data-p="structure"><span>▤</span>اسناد ساختاری</button>
       <button data-p="finance"><span>◈</span>امور مالی</button>
       <button data-p="incidents"><span>!</span>رخدادها و تصمیم فوری</button>
@@ -2295,6 +2297,7 @@ async function deleteAttachCore(k,recordId,fid){
   detail(k,recordId);
 }
 function triggerUpload(k,id,replaceOf){
+  {const _a=recordsAll(k).find(x=>x.id===id);if(_a&&_a.archivedAt){toast('سند بایگانی‌شده فقط‌خواندنی است.');return}}
   const inp=document.createElement('input');
   inp.type='file';
   inp.onchange=()=>{if(inp.files[0]) attachFile(k,id,inp.files[0],replaceOf||null)};
@@ -2307,7 +2310,7 @@ function attachmentsHtml(k,r){
   let html=`<div class="attach-box">
     <div class="attach-head">
       <b>اسناد و پیوست‌ها</b>
-      <button type="button" class="mini" onclick="triggerUpload(${jsArg(k)},${jsArg(r.id)})">＋ آپلود فایل</button>
+      ${r.archivedAt?'':`<button type="button" class="mini" onclick="triggerUpload(${jsArg(k)},${jsArg(r.id)})">＋ آپلود فایل</button>`}
     </div>`;
   if(!active.length&&!archived.length){
     html+=`<p class="attach-empty">هنوز فایلی پیوست نشده. می‌توانید صورت‌جلسه، مصوبه، گزارش یا هر سند مرتبط را آپلود کنید.</p>`;
@@ -2321,8 +2324,8 @@ function attachmentsHtml(k,r){
           </div>
           <div class="actions">
             <button class="mini" onclick="downloadAttach(${jsArg(a.id)},${jsArg(a.name)})">دانلود</button>
-            <button class="mini soft" onclick="triggerUpload(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">نسخه جدید</button>
-            ${canDelete(k)?`<button class="mini red" onclick="deleteAttach(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">حذف</button>`:''}
+            ${r.archivedAt?'':`<button class="mini soft" onclick="triggerUpload(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">نسخه جدید</button>`}
+            ${canDelete(k)&&!r.archivedAt?`<button class="mini red" onclick="deleteAttach(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">حذف</button>`:''}
           </div>
         </div>`).join('')+`</div>`;
     }
@@ -2336,7 +2339,7 @@ function attachmentsHtml(k,r){
             </div>
             <div class="actions">
               <button class="mini" onclick="downloadAttach(${jsArg(a.id)},${jsArg(a.name)})">دانلود</button>
-              ${canDelete(k)?`<button class="mini red" onclick="deleteAttach(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">حذف</button>`:''}
+              ${canDelete(k)&&!r.archivedAt?`<button class="mini red" onclick="deleteAttach(${jsArg(k)},${jsArg(r.id)},${jsArg(a.id)})">حذف</button>`:''}
             </div>
           </div>`).join('')+`</div></details>`;
     }
@@ -2612,6 +2615,7 @@ async function persistCloud(action,kind,item,auditEntry){
   }
 }
 function save(action,kind,item){
+  if(item&&item.archivedAt){toast('سند بایگانی‌شده فقط‌خواندنی است.');return}
   if(action==='پاک‌سازی'||kind==='settings'){if(!requireAdmin())return;}
   else if(['حذف','حذف پیوست','انتقال به سطل زباله'].includes(action)){if(!requireDelete(kind))return;}
   else if(!requireWrite(kind)) return;
@@ -2641,7 +2645,8 @@ function save(action,kind,item){
   cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(flushOutbox);
 }
 
-function records(k){return (db.records[k]||[]).filter(r=>!r.deletedAt)}
+function records(k){return (db.records[k]||[]).filter(r=>!r.deletedAt&&!r.archivedAt)} /* صفحات عملیاتی: بدون اسناد بایگانی‌شده */
+function recordsAll(k){return (db.records[k]||[]).filter(r=>!r.deletedAt)} /* شامل بایگانی‌شده‌ها (برای جست‌وجوی مرجع، جزئیات و چاپ) */
 function rawRecords(k){return db.records[k]||[]}
 
 function statusClass(s){
@@ -2652,7 +2657,7 @@ function statusClass(s){
   return 'gray';
 }
 
-function title(k){return modules[k]?.title||k}
+function title(k){return k==='yearly'?'بایگانی سالانه':(modules[k]?.title||k)}
 
 function head(t,d,btn=''){
   return `<div class="head"><div><div class="eyebrow">شورای مجموعه بصائر</div><h1>${t}</h1><p>${d}</p></div>${btn}</div>`;
@@ -2759,7 +2764,7 @@ function workflowPage(){
 }
 function workflowSetStatus(kind,id,status){
   if(!WORKFLOW_KINDS.includes(kind)||!canWrite(kind))return toast('اجازه تغییر وضعیت این بخش را ندارید.');
-  const item=records(kind).find(r=>String(r.id)===String(id));if(!item)return toast('پرونده پیدا نشد.');
+  const item=recordsAll(kind).find(r=>String(r.id)===String(id));if(!item)return toast('پرونده پیدا نشد.');
   const field=modules[kind].fields.find(x=>x[0]==='status');if(!field||!field[3].includes(status))return toast('وضعیت انتخاب‌شده معتبر نیست.');
   if(item.status===status)return;
   item.status=status;item.updatedAt=Date.now();item.updated=new Date().toLocaleString('fa-IR');
@@ -2852,7 +2857,7 @@ function detail(k,id){
   if(!canView(k)) return;
   current=k;
   applySecMode();
-  let r=records(k).find(x=>x.id===id);
+  let r=recordsAll(k).find(x=>x.id===id);
   if(!r) return;
   let fields=k==='finance'?financeFieldsFor(r.direction||'پرداخت'):modules[k].fields;
   let extra='';
@@ -2864,14 +2869,14 @@ function detail(k,id){
   }
   let html=head(modules[k].title+' / جزئیات',`شناسه ${r.code||r.id}`,
     `<div class="actions">
-      <button class="btn" onclick="go(${jsArg(k==='finance'&&window.__finBack?window.__finBack:k)})">بازگشت</button>
+      <button class="btn" onclick="${(r.archivedAt||window.__yrFrom)?"go('yearly')":`go(${jsArg(k==='finance'&&window.__finBack?window.__finBack:k)})`}">بازگشت</button>
       <button class="btn" onclick="printRecord(${jsArg(k)},${jsArg(id)})">چاپ</button>
-      ${canWrite(k)&&!(k==='finance'&&r.voided)?`<button class="btn primary" onclick="openForm(${jsArg(k)},${jsArg(id)})">ویرایش</button>`:''}
+      ${canWrite(k)&&!r.archivedAt&&!(k==='finance'&&r.voided)?`<button class="btn primary" onclick="openForm(${jsArg(k)},${jsArg(id)})">ویرایش</button>`:''}${r.archivedAt&&window.BASAAER_IS_SUPER?`<button class="btn soft" onclick="yearlyCorrect(${jsArg(k)},${jsArg(id)})">اصلاح با ثبت نسخه</button>`:''}
     </div>`)+
   `<section class="card detail">
     <h2>${esc(r.title)}</h2>
     <div class="meta">${esc(r.code||'')} · به‌روزرسانی: ${esc(r.updated||'—')} · <span class="pill ${statusClass(r.status||r.state)}">${esc(r.status||r.state||'—')}</span></div>
-    ${extra}${r.voided?`<div class="notice warn"><b>این ثبت باطل شده است.</b><br>علت: ${esc(r.voidReason||'—')} · ${esc(r.voidedAt||'')}${r.voidedBy?' · توسط '+esc(r.voidedBy):''}</div>`:''}
+    ${extra}${r.archivedAt?archivedDetailExtra(k,r):''}${r.voided?`<div class="notice warn"><b>این ثبت باطل شده است.</b><br>علت: ${esc(r.voidReason||'—')} · ${esc(r.voidedAt||'')}${r.voidedBy?' · توسط '+esc(r.voidedBy):''}</div>`:''}
     <div class="detailgrid">
       ${fields.map(f=>{
         let isLong=f[2]==='textarea'||(String(r[f[0]]||'').length>70);
@@ -2880,7 +2885,7 @@ function detail(k,id){
     </div>
     ${attachmentsHtml(k,r)}
     <div class="actions" style="margin-top:20px">
-      ${k==='finance'&&r.voided?`${canWrite('finance')?`<button class="btn soft" onclick="financeVoidRestore(${jsArg(id)})">بازگردانی سند</button>`:''}${canDelete('finance')?`<button class="btn danger" onclick="financeVoidPurge(${jsArg(id)})">حذف دائمی سند باطل‌شده</button>`:''}`:(k==='finance'?canWrite(k):canDelete(k))?`<button class="btn danger" onclick="removeRecord(${jsArg(k)},${jsArg(id)})">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>`:''}
+      ${r.archivedAt?'':k==='finance'&&r.voided?`${canWrite('finance')?`<button class="btn soft" onclick="financeVoidRestore(${jsArg(id)})">بازگردانی سند</button>`:''}${canDelete('finance')?`<button class="btn danger" onclick="financeVoidPurge(${jsArg(id)})">حذف دائمی سند باطل‌شده</button>`:''}`:(k==='finance'?canWrite(k):canDelete(k))?`<button class="btn danger" onclick="removeRecord(${jsArg(k)},${jsArg(id)})">${k==='finance'?'ابطال ثبت':'حذف رکورد'}</button>`:''}
     </div>
   </section>`;
   $('#view').innerHTML=html;
@@ -2889,7 +2894,7 @@ function detail(k,id){
 
 function createTaskFromDecision(id){
   if(!requireWrite('tasks')) return;
-  let r=records('decisions').find(x=>x.id===id);
+  let r=recordsAll('decisions').find(x=>x.id===id);
   if(!r) return;
   openForm('tasks');
   setTimeout(()=>{
@@ -2934,8 +2939,9 @@ function isRequiredFormField(f){return f[2]==='select'?f[4]===1:f[3]===1}
 function openForm(k,id=null,financeDirection=null){
   if(!requireWrite(k)) return;
   window.closeJalaliPicker?.();
+  if(id){const _a=recordsAll(k).find(x=>x.id===id);if(_a&&_a.archivedAt){toast('سند بایگانی‌شده فقط‌خواندنی است؛ اصلاح فقط با مجوز مدیر اصلی و ثبت نسخه ممکن است.');return}}
   current=k;formSection=k;editId=id;
-  let m=modules[k],r=id?records(k).find(x=>x.id===id)||{}:{};
+  let m=modules[k],r=id?recordsAll(k).find(x=>x.id===id)||{}:{};
   const activeFinanceDirection=k==='finance'?(r.direction||financeDirection||'پرداخت'):null;
   $('#mtitle').textContent=(id?'ویرایش ':'ثبت ')+(k==='finance'?(activeFinanceDirection==='دریافت'?'دریافت درآمد':'پرداخت هزینه'):m.title);
 
@@ -3065,7 +3071,7 @@ function decisionMeetingField(r){
 }
 function decisionVoteValues(){return [...document.querySelectorAll('#decisionVoteWrap [data-decision-vote-person]')].filter(x=>x.value).map(x=>`${x.dataset.decisionVotePerson} — ${x.value}`).join('\n');}
 function decisionVotesField(meetingId,value){
- const meeting=records('meetings').find(m=>m.id===meetingId);
+ const meeting=recordsAll('meetings').find(m=>m.id===meetingId);
  if(!meeting)return `<div class="meeting-roster"><div class="roster-note">ابتدا جلسه مرجع را انتخاب کنید؛ سپس فهرست حاضران همان جلسه برای ثبت رأی نمایش داده می‌شود.</div></div>`;
  const names=String(meeting.attendees||'').split(/[،,؛;\n]+/).map(x=>x.trim()).filter(Boolean);
  if(!names.length)return `<div class="meeting-roster"><div class="roster-note">برای این جلسه حاضری ثبت نشده است. ابتدا حاضران را در فرم همان جلسه مشخص کنید.</div></div>`;
@@ -3095,8 +3101,7 @@ function closeModal(){
 
 /* سال شمسی تقریبی برای کدگذاری (مطابق سند: ۱۴۰۵) */
 function jalaliYear(){
-  const g=new Date().getFullYear();
-  return g-621; // ۲۰۲۶ ≈ ۱۴۰۵
+  return todayJ().y; // تبدیل دقیق شمسی؛ نه تقریب «سال میلادی − ۶۲۱»
 }
 
 /* پیشوند و الگوی کد هر ماژول مطابق پیوست‌ها */
@@ -3119,26 +3124,29 @@ const codePrefix={
   calendar:'و'
 };
 
+/* حالت محلی (بدون ورود/ابر): شمارنده‌ی مستقل هر سال، با احتساب رکوردهای حذف‌شده تا شناسه دوباره استفاده نشود */
 function nextCode(k){
   const year=jalaliYear();
-  const list=records(k);
-  // بیشترین شماره ترتیبی موجود در همین سال را پیدا کن
   let max=0;
-  const re=new RegExp(`(?:^|[\\-])(\\d{3})$`);
-  list.forEach(r=>{
-    const c=String(r.code||'');
-    // الگوهای: ۱۴۰۵-۰۰۱ | ج-۱۴۰۵-۰۰۱ | ۰۰۱
-    let m=c.match(/(\d{3})\s*$/);
-    if(m){
-      const n=parseInt(m[1],10);
-      if(n>max) max=n;
-    }
+  rawRecords(k).forEach(r=>{
+    const m=String(r.code||'').match(/(\d{4})-(\d{3,})\s*$/);
+    if(m&&+m[1]===year){const n=parseInt(m[2],10);if(n>max)max=n}
   });
   const seq=String(max+1).padStart(3,'0');
-  if(k==='decisions') return `${year}-${seq}`;           // ۱۴۰۵-۰۰۱
-  if(k==='meetings') return `ج-${year}-${seq}`;          // ج-۱۴۰۵-۰۰۱
+  if(k==='decisions') return `${year}-${seq}`;
+  if(k==='meetings') return `ج-${year}-${seq}`;
   const p=codePrefix[k]||k.slice(0,1).toUpperCase();
   return `${p}-${year}-${seq}`;
+}
+/* شناسه‌ی سند جدید: شمارنده‌ی اتمیک سمت سرور (هر خانواده و هر سال مستقل از ۰۰۱، بدون استفاده‌ی مجدد) */
+async function allocCode(k){
+  if(window.BASAAER_USER&&cloudSyncReady){
+    if(!navigator.onLine){const e=new Error('OFFLINE');e.code='CODE_OFFLINE';throw e}
+    const {data,error}=await sb.rpc('basaeer_next_code',{p_section:k});
+    if(error||!data){const e=new Error(error?.message||'NO_CODE');e.code='CODE_FAIL';throw e}
+    return data;
+  }
+  return nextCode(k);
 }
 
 async function submitRecord(e){
@@ -3149,24 +3157,24 @@ async function submitRecord(e){
   if(submit){submit.disabled=true;submit.classList.add('btn-loading');submit.textContent='در حال ذخیره…'}
   try{
     let fd=new FormData(e.target),formValues=Object.fromEntries(fd.entries()),now=new Date();
-    let old=editId?records(k).find(x=>x.id===editId):null;
+    let old=editId?recordsAll(k).find(x=>x.id===editId):null;
     let r=Object.assign({},old||{},formValues);
     if(k==='decisions'){
-      const previous=editId?records('decisions').find(x=>x.id===editId):null;
-      const meeting=records('meetings').find(m=>m.id===r.meetingId);
+      const previous=editId?recordsAll('decisions').find(x=>x.id===editId):null;
+      const meeting=recordsAll('meetings').find(m=>m.id===r.meetingId);
       if(r.meetingId&&!meeting){toast('جلسه مرجع انتخاب‌شده دیگر وجود ندارد؛ دوباره انتخابش کنید.');return}
       r.meeting=meeting?`${meeting.title||'جلسه'} · ${meeting.date||'بدون تاریخ'}`:(previous?.meeting||'');
       r.vote=decisionVoteValues()||previous?.vote||'';
     }
     if(k==='cases'){
-      const person=records('people').find(p=>p.id===r.personId);
+      const person=recordsAll('people').find(p=>p.id===r.personId);
       if(!person){toast('برای ثبت تغییر مسئولیت، ابتدا فرد را در بخش افراد و جایگاه‌ها ثبت و انتخاب کنید.');return}
       r.title=person.title;
       r.personName=person.title;
       r.personPosition=person.position||'';
     }
     if(k==='decisions'){
-      const person=records('people').find(p=>p.id===r.ownerPersonId);
+      const person=recordsAll('people').find(p=>p.id===r.ownerPersonId);
       if(!person){toast('برای تعیین مسئول اجرا، ابتدا فرد را در بخش افراد و جایگاه‌ها ثبت و از فهرست انتخاب کنید.');return}
       r.owner=person.title;
       r.ownerPersonId=person.id;
@@ -3175,7 +3183,7 @@ async function submitRecord(e){
       const checked=[...e.target.querySelectorAll('input[name="meeting_attendee"]:checked')];
       if(e.target.querySelector('[name="meeting_attendee"]')){
         r.attendeeIds=checked.map(x=>String(x.value));
-        r.attendees=checked.map(x=>x.dataset.personName||records('people').find(p=>String(p.id)===String(x.value))?.title||'').filter(Boolean).join('، ');
+        r.attendees=checked.map(x=>x.dataset.personName||recordsAll('people').find(p=>String(p.id)===String(x.value))?.title||'').filter(Boolean).join('، ');
       }else if(typeof r.attendees==='string'){
         // حالت جایگزین متنی فقط وقتی فهرست افراد واجد شرایط وجود ندارد.
         r.attendeeIds=[];
@@ -3183,10 +3191,10 @@ async function submitRecord(e){
       if(!r.votes&&old?.votes)r.votes=old.votes;
       delete r.meeting_attendee;
     }
-    if(k==='finance'&&r.linkedDecisionId&&!records('decisions').some(x=>x.id===r.linkedDecisionId)){toast('مصوبه مرتبط پیدا نشد؛ پیوند را دوباره انتخاب کنید یا خالی بگذارید.');return}
+    if(k==='finance'&&r.linkedDecisionId&&!recordsAll('decisions').some(x=>x.id===r.linkedDecisionId)){toast('مصوبه مرتبط پیدا نشد؛ پیوند را دوباره انتخاب کنید یا خالی بگذارید.');return}
     if(k==='finance'&&r.direction==='پرداخت'&&r.linkedDecisionId){
       // اتصال به مصوبه اختیاری است؛ فقط اگر مصوبه‌ای انتخاب شده باشد، سقف آن بررسی می‌شود.
-      const d=records('decisions').find(x=>x.id===r.linkedDecisionId),cap=parseMoney(d?.authorizedAmount);
+      const d=recordsAll('decisions').find(x=>x.id===r.linkedDecisionId),cap=parseMoney(d?.authorizedAmount);
       if(cap>0){
         const used=records('finance').filter(x=>x.direction==='پرداخت'&&!x.voided&&x.linkedDecisionId===r.linkedDecisionId&&x.id!==old?.id).reduce((n,x)=>n+parseMoney(x.amount),0);
         if(used+parseMoney(r.amount)>cap&&!(await uiConfirm({tone:'warn',title:'عبور از سقف مصوب',message:'مبلغ این پرداخت از سقف مصوب عبور می‌کند. آیا با ثبت آن ادامه می‌دهید؟',okText:'ثبت با وجود عبور',cancelText:'بازگشت به فرم'})))return;
@@ -3194,7 +3202,8 @@ async function submitRecord(e){
     }
     r.id=old?.id||crypto.randomUUID?.()||('id'+Date.now()+Math.random());
     r.attachments=old?.attachments||[];
-    r.code=old?.code||nextCode(k);
+    r.code=old?.code||await allocCode(k);
+    if(!r.regYear)r.regYear=recYear(r)||jalaliYear();
     r.created=old?.created||now.toLocaleString('fa-IR');
     r.updated=now.toLocaleString('fa-IR');
     r.updatedAt=Date.now();
@@ -3203,7 +3212,7 @@ async function submitRecord(e){
     if(cloudSyncReady&&navigator.onLine) await cloudWriteQueue;
     try{draftClear(k,old?old.id:null)}catch(e){}
     closeModal();toast('ذخیره شد · شناسه: '+(r.code||''));go(k==='finance'&&window.__finBack?window.__finBack:k);
-  }catch(err){console.error('Record save failed:',err);toast('ذخیره انجام نشد؛ دوباره تلاش کنید.')}
+  }catch(err){console.error('Record save failed:',err);toast(err&&err.code==='CODE_OFFLINE'?'ثبت سند جدید نیازمند اتصال به اینترنت است تا شناسه‌ی یکتا از سرور گرفته شود.':err&&err.code==='CODE_FAIL'?'دریافت شناسه‌ی سند از سرور انجام نشد: '+err.message:'ذخیره انجام نشد؛ دوباره تلاش کنید.')}
   finally{if(submit){submit.disabled=false;submit.classList.remove('btn-loading');submit.textContent='ذخیره اطلاعات'}}
 }
 
@@ -3221,7 +3230,7 @@ function recordReferenceBlockers(k,id){
 async function removeRecord(k,id){
   if(k==='finance'){
     if(!requireWrite('finance'))return;
-    const r=records('finance').find(x=>x.id===id);if(!r||r.voided)return;
+    const r=recordsAll('finance').find(x=>x.id===id);if(!r||r.voided)return;
     const reason=await uiPrompt({tone:'danger',icon:'⊘',title:'ابطال سند مالی',sub:'سند حذف نمی‌شود و با دلیل ابطال نگهداری می‌شود',
       summary:finSummaryRows(r),
       input:{label:'دلیل ابطال',placeholder:'مثلاً: مبلغ اشتباه وارد شده بود و سند اصلاحی ثبت شد…',minLen:5,max:400,chips:['ثبت اشتباه','مبلغ نادرست','ثبت تکراری','تراکنش انجام نشد','سند اصلاحی ثبت شد']},
@@ -3235,7 +3244,7 @@ async function removeRecord(k,id){
   const blockers=recordReferenceBlockers(k,id);
   if(blockers.length){toast('این رکورد هنوز در '+blockers.join('، ')+' استفاده شده است؛ ابتدا پیوندها را اصلاح کنید.');return}
   if(!(await uiConfirm({tone:'warn',icon:'▤',title:'انتقال به سطل زباله',message:'این رکورد به سطل زباله منتقل شود؟\nتا زمان حذف دائمی قابل بازیابی است.',okText:'انتقال به سطل زباله'}))) return;
-  const r=records(k).find(x=>x.id===id);if(!r) return;
+  const r=recordsAll(k).find(x=>x.id===id);if(!r) return;
   r.deletedAt=Date.now();r.deletedBy=window.BASAAER_DISPLAY_NAME||'کاربر سامانه';r.updatedAt=Date.now();
   save('انتقال به سطل زباله',k,r);toast('رکورد به سطل زباله منتقل شد');go(k);
 }
@@ -3361,30 +3370,32 @@ function printRecordBody(k,r){
   return html;
 }
 
-function openPrintWindow(titleText,bodyHtml){
+function openPrintWindow(titleText,bodyHtml,extraCss){
   const w=window.open('','_blank');
   if(!w){toast('اجازه بازشدن پنجره چاپ را بدهید');return}
   w.document.write(`<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>${esc(titleText)}</title>
-<style>${printStyles()}</style></head><body>${bodyHtml}
+<style>${printStyles()}${extraCss||''}</style></head><body>${bodyHtml}
 <script>(function(){var done=false;function go(){if(done)return;done=true;setTimeout(function(){window.print()},200)}
 window.addEventListener('load',function(){if(document.fonts&&document.fonts.load){Promise.all([document.fonts.load('400 12px Vazirmatn'),document.fonts.load('600 12px Vazirmatn'),document.fonts.load('700 12px Vazirmatn')]).then(go,go)}else go()});
 setTimeout(go,3500)})()<\/script></body></html>`);
   w.document.close();
 }
 
-function printRecordCore(k,id){
-  const r=records(k).find(x=>x.id===id);
-  if(!r) return;
+function recordPrintBlock(k,r){
   const lay=PRINT_LAYOUT[k]||{};
   const docType=lay.docType||PRINT_TYPE[k]||modules[k].title;
   const st=r.status||r.state||'';
-  const body=printLetterhead(docType,[['شماره سند',r.code||String(r.id).slice(-8)],['بخش',modules[k].title],['تاریخ چاپ',printDate()]])+
+  return printLetterhead(docType,[['شماره سند',r.code||String(r.id).slice(-8)],['بخش',modules[k].title],['تاریخ چاپ',printDate()]])+
     `<h1 class="doc-title">${esc(r.title||'')}</h1>
-    <div class="chips"><span class="chip">${esc(docType)}</span>${st?`<span class="chip st-${statusClass(st)}">${esc(st)}</span>`:''}</div>`+
+    <div class="chips"><span class="chip">${esc(docType)}</span>${st?`<span class="chip st-${statusClass(st)}">${esc(st)}</span>`:''}${r.archivedAt?`<span class="chip">بایگانی‌شده</span>`:''}</div>`+
     printRecordBody(k,r)+
     (lay.sign?`<div class="signs">${lay.sign.map(t=>`<div><b>${esc(t)}</b><small>نام، امضا و تاریخ</small></div>`).join('')}</div>`:'')+
     `<div class="endnote"><span>سامانه مدیریت شورای بصائر</span><span>${esc(r.code||'')} · چاپ: ${new Date().toLocaleString('fa-IR')}</span></div>`;
-  openPrintWindow((r.code||'')+' — '+(r.title||''),body);
+}
+function printRecordCore(k,id){
+  const r=recordsAll(k).find(x=>x.id===id);
+  if(!r) return;
+  openPrintWindow((r.code||'')+' — '+(r.title||''),recordPrintBlock(k,r));
 }
 
 /* خروجی گروهی — همه رکوردهای یک بخش (یا فیلتر فعلی) */
@@ -3872,7 +3883,7 @@ function openInboxItem(k,id){
   go(k);setTimeout(()=>detail(k,id),0);
 }
 function restrictedAssignedDecisionDetail(id){
-  const r=records('decisions').find(x=>String(x.id)===String(id));
+  const r=recordsAll('decisions').find(x=>String(x.id)===String(id));
   if(!r||!window.BASAAER_PERSON_ID||String(r.ownerPersonId)!==String(window.BASAAER_PERSON_ID))return;
   const safe=(label,value)=>`<div class="detailitem"><label>${label}</label><div>${esc(value||'—')}</div></div>`;
   const html=head('جزئیات مصوبه ارجاع‌شده','نمایش محدود بر اساس مسئولیت اجرای ثبت‌شده',`<button class="btn" onclick="go('inbox')">بازگشت به صندوق ارجاعات</button>`)+
@@ -4259,7 +4270,9 @@ $('#importfile').onchange=async e=>{
     rows.push({section:'_settings',record_id:'main',data:restored.settings});
 
     // مرحله اول: ثبت همه داده‌های پشتیبان؛ تا موفقیت کامل هیچ رکوردی حذف نمی‌شود.
-    const {error:upsertError}=await sb.from('basaeer_records').upsert(rows,{onConflict:'section,record_id'});
+    const {data:lockedRows}=await sb.from('basaeer_records').select('section,record_id').not('data->>archivedAt','is',null);
+    const locked=new Set((lockedRows||[]).map(r=>r.section+'|'+r.record_id));
+    const {error:upsertError}=await sb.from('basaeer_records').upsert(rows.filter(r=>!locked.has(r.section+'|'+r.record_id)),{onConflict:'section,record_id'});
     if(upsertError)throw upsertError;
 
     // تاریخچه فعلی سرور را بخوان و فقط رویدادهای غایبِ نسخه پشتیبان را اضافه کن.
@@ -4311,7 +4324,7 @@ async function resetDB(){
   go('home');
 }
 
-const labels={financeall:'همه تراکنش‌های مالی',financevoid:'اسناد مالی باطل‌شده',home:'داشبورد',access:'مدیریت دسترسی کاربران',inbox:'صندوق ارجاعات',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل زباله',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
+const labels={yearly:'بایگانی سالانه',financeall:'همه تراکنش‌های مالی',financevoid:'اسناد مالی باطل‌شده',home:'داشبورد',access:'مدیریت دسترسی کاربران',inbox:'صندوق ارجاعات',tasks:'کارها و پیگیری‌ها',calendar:'تقویم و موعدها',followup:'مرکز پیگیری',conflicts:'تعارض‌های ذخیره',trash:'سطل زباله',units:'واحدها',settings:'تنظیمات و پشتیبان',audit:'تاریخچه تغییرات',ref:'مرجع سریع سند',analytics:'گزارش تحلیلی',workflow:'گردش کار'};
 
 function openMenu(){
   $('#side').classList.add('open');
@@ -4341,7 +4354,7 @@ function limitedHome(){
    هر بخش یک مسیر Hash دارد؛ بدون بارگذاری مجدد صفحه و بدون نیاز به تنظیم سرور. */
 function routeKeyFromUrl(){
   const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''));
-  const valid=new Set(['financeall','financevoid','home','units','settings','access','audit','inbox','followup','conflicts','trash','calendar','finance','ref','analytics','workflow',...Object.keys(modules)]);
+  const valid=new Set(['financeall','financevoid','home','units','settings','access','audit','inbox','followup','conflicts','trash','calendar','finance','ref','analytics','workflow','yearly',...Object.keys(modules)]);
   return valid.has(raw)?raw:'home';
 }
 function syncRouteFromUrl(){
@@ -4370,8 +4383,8 @@ function buildArchiveGroups(){
     structure:r=>r.state==='منسوخ'
   };
   const labels={decisions:'مصوبات مختومه',reports:'گزارش‌های بررسی‌شده',requests:'درخواست‌های مختومه',people:'افراد و جایگاه‌های پیشین',cases:'پرونده‌های تغییر مسئولیت',proposals:'پیشنهادهای تعیین‌تکلیف‌شده',disputes:'اختلافات حل‌شده',evaluation:'ارزیابی‌های نهایی',guidance:'گزارش‌های نهایی راهبری',incidents:'رخدادهای مختومه',tasks:'کارهای انجام‌شده',structure:'اسناد ساختاری منسوخ'};
-  Object.entries(rules).forEach(([k,test])=>records(k).filter(test).forEach(r=>add(labels[k]||title(k),{kind:'record',section:k,title:r.title||r.name||'بدون عنوان',date:r.closed||r.updated||r.created||r.end||'',owner:r.unit||r.owner||r.position||'',note:r.code||'',record:r})));
-  Object.keys(modules).filter(k=>k!=='archive').forEach(k=>records(k).forEach(r=>(r.attachments||[]).filter(a=>a.archived).forEach(a=>add(k==='structure'?'نسخه‌های قبلی اسناد ساختاری':'نسخه‌های قبلی پیوست‌ها',{kind:'attachment',title:a.name,date:a.archivedAt||a.at||'',owner:title(k),note:'نسخه '+(a.version||1),section:k,record:r,attachment:a}))));
+  Object.entries(rules).forEach(([k,test])=>recordsAll(k).filter(test).forEach(r=>add(labels[k]||title(k),{kind:'record',section:k,title:r.title||r.name||'بدون عنوان',date:r.closed||r.updated||r.created||r.end||'',owner:r.unit||r.owner||r.position||'',note:r.code||'',record:r})));
+  Object.keys(modules).filter(k=>k!=='archive').forEach(k=>recordsAll(k).forEach(r=>(r.attachments||[]).filter(a=>a.archived).forEach(a=>add(k==='structure'?'نسخه‌های قبلی اسناد ساختاری':'نسخه‌های قبلی پیوست‌ها',{kind:'attachment',title:a.name,date:a.archivedAt||a.at||'',owner:title(k),note:'نسخه '+(a.version||1),section:k,record:r,attachment:a}))));
   return groups;
 }
 function archivePrintList(){
@@ -4384,6 +4397,157 @@ function archivePrintList(){
     `<div class="endnote"><span>سامانه مدیریت شورای بصائر</span><span>چاپ فهرست بایگانی · ${new Date().toLocaleString('fa-IR')}</span></div>`;
   openPrintWindow('فهرست بایگانی اسناد',body);
 }
+/* ===== بایگانی سالانه (سال شمسی ثبت اولیه) ===== */
+var YR_FAM=['meetings','decisions','proposals','disputes','reports','requests','cases','guidance','evaluation','finance','incidents','tasks','calendar'];
+var YR={year:0,type:'',st:'',q:'',sel:new Set()};
+function recYear(r){const n=+r.regYear;if(n>1300&&n<1700)return n;const m=String(r.code||'').match(/(1[34]\d\d)-\d{3,}\s*$/);if(m)return +m[1];const d=parseDate(r.created||r.date||'');return d?d.y:0}
+function isClosedRec(k,r){
+  const s=String(r.status||'').replace(/\u200c/g,'');
+  switch(k){
+    case 'decisions':return ['بسته','لغوشده'].includes(s);
+    case 'meetings':return ['برگزارشده','لغوشده'].includes(s);
+    case 'reports':return s==='بررسیشده';
+    case 'requests':return ['تحویلشده','مختومه','ردشده با دلیل'].includes(s);
+    case 'cases':return s==='مختومه';
+    case 'proposals':return ['تصویبشده','ردشده'].includes(s);
+    case 'disputes':return s==='حلشده';
+    case 'evaluation':return s==='نهاییشده';
+    case 'guidance':return ['نهاییشده','بررسیشده','مختومه','پاسخ دریافت شد'].includes(s);
+    case 'incidents':return /مختومه|بسته|حلشده|نهایی/.test(s);
+    case 'tasks':return /انجامشده|بسته|مختومه/.test(s);
+    case 'finance':return s==='نهاییشده'||r.voided===true||r.voided==='true';
+    case 'calendar':return true;
+  }
+  return false;
+}
+function yearItems(y){const out=[];YR_FAM.forEach(k=>{if(!modules[k]||!canView(k))return;recordsAll(k).forEach(r=>{if((recYear(r)||0)===y)out.push({k,r,closed:isClosedRec(k,r),arch:!!r.archivedAt})})});return out}
+function yearList(){const m=new Map();YR_FAM.forEach(k=>{if(!modules[k]||!canView(k))return;recordsAll(k).forEach(r=>{const y=recYear(r)||0;if(!m.has(y))m.set(y,{y,total:0,arch:0,open:0,fam:{}});const e=m.get(y);e.total++;if(r.archivedAt)e.arch++;else if(!isClosedRec(k,r))e.open++;e.fam[k]=(e.fam[k]||0)+1})});return [...m.values()].sort((a,b)=>b.y-a.y)}
+function yrYearLabel(y){return y?faPlain(y):'نامشخص'}
+function yearlyOpenYear(y){YR.year=y;YR.type='';YR.st='';YR.q='';YR.sel=new Set();go('yearly')}
+function yearlyBackHome(){YR.year=0;go('yearly')}
+function yearlyPage(){return YR.year?yearlyYearView():yearlyHome()}
+function yearlyRuns(){return (db.audit||[]).filter(a=>a&&a.kind==='yearly').slice(0,6)}
+function yearlyHome(){
+  const list=yearList(),total=list.reduce((n,e)=>n+e.total,0),cur=todayJ().y;
+  const sup=!!window.BASAAER_IS_SUPER;
+  const cards=list.map(e=>`<article class="card yr-card">
+    <div class="yr-top"><b class="yr-y">${yrYearLabel(e.y)}</b><span class="pill">${faNum(e.total)} سند</span></div>
+    <div class="yr-stats"><span>بایگانی‌شده <b>${faNum(e.arch)}</b></span><span>باز و در جریان <b>${faNum(e.open)}</b></span><span>مختومه در انتظار بایگانی <b>${faNum(e.total-e.arch-e.open)}</b></span></div>
+    <div class="yr-fam">${YR_FAM.filter(k=>e.fam[k]).map(k=>`<span class="chip">${esc(modules[k].title)} · ${faNum(e.fam[k])}</span>`).join('')}</div>
+    <div class="actions"><button class="btn primary" onclick="yearlyOpenYear(${e.y})">مشاهده‌ی بایگانی ${yrYearLabel(e.y)}</button>${sup&&e.y&&e.y<=cur?`<button class="btn soft" onclick="yearlyManualArchive(${e.y})">بایگانی دستی سال</button>`:''}</div>
+  </article>`).join('');
+  const runs=yearlyRuns();
+  return head('بایگانی سالانه','اسناد هر سال شمسی (باز و مختومه) برای جست‌وجو، مشاهده و چاپ؛ فقط‌خواندنی')+
+  `<div class="archive-summary"><b>${faNum(total)}</b><span>سند در ${faNum(list.length)} سال</span><small>اسناد عادی و مختومه‌ی هر سال در پایان سال از صفحات عملیاتی خارج می‌شوند؛ پرونده‌های باز تا مختومه‌شدن در صفحات عملیاتی می‌مانند و در بایگانی سال ثبت خود هم دیده می‌شوند. «بایگانی اسنادی» جدا و بدون نسخه‌ی تکراری است.</small></div>`+
+  (cards?`<div class="yr-grid">${cards}</div>`:`<section class="card"><div class="empty"><b>هنوز سندی برای بایگانی سالانه ثبت نشده است.</b></div></section>`)+
+  `<section class="card panel" style="margin-top:16px"><div class="panelhead"><h2>تاریخچه‌ی اجرای بایگانی</h2></div>${runs.length?runs.map(a=>`<div class="yr-run"><b>${esc(a.title||'')}</b><small>${esc(a.at||'')} · ${esc(a.actor_name||'')} · ${a.result==='خطا'?'<span style="color:#b42318">خطا: '+esc(a.error||'')+'</span>':'موفق'+(a.details?' · '+faNum(a.details.archived)+' سند بایگانی، '+faNum(a.details.openCarried)+' پرونده‌ی باز ماند':'')}</small></div>`).join(''):'<p class="footnote">اجرای بایگانی ثبت نشده است. بایگانی خودکار هر سال در ۱ فروردین سال بعد انجام می‌شود.</p>'}</section>`;
+}
+function yearlyFilter(){
+  const q=String(YR.q||'').toLowerCase();
+  return yearItems(YR.year).filter(i=>{
+    if(YR.type&&i.k!==YR.type)return false;
+    if(YR.st==='archived'&&!i.arch)return false;
+    if(YR.st==='open'&&(i.arch||i.closed))return false;
+    if(YR.st==='closed'&&!(i.closed&&!i.arch))return false;
+    if(q){const r=i.r;if(![r.title,r.code,r.owner,r.unit,r.status,r.text,r.notes,r.purpose,r.summary,r.date].join(' ').toLowerCase().includes(q))return false}
+    return true;
+  }).sort((a,b)=>YR_FAM.indexOf(a.k)-YR_FAM.indexOf(b.k)||String(a.r.code||'').localeCompare(String(b.r.code||''),'fa',{numeric:true}));
+}
+function yearlyRowsHtml(){
+  const items=yearlyFilter();
+  if(!items.length)return `<div class="empty"><b>سندی با این فیلتر پیدا نشد.</b></div>`;
+  let html='',last='';
+  items.forEach(i=>{
+    if(i.k!==last){last=i.k;html+=`<h3 class="yr-grp">${esc(modules[i.k].title)} <small>${faNum(items.filter(x=>x.k===i.k).length)}</small></h3>`}
+    const r=i.r,st=r.status||r.state||'',key=i.k+'|'+r.id;
+    html+=`<div class="yr-row"><input type="checkbox" aria-label="انتخاب برای چاپ" ${YR.sel.has(key)?'checked':''} onchange="yearlyToggle(${jsArg(i.k)},${jsArg(r.id)},this.checked)">
+      <span class="chip">${esc(r.code||'بدون شناسه')}</span>
+      <span class="yr-main"><b>${esc(r.title||'بدون عنوان')}</b><small>${esc(r.date||r.created||'')}${r.owner?' · '+esc(r.owner):''}</small></span>
+      <span class="pill ${statusClass(st)}">${esc(st||'—')}</span>
+      <span class="yr-state ${i.arch?'a':i.closed?'c':'o'}">${i.arch?'بایگانی‌شده':i.closed?'مختومه':'باز · در صفحه‌ی عملیاتی'}</span>
+      <span class="yr-act"><button class="mini" onclick="yearlyView(${jsArg(i.k)},${jsArg(r.id)})">مشاهده</button><button class="mini" onclick="printRecord(${jsArg(i.k)},${jsArg(r.id)})">چاپ</button></span></div>`;
+  });
+  return html;
+}
+function yearlyYearView(){
+  const y=YR.year,all=yearItems(y),arch=all.filter(i=>i.arch).length,open=all.filter(i=>!i.arch&&!i.closed).length;
+  const cnt={};all.forEach(i=>cnt[i.k]=(cnt[i.k]||0)+1);
+  const sup=!!window.BASAAER_IS_SUPER,cur=todayJ().y;
+  return head('بایگانی سال '+yrYearLabel(y),`${faNum(all.length)} سند · ${faNum(arch)} بایگانی‌شده · ${faNum(open)} باز`,
+    `<div class="actions"><button class="btn" onclick="yearlyBackHome()">همه‌ی سال‌ها</button>${sup&&y&&y<=cur?`<button class="btn soft" onclick="yearlyManualArchive(${y})">بایگانی دستی سال</button>`:''}</div>`)+
+  `<section class="card panel"><div class="yr-cats">${YR_FAM.filter(k=>cnt[k]).map(k=>`<button class="yr-cat ${YR.type===k?'on':''}" onclick="yearlySetType(${jsArg(k)})"><b>${faNum(cnt[k])}</b><span>${esc(modules[k].title)}</span></button>`).join('')}</div>
+   ${(()=>{const f=all.filter(i=>i.k==='finance'&&!i.r.voided);if(!f.length)return '';let p=0,c=0;f.forEach(i=>{finIsReceipt(i.r)?c+=finMoney(i.r):p+=finMoney(i.r)});return `<p class="footnote">جمع مالی این سال (اسناد غیرباطل): پرداخت ${fmtMoney(p)} تومان · دریافت ${fmtMoney(c)} تومان</p>`})()}
+   <div class="yr-tools"><input id="yrQ" type="search" placeholder="جست‌وجو در عنوان، شناسه، مسئول…" value="${esc(YR.q)}" oninput="YR.q=this.value;yearlyRefresh()">
+   <select id="yrSt" onchange="YR.st=this.value;yearlyRefresh()"><option value="">همه‌ی وضعیت‌ها</option><option value="archived" ${YR.st==='archived'?'selected':''}>بایگانی‌شده</option><option value="open" ${YR.st==='open'?'selected':''}>باز و در جریان</option><option value="closed" ${YR.st==='closed'?'selected':''}>مختومه‌ی بایگانی‌نشده</option></select></div>
+   <div class="actions yr-print"><button class="btn primary" onclick="yearlyPrint('year')">چاپ تمام اسناد سال</button><button class="btn" onclick="yearlyPrint('type')" ${YR.type?'':'disabled'}>چاپ ${YR.type?esc(modules[YR.type].title):'بر اساس نوع'}</button><button class="btn" id="yrSelBtn" onclick="yearlyPrint('selected')">چاپ انتخاب‌شده‌ها (${faNum(YR.sel.size)})</button></div>
+   <p class="footnote">برای چاپ بر اساس نوع، یک دسته را از بالا انتخاب کنید. برای چاپ چند سند دلخواه، آن‌ها را تیک بزنید.</p></section>
+   <section class="card panel" style="margin-top:14px"><div id="yrList">${yearlyRowsHtml()}</div></section>`;
+}
+function yearlyRefresh(){const el=document.getElementById('yrList');if(el)el.innerHTML=yearlyRowsHtml()}
+function yearlySetType(k){YR.type=YR.type===k?'':k;go('yearly')}
+function yearlyToggle(k,id,on){const key=k+'|'+id;on?YR.sel.add(key):YR.sel.delete(key);const b=document.getElementById('yrSelBtn');if(b)b.textContent='چاپ انتخاب‌شده‌ها ('+faNum(YR.sel.size)+')'}
+function yearlyView(k,id){window.__yrFrom=true;detail(k,id)}
+var YR_PRINT_CSS='.pcover{break-after:page}.pdoc{break-before:page}table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr,.signs,.chips,.endnote{break-inside:avoid}.doc-title{break-after:avoid}';
+function yearlyPrint(mode){
+  const y=YR.year;let items=yearItems(y);
+  if(mode==='type'){if(!YR.type){toast('ابتدا یک نوع سند را انتخاب کنید');return}items=items.filter(i=>i.k===YR.type)}
+  if(mode==='selected')items=items.filter(i=>YR.sel.has(i.k+'|'+i.r.id));
+  if(!items.length){toast('سندی برای چاپ وجود ندارد');return}
+  items.sort((a,b)=>YR_FAM.indexOf(a.k)-YR_FAM.indexOf(b.k)||String(a.r.code||'').localeCompare(String(b.r.code||''),'fa',{numeric:true}));
+  const label=mode==='type'?`${modules[YR.type].title} — سال ${yrYearLabel(y)}`:mode==='selected'?`اسناد منتخب — سال ${yrYearLabel(y)}`:`همه‌ی اسناد سال ${yrYearLabel(y)}`;
+  const cover=printLetterhead('مجموعه‌ی اسناد بایگانی',[['سال',yrYearLabel(y)],['تعداد اسناد',faNum(items.length)],['تاریخ چاپ',printDate()]])+
+    `<h1 class="doc-title">${esc(label)}</h1><table class="tbl"><thead><tr><th>ردیف</th><th>نوع سند</th><th>شناسه</th><th>عنوان</th><th>وضعیت</th></tr></thead><tbody>${items.map((i,n)=>`<tr><td>${faNum(n+1)}</td><td>${esc(modules[i.k].title)}</td><td>${esc(i.r.code||'—')}</td><td><b>${esc(i.r.title||'—')}</b></td><td>${esc(i.r.status||i.r.state||'—')}</td></tr>`).join('')}</tbody></table>`;
+  openPrintWindow(label,`<section class="pcover">${cover}</section>`+items.map(i=>`<section class="pdoc">${recordPrintBlock(i.k,i.r)}</section>`).join(''),YR_PRINT_CSS);
+}
+async function yearlyReload(){const cloud=await readCloudDb();await applyCloudDb(cloud);try{reapplyOutbox()}catch(e){}}
+async function yearlyManualArchive(y){
+  if(!window.BASAAER_IS_SUPER){toast('این عملیات فقط برای مدیر اصلی مجاز است.');return}
+  if(!navigator.onLine){toast('بایگانی دستی نیازمند اتصال به اینترنت است.');return}
+  const items=yearItems(y).filter(i=>(recYear(i.r)||0)<=y);
+  const all=[];YR_FAM.forEach(k=>recordsAll(k).forEach(r=>{const ry=recYear(r);if(ry&&ry<=y&&!r.archivedAt)all.push({k,r})}));
+  const closed=all.filter(i=>isClosedRec(i.k,i.r)).length,open=all.length-closed;
+  const ok=await uiConfirm({tone:'danger',icon:'▣',title:'بایگانی دستی سال '+yrYearLabel(y),message:`${faNum(closed)} سند مختومه از صفحات عملیاتی خارج و فقط‌خواندنی می‌شود.\n${faNum(open)} پرونده‌ی باز در صفحات عملیاتی می‌ماند و مختوم نمی‌شود.\nهیچ سند، شناسه یا تاریخچه‌ای حذف نمی‌شود. اصلاح بعدی فقط با مجوز مدیر اصلی و ثبت نسخه‌ی قبلی ممکن است.`,okText:'ادامه',cancelText:'انصراف'});
+  if(!ok)return;
+  const typed=await uiPrompt({tone:'danger',icon:'!',title:'تأیید نهایی',sub:'این کار برگشت عادی ندارد',input:{label:'برای تأیید، سال را دقیقاً بنویسید ('+y+')',placeholder:String(y),minLen:4,max:4}});
+  if(typed===null)return;
+  if(String(typed).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).trim()!==String(y)){toast('سال واردشده با سال انتخاب‌شده یکی نیست؛ عملیات انجام نشد.');return}
+  try{
+    const {data,error}=await sb.rpc('basaeer_archive_year',{p_year:y});
+    if(error)throw error;
+    await yearlyReload();
+    toast(`بایگانی انجام شد: ${faNum(data.archived)} سند بایگانی و ${faNum(data.openCarried)} پرونده‌ی باز باقی ماند.`);
+    go('yearly');
+  }catch(err){
+    console.error('Archive failed',err);
+    try{await sb.from('basaeer_audit').insert({data:{atIso:new Date().toISOString(),action:'بایگانی سالانه',kind:'yearly',title:'بایگانی سال '+y,id:'archive-'+y,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه',changes:[],result:'خطا',error:String(err.message||err)}})}catch(e){}
+    toast('بایگانی انجام نشد و هیچ تغییری اعمال نشد: '+(err.message||err));
+  }
+}
+function archivedDetailExtra(k,r){
+  const hist=(db.audit||[]).filter(a=>a&&String(a.id)===String(r.id)).slice(0,30);
+  const cor=r.corrections||[];
+  return `<div class="notice warn"><b>سند بایگانی‌شده — فقط مشاهده.</b><br>سال ثبت: ${yrYearLabel(recYear(r))} · بایگانی: ${esc(r.archivedAt?new Date(r.archivedAt).toLocaleString('fa-IR'):'')}${r.archivedBy?' · '+esc(r.archivedBy):''}</div>
+  ${cor.length?`<section class="card panel" style="margin:12px 0"><div class="panelhead"><h2>اصلاح‌های ثبت‌شده</h2></div>${cor.map(c=>`<div class="yr-run"><b>${esc(c.reason||'')}</b><small>${esc(c.atIso?new Date(c.atIso).toLocaleString('fa-IR'):'')} · ${esc(c.by||'')}</small>${Object.keys(c.after||{}).map(f=>`<div style="font-size:11px"><b>${esc((modules[k].fields.find(x=>x[0]===f)||[])[1]||f)}:</b> <s style="opacity:.6">${esc((c.before||{})[f]??'∅')}</s> ← ${esc(c.after[f])}</div>`).join('')}</div>`).join('')}</section>`:''}
+  <section class="card panel" style="margin:12px 0"><div class="panelhead"><h2>تاریخچه‌ی سند</h2></div>${hist.length?hist.map(a=>`<div class="yr-run"><b>${esc(a.action||'')}</b><small>${esc(a.at||'')} · ${esc(a.actor_name||'')}</small></div>`).join(''):'<p class="footnote">سابقه‌ی دیگری در تاریخچه‌ی سامانه برای این سند ثبت نشده است.</p>'}</section>`;
+}
+async function yearlyCorrect(k,id){
+  if(!window.BASAAER_IS_SUPER){toast('اصلاح سند بایگانی‌شده فقط با مجوز مدیر اصلی ممکن است.');return}
+  const r=recordsAll(k).find(x=>x.id===id);if(!r||!r.archivedAt)return;
+  const fields=modules[k].fields.filter(f=>!['select','date'].includes(f[2])||true).map(f=>f);
+  const fl=await uiPrompt({tone:'warn',icon:'✎',title:'اصلاح سند بایگانی‌شده',sub:r.code||'',message:'نام فیلد را دقیقاً از این فهرست بنویسید:\n'+fields.map(f=>f[1]).join('، '),input:{label:'فیلد',placeholder:'مثلاً: عنوان',minLen:1,max:60}});
+  if(fl===null)return;
+  const f=fields.find(x=>x[1]===String(fl).trim());if(!f){toast('فیلد پیدا نشد؛ نام را دقیقاً مطابق فهرست بنویسید.');return}
+  const val=await uiPrompt({tone:'warn',icon:'✎',title:'مقدار جدید «'+f[1]+'»',summary:[['مقدار فعلی',String(r[f[0]]??'—')]],input:{label:'مقدار جدید',minLen:0,max:2000}});
+  if(val===null)return;
+  const reason=await uiPrompt({tone:'danger',icon:'!',title:'علت اصلاح',sub:'نسخه‌ی قبلی، نسخه‌ی جدید، علت، زمان و اصلاح‌کننده ثبت می‌شود',input:{label:'علت اصلاح',placeholder:'دست‌کم ۵ نویسه',minLen:5,max:400}});
+  if(!reason)return;
+  try{
+    const {error}=await sb.rpc('basaeer_correct_archived',{p_section:k,p_record_id:String(id),p_patch:{[f[0]]:String(val)},p_reason:reason});
+    if(error)throw error;
+    await yearlyReload();toast('اصلاح ثبت شد و نسخه‌ی قبلی در سابقه‌ی سند نگهداری می‌شود.');window.__yrFrom=true;detail(k,id);
+  }catch(err){toast('اصلاح انجام نشد: '+(err.message||err))}
+}
+
 function archivePage(){
   const groups=buildArchiveGroups();
   const order=['سند ساختاری','نسخه‌های قبلی اسناد ساختاری','اسناد ساختاری منسوخ','مصوبات مختومه','گزارش‌های بررسی‌شده','درخواست‌های مختومه','افراد و جایگاه‌های پیشین','پرونده‌های تغییر مسئولیت','پیشنهادهای تعیین‌تکلیف‌شده','اختلافات حل‌شده','گزارش‌های نهایی راهبری','ارزیابی‌های نهایی','رخدادهای مختومه','کارهای انجام‌شده','نسخه‌های قبلی پیوست‌ها','صورت‌جلسه','مصوبه','گزارش واحد','درخواست بین‌واحدی','فرد و جایگاه','تغییر مسئولیت','ارزیابی','پرونده','مالی','سایر'];
@@ -4396,6 +4560,7 @@ function archivePage(){
 function go(k,routeOptions={}){
   if(!canView(FIN_SUBS.has(k)?'finance':k)){toast('شما به این بخش دسترسی ندارید');k='home'}
   if(!FIN_SUBS.has(k))window.__finBack=null;
+  window.__yrFrom=false;
   if(routeOptions.fromHistory && current===k) return;
   const targetHash='#/'+encodeURIComponent(k);
   if(!routeOptions.fromHistory && location.hash!==targetHash){
@@ -4421,6 +4586,7 @@ function go(k,routeOptions={}){
     k==='financevoid'?financeVoidPage():
     k==='finance'?financePage():
     k==='archive'?archivePage():
+    k==='yearly'?yearlyPage():
     k==='ref'?refPage():
     k==='analytics'?analyticsPage():
     k==='workflow'?workflowPage():
@@ -4919,7 +5085,7 @@ function printFinanceReport(){
   const cashTitle=cashBalance<0?'کسری موجودی نقدی':cashBalance>0?'مانده وجه نقد':'تراز دریافت و پرداخت',cashAmount=Math.abs(cashBalance);
   const body=printLetterhead('گزارش مالی',[['تعداد تراکنش‌ها',faNum(arr.length)],['تاریخ چاپ',printDate()]])+`<h1 class="doc-title">گزارش مالی شورا</h1>
   <div class="sum"><div><small>پرداخت قطعی</small><b>${fmtMoney(paid)} تومان</b><small>معادل ${rial(paid)} ریال</small></div><div><small>دریافت قطعی</small><b>${fmtMoney(received)} تومان</b><small>معادل ${rial(received)} ریال</small></div><div><small>سقف مصوبات معتبر</small><b>${fmtMoney(approvedTotal)} تومان</b><small>${varianceTitle}: ${fmtMoney(varianceAmount)} تومان · ${rial(varianceAmount)} ریال</small></div><div><small>${cashTitle}</small><b>${fmtMoney(cashAmount)} تومان</b><small>معادل ${rial(cashAmount)} ریال</small></div></div>
-  <table class="tbl"><thead><tr><th>ردیف</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>معادل (ریال)</th><th>واحد</th><th>مصوبه مرتبط</th></tr></thead><tbody>${arr.map((r,i)=>{const n=moneyOf(r);const d=records('decisions').find(x=>x.id===r.linkedDecisionId);return `<tr><td>${faNum(i+1)}</td><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(n)}</td><td>${rial(n)}</td><td>${esc(r.unit||'—')}</td><td>${esc(d?.code||d?.title||'بدون پیوند')}</td></tr>`}).join('')}</tbody></table>
+  <table class="tbl"><thead><tr><th>ردیف</th><th>شرح</th><th>نوع</th><th>تاریخ</th><th>مبلغ (تومان)</th><th>معادل (ریال)</th><th>واحد</th><th>مصوبه مرتبط</th></tr></thead><tbody>${arr.map((r,i)=>{const n=moneyOf(r);const d=recordsAll('decisions').find(x=>x.id===r.linkedDecisionId);return `<tr><td>${faNum(i+1)}</td><td>${esc(r.title||'—')}</td><td>${esc(r.direction||'—')}</td><td>${esc(r.date||'—')}</td><td>${fmtMoney(n)}</td><td>${rial(n)}</td><td>${esc(r.unit||'—')}</td><td>${esc(d?.code||d?.title||'بدون پیوند')}</td></tr>`}).join('')}</tbody></table>
   <p style="font-size:10px;margin-top:10px">تمام مبالغ در سامانه به تومان ذخیره می‌شوند. معادل ریالی در این گزارش با ضریب ثابت ۱۰ محاسبه شده است.</p>
   <div class="signs"><div><b>مدیر شورا</b><small>نام، امضا و تاریخ</small></div><div><b>دبیر شورا</b><small>نام، امضا و تاریخ</small></div></div>`;
   openPrintWindow('گزارش مالی',body);
@@ -4947,7 +5113,7 @@ async function deleteAttach(k,recordId,fid){
 function blobToDataUrl(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
 async function printRecord(k,id){
   if(k!=='finance') return printRecordCore(k,id);
-  const r=records(k).find(x=>x.id===id);if(!r) return;
+  const r=recordsAll(k).find(x=>x.id===id);if(!r) return;
   const imgs=(r.attachments||[]).filter(a=>!a.archived&&/^image\//.test(a.mime||''));
   window.__finImgs='';
   if(imgs.length){
@@ -5259,7 +5425,7 @@ document.addEventListener('click',e=>{
   if(trigger){e.preventDefault();openPersonPicker(trigger);return}
   const option=e.target.closest('.person-picker-option');
   if(option&&activePersonPicker){
-    const p=records('people').find(x=>String(x.id)===String(option.dataset.personId));
+    const p=recordsAll('people').find(x=>String(x.id)===String(option.dataset.personId));
     if(!p)return;
     const {hidden,trigger}=activePersonPicker;
     hidden.value=String(p.id);hidden.dispatchEvent(new Event('change',{bubbles:true}));
@@ -5628,6 +5794,35 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
   window.addEventListener('online',retry);
 })();
 </script>
+<style>
+/* بایگانی سالانه */
+.yr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.yr-card{padding:18px;display:flex;flex-direction:column;gap:12px}
+.yr-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.yr-y{font-size:26px;letter-spacing:-.5px}
+.yr-stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;opacity:.85}
+.yr-stats b{margin-inline-start:4px}
+.yr-fam{display:flex;flex-wrap:wrap;gap:6px}
+.yr-run{padding:9px 0;border-bottom:1px solid var(--line);display:grid;gap:2px}
+.yr-run small{opacity:.7}
+.yr-cats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.yr-cat{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.yr-cat.on{border-color:rgb(var(--a1));background:rgb(var(--a1)/.12)}
+.yr-cat b{font-size:13px}
+.yr-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.yr-tools input,.yr-tools select{flex:1 1 200px;min-width:0}
+.yr-print{margin-top:6px}
+.yr-grp{margin:16px 0 6px;font-size:14px}
+.yr-grp small{opacity:.6;margin-inline-start:6px}
+.yr-row{display:grid;grid-template-columns:auto auto 1fr auto auto;gap:8px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.yr-main{display:grid;gap:1px;min-width:0}
+.yr-main b{overflow-wrap:anywhere}
+.yr-main small{opacity:.7}
+.yr-state{font-size:11px;opacity:.85}
+.yr-state.a{color:#0f766e}.yr-state.o{color:#b7791f}
+.yr-act{display:flex;gap:6px}
+@media(max-width:700px){.yr-row{grid-template-columns:auto 1fr;}.yr-row .chip,.yr-row .pill,.yr-state,.yr-act{grid-column:2}.yr-act{justify-content:flex-start}}
+</style>
 </body>
 
 </html>
