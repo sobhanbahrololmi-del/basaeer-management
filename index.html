@@ -1373,23 +1373,14 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 
 
 <style id="basaeer-toast-offline-refinements">
-/* اعلان‌های عملیاتی: کپسول مینیمال، وسط صفحه و بازشونده از مرکز */
-.toast{left:50%!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;width:min(360px,calc(100vw - 76px))!important;max-width:calc(100vw - 76px)!important;min-width:0;justify-content:center;gap:8px;padding:9px 14px!important;border-radius:999px!important;background:var(--toast-bg);box-shadow:0 7px 20px rgb(0 0 0/.19);transform:translate3d(-50%,7px,0) scaleX(.78)!important;transform-origin:50% 50%;transition:opacity .2s ease,transform .24s cubic-bezier(.2,.75,.25,1)!important}
-.toast.show{opacity:1;transform:translate3d(-50%,0,0) scaleX(1)!important}
+/* اعلان‌های عملیاتی: کپسول کامل، وسط صفحه، باریک‌تر از دو طرف (دور از آیکون جست‌وجو)، بازشونده و بسته‌شونده از مرکز */
+.toast{--toast-inset:clamp(84px,22vw,113px);left:50%!important;right:auto!important;bottom:calc(24px + env(safe-area-inset-bottom))!important;width:max-content!important;min-width:0;max-width:min(360px,calc(100vw - 2*var(--toast-inset)))!important;box-sizing:border-box;justify-content:center;gap:8px;padding:8px 16px!important;border-radius:999px!important;background:var(--toast-bg);box-shadow:0 7px 20px rgb(0 0 0/.19);opacity:0;transform:translate3d(-50%,0,0) scale(.5,.8)!important;transform-origin:50% 50%;will-change:transform,opacity;transition:opacity .22s ease,transform .3s cubic-bezier(.2,.8,.25,1)!important}
+.toast.show{opacity:1;transform:translate3d(-50%,0,0) scale(1,1)!important}
 .toast-icon{width:19px;height:19px;flex:0 0 19px;font-size:12px}
-.toast-message{font-size:11.5px;line-height:1.55;text-align:center}
-@media(max-width:380px){.toast{width:calc(100vw - 48px)!important;max-width:calc(100vw - 48px)!important}}
+.toast-message{font-size:11.5px;line-height:1.55;text-align:center;min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px){.toast{bottom:calc(25px + env(safe-area-inset-bottom))!important}}
+@media(max-width:380px){.toast{--toast-inset:84px;bottom:calc(21px + env(safe-area-inset-bottom))!important}}
 @media(prefers-reduced-motion:reduce){.toast{transition:opacity .01ms!important;transform:translate3d(-50%,0,0)!important}}
-#offlineGate{position:fixed;inset:0;z-index:200000;display:none;align-items:center;justify-content:center;padding:24px;background:var(--bgL,#f3f7f7);color:var(--ink,#183432);font-family:Vazirmatn,Tahoma,sans-serif}
-#offlineGate.show{display:flex}
-.offline-card{width:min(100%,410px);padding:32px 26px;text-align:center;border:1px solid var(--line);border-radius:24px;background:var(--surface-solid,var(--card,#fff));box-shadow:0 18px 55px rgb(0 0 0/.09)}
-.offline-symbol{width:66px;height:66px;margin:0 auto 18px;display:grid;place-items:center;border-radius:21px;background:var(--neutral-soft);color:var(--muted);font-size:29px}
-.offline-card h2{margin:0 0 9px;font-size:19px;font-weight:800}
-.offline-card p{margin:0 auto;color:var(--muted);font-size:12.5px;line-height:2;max-width:310px}
-.offline-actions{display:flex;gap:9px;margin-top:22px}
-.offline-actions button{flex:1;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-.offline-actions .offline-retry{background:rgb(var(--a2));border-color:rgb(var(--a2));color:#fff}
-@media(max-width:420px){.offline-card{padding:27px 19px;border-radius:20px}.offline-actions{flex-direction:column}}
 </style>
 </head>
 <body class="auth-locked">
@@ -1497,7 +1488,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     input.value='';paintLoginDots();passwordWrap.classList.remove('gather','success');
   }
   function beginPortalLoading(){loaderStarted=Date.now();loader.classList.remove('leaving');loader.classList.add('show');loader.setAttribute('aria-hidden','false')}
-  async function finishPortalLoading(){const wait=Math.max(0,850-(Date.now()-loaderStarted));if(wait)await new Promise(r=>setTimeout(r,wait));loader.classList.add('leaving');setTimeout(()=>{loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true')},460)}
+  async function finishPortalLoading(){const lite=document.documentElement.dataset.fx==='lite',minShow=lite?1150:850,fade=lite?580:460;const wait=Math.max(0,minShow-(Date.now()-loaderStarted));if(wait)await new Promise(r=>setTimeout(r,wait));loader.classList.add('leaving');setTimeout(()=>{loader.classList.remove('show','leaving');loader.setAttribute('aria-hidden','true')},fade)}
   const GUEST_EMAIL='mehman@basaeer.ir';
   function setLoginType(type){
     loginType=type;
@@ -3020,10 +3011,11 @@ function meetingAttendeesField(record){
 function meetingVotesField(value){
   return `<div class="meeting-roster"><div class="roster-note">رأی‌گیری و ثبت آرای هر موضوع را از طریق «دفتر مصوبات» انجام دهید.</div><input type="hidden" name="votes" value="${esc(value||'')}"></div>`;
 }
-function heldMeetings(){return records('meetings').filter(m=>['برگزارشده','صورت‌جلسه ناقص'].includes(m.status)).sort((a,b)=>compareJalaliDates(b.date,a.date));}
+function heldMeetings(selectedId){return records('meetings').filter(m=>m.status!=='لغوشده'||String(m.id)===String(selectedId||'')).sort((a,b)=>compareJalaliDates(b.date,a.date));}
 function decisionMeetingField(r){
  const legacy=r.meeting&&!r.meetingId?`<option value="" selected>مرجع قدیمی: ${esc(r.meeting)}</option>`:'';
- return `<select name="meetingId" id="decisionMeetingSelect"><option value="">انتخاب جلسه برگزارشده</option>${legacy}${heldMeetings().map(m=>`<option value="${esc(m.id)}" ${r.meetingId===m.id?'selected':''}>${esc(m.title||'جلسه بدون عنوان')} · ${esc(m.date||'بدون تاریخ')}${m.code?' · '+esc(m.code):''}</option>`).join('')}</select><small class="field-hint">فقط جلسات برگزارشده یا دارای صورت‌جلسه ناقص نمایش داده می‌شوند.</small>`;
+ const label=m=>[m.title||'جلسه بدون عنوان',m.date||'بدون تاریخ',m.code||'',(m.status&&m.status!=='برگزارشده')?m.status:''].filter(Boolean).join(' · ');
+ return `<select name="meetingId" id="decisionMeetingSelect"><option value="">انتخاب جلسه</option>${legacy}${heldMeetings(r.meetingId).map(m=>`<option value="${esc(m.id)}" ${String(r.meetingId||'')===String(m.id)?'selected':''}>${esc(label(m))}</option>`).join('')}</select><small class="field-hint">همه جلسات ثبت‌شده (به‌جز جلسات لغوشده) برای انتخاب نمایش داده می‌شوند.</small>`;
 }
 function decisionVoteValues(){return [...document.querySelectorAll('#decisionVoteWrap [data-decision-vote-person]')].filter(x=>x.value).map(x=>`${x.dataset.decisionVotePerson} — ${x.value}`).join('\n');}
 function decisionVotesField(meetingId,value){
@@ -3659,6 +3651,18 @@ const HOL_FIXED={'1/1':'نوروز','1/2':'نوروز','1/3':'نوروز','1/4':
 const HOL_YEAR={1405:{'1/1':'نوروز · عید فطر','1/2':'نوروز · تعطیل عید فطر','3/6':'عید قربان','3/14':'عید غدیر · رحلت امام خمینی','4/3':'تاسوعای حسینی','4/4':'عاشورای حسینی','5/13':'اربعین حسینی','5/21':'رحلت پیامبر (ص) · شهادت امام حسن (ع)','5/22':'شهادت امام رضا (ع)','5/30':'شهادت امام حسن عسکری (ع)','6/8':'میلاد پیامبر (ص) · امام صادق (ع)','8/22':'شهادت حضرت فاطمه (س)','11/4':'ولادت امام زمان (عج)','12/9':'شهادت امام علی (ع)','12/19':'عید سعید فطر','12/20':'تعطیل عید فطر'}};
 function calHoliday(y,m,d){const k=m+'/'+d;return (HOL_YEAR[y]&&HOL_YEAR[y][k])||HOL_FIXED[k]||''}
 
+/* ===== کلیک/لمس بیرون از پنجره‌های کشویی فقط پنجره را می‌بندد =====
+   پنجره روی pointerdown بسته می‌شد و کلیکِ همان لمس روی عنصر زیرین (فیلد، دکمه…) می‌افتاد.
+   این تابع کلیک همان لمس را می‌خورد؛ اگر لمس به اسکرول تبدیل شد (pointercancel) بلافاصله آزاد می‌شود. */
+window.swallowNextTap=function(){
+  let armed=true,t=0;
+  const stop=()=>{if(!armed)return;armed=false;clearTimeout(t);document.removeEventListener('click',kill,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',stop,true)};
+  const kill=ev=>{ev.preventDefault();ev.stopImmediatePropagation();stop()};
+  const up=()=>{clearTimeout(t);t=setTimeout(stop,350)};
+  document.addEventListener('click',kill,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',stop,true);
+  t=setTimeout(stop,2500);
+};
+
 /* ===== منوی اختصاصی برای لیست‌های کشویی (جایگزین منوی پیش‌فرض دستگاه) ===== */
 (function(){
   const vd=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value'),sd=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'selectedIndex');
@@ -3697,7 +3701,7 @@ function calHoliday(y,m,d){const k=m+'/'+d;return (HOL_YEAR[y]&&HOL_YEAR[y][k])|
       else if(e.key==='ArrowUp'){e.preventDefault();(k<=0&&search?el.querySelector('.cs-search'):it[Math.max(0,k-1)]).focus()}
       else if(e.key==='Enter'&&document.activeElement.classList.contains('cs-search')){e.preventDefault();it[0]?.click()}
     };
-    const out=e=>{if(!el.contains(e.target)&&!s.__cs.b.contains(e.target))close()};
+    const out=e=>{if(el.contains(e.target)||s.__cs.b.contains(e.target))return;e.preventDefault();e.stopPropagation();window.swallowNextTap();close()};
     const w0=innerWidth,rz=()=>{if(Math.abs(innerWidth-w0)>2)close()};
     pop={el,bg,sel:s,btn:s.__cs.b,out,key,close:rz};
     document.addEventListener('pointerdown',out,true);document.addEventListener('keydown',key,true);window.addEventListener('resize',rz);
@@ -3845,7 +3849,7 @@ function toggleBell(e){e&&e.stopPropagation();const el=document.getElementById('
 function closeBell(){document.getElementById('bellPop')?.classList.remove('show')}
 function bellGo(k){closeBell();go(k)}
 function bellOpen(k,id){closeBell();detail(k,id)}
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.bellwrap'))closeBell()});
+document.addEventListener('pointerdown',e=>{const pop=document.getElementById('bellPop');if(!pop||!pop.classList.contains('show')||e.target.closest('.bellwrap'))return;e.preventDefault();e.stopPropagation();window.swallowNextTap();closeBell()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeBell()});
 async function enableBrowserNotif(){
   if(!('Notification' in window)){toast('مرورگر شما از اعلان پشتیبانی نمی‌کند');return}
@@ -4459,6 +4463,7 @@ function toast(t,kind){
   cc.oninput=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{BAS.set('accent',cc.value);sync()})};
   fx.onchange=()=>BAS.set('fx',fx.checked?'lite':'full');
   if(dance) dance.onchange=()=>setDance(dance.checked);
+  document.addEventListener('pointerdown',e=>{if(!menu.classList.contains('show')||menu.contains(e.target)||btn.contains(e.target))return;e.preventDefault();e.stopPropagation();window.swallowNextTap();open(false)},true);
   document.addEventListener('click',()=>open(false));
   document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});
   window.addEventListener('resize',placeMenu,{passive:true});
@@ -4533,6 +4538,10 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();gInput.focus();
   }
 });
+document.addEventListener('pointerdown',e=>{
+  if(!gDrop.classList.contains('show')||e.target.closest('.gsearch'))return;
+  e.preventDefault();e.stopPropagation();window.swallowNextTap();gDrop.classList.remove('show');
+},true);
 document.addEventListener('click',e=>{
   if(!e.target.closest('.gsearch')) gDrop.classList.remove('show');
 });
@@ -4555,6 +4564,8 @@ window.BASAAER_RESTORE_SESSION();
   function tick(t){
     if(document.hidden){raf=0;return}
     const lite=root.dataset.fx==='lite';
+    // در حالت سبک، تا وقتی چرخنده‌ی ذخیره‌سازی فعال است رنگ‌ها تغییر نمی‌کنند تا چرخش ناهموار نشود.
+    if(lite&&document.querySelector('#busyOv.show,.btn-loading,.sync-status[data-state="syncing"]')){last=t;raf=requestAnimationFrame(tick);return}
     const interval=lite?100:0; // در حالت سبک حداکثر ۱۰ به‌روزرسانی رنگ در ثانیه
     if(!interval||t-lastPaint>=interval){
       const dt=last?Math.min(250,t-last):0;last=t;lastPaint=t;
@@ -4664,8 +4675,10 @@ document.addEventListener('pointerdown',e=>{
   const b=document.getElementById('jalaliPicker');
   if(!b?.classList.contains('open'))return;
   if(b.contains(target)){e.stopPropagation();return}
-  if(target.closest('.jalali-open'))return;
-  if(target.id==='modalbg'||target.closest?.('.modal'))return;
+  const trig=target.closest('.jalali-open');
+  if(trig&&trig.getAttribute('aria-expanded')==='true')return;
+  // لمس بیرون تقویم فقط تقویم را می‌بندد؛ فیلد یا دکمهٔ پشت آن فعال نمی‌شود.
+  e.preventDefault();e.stopPropagation();window.swallowNextTap();
   window.closeJalaliPicker();
 },true);
 document.getElementById('jalaliPicker')?.addEventListener('click',e=>e.stopPropagation());
@@ -5476,6 +5489,56 @@ select.cs-native{position:absolute!important;opacity:0!important;pointer-events:
   },true);
 })();
 </script>
+
+<style id="basaeer-lite-motion-v2">
+/* ===== حالت بهینه (lite): حرکت ساده و سبک، اما طبیعی و بدون پرش =====
+   فقط opacity و transform انیمیت می‌شود (روی GPU)، مسافت‌ها کوتاه و زمان‌ها متعادل است. */
+@keyframes liteFade{from{opacity:0}to{opacity:1}}
+@keyframes liteRise{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes liteSheet{from{opacity:0;transform:translate3d(0,26px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes liteLoaderIn{from{opacity:0;transform:translate3d(0,12px,0) scale(.98)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes liteSpin{to{transform:rotate(360deg)}}
+/* چرخنده‌های ذخیره‌سازی: اندازهٔ ثابت، چرخش یکنواخت، مستقل از رنگ‌های پویا */
+.sync-status::before{flex:none;box-sizing:border-box}
+.sync-status[data-state="syncing"]::before{width:11px;height:11px}
+html[data-fx="lite"] .btn-loading::before,
+html[data-fx="lite"] .sync-status[data-state="syncing"]::before,
+html[data-fx="lite"] #busyOv .sp{animation:liteSpin .9s linear infinite!important;transform-origin:50% 50%;will-change:transform;backface-visibility:hidden}
+html[data-fx="lite"] #busyOv .sp{box-sizing:border-box;border:2px solid rgb(127 127 127/.28);border-top-color:var(--ink)}
+/* ورود صفحهٔ لودینگ: محو نرم‌تر و ورود آرام محتوا؛ بدون فیلتر و حرکت پیوستهٔ سنگین */
+html[data-fx="lite"] #portalLoader{transition:opacity .55s ease,visibility .55s ease!important}
+html[data-fx="lite"] #portalLoader.show .portal-loader-inner{animation:liteLoaderIn .65s cubic-bezier(.22,.8,.3,1) both}
+html[data-fx="lite"] .portal-logo{animation:none!important;filter:brightness(0)!important}
+html[data-fx="lite"] #portalLoader .portal-progress i{animation-duration:1.9s!important;animation-timing-function:ease-in-out!important;will-change:transform}
+/* ورود صفحه‌ها و کارت‌ها: بالا آمدن کوتاه و آرام */
+html[data-fx="lite"] .view-anim,
+html[data-fx="lite"] .stats .stat,
+html[data-fx="lite"] .quick button,
+html[data-fx="lite"] .view-anim .quick button,
+html[data-fx="lite"] .fin-bar{animation:liteRise .32s cubic-bezier(.22,.8,.3,1) both!important;animation-delay:0s!important}
+html[data-fx="lite"] .navgroup .nav{animation:liteFade .24s ease-out both!important;animation-delay:0s!important}
+/* منوها و پنجره‌های شناور: فقط محو شدن */
+html[data-fx="lite"] .gdrop.show,
+html[data-fx="lite"] .thememenu.show,
+html[data-fx="lite"] .bell-pop.show,
+html[data-fx="lite"] #authTools.open .auth-account-menu,
+html[data-fx="lite"] #jalaliPicker.open,
+html[data-fx="lite"] .cs-pop:not(.sheet){animation:liteFade .18s ease-out both!important}
+/* پنجره‌های کشویی و فرم‌ها: بالا آمدن کوتاه‌تر از حالت کامل */
+html[data-fx="lite"] .modalbg.show,
+html[data-fx="lite"] .person-picker-backdrop.open,
+html[data-fx="lite"] .dlg-bg,
+html[data-fx="lite"] .cs-bg{animation:liteFade .22s ease-out both!important}
+html[data-fx="lite"] .modalbg.show .modal,
+html[data-fx="lite"] .person-picker-backdrop.open .person-picker-dialog,
+html[data-fx="lite"] .dlg,
+html[data-fx="lite"] .cs-pop.sheet{animation:liteSheet .3s cubic-bezier(.22,.8,.3,1) both!important}
+/* انتقال‌های کوتاه نباید ناگهانی باشند */
+html[data-fx="lite"] *,html[data-fx="lite"] *::before,html[data-fx="lite"] *::after{transition-duration:.18s!important}
+html[data-fx="lite"] #portalLoader{transition-duration:.55s!important}
+html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
+@media(prefers-reduced-motion:reduce){html[data-fx="lite"] #portalLoader.show .portal-loader-inner{animation:none!important}}
+</style>
 
 <script id="basaeer-offline-page">
 (function(){
