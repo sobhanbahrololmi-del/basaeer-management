@@ -2806,8 +2806,8 @@ function fieldHtml(f,r){
   let fieldValue=r[f[0]]??'';
   if(current==='people'&&f[0]==='membership'&&!fieldValue)fieldValue=r.unit==='شورا'?'عضو شورای مجموعه':r.unit==='راهبری'?'عضو شورای راهبری':r.unit?'عضو واحد':'بدون عضویت سازمانی';
   if(current==='people'&&f[0]==='unit'&&['شورا','راهبری'].includes(fieldValue)){const pos=String(r.position||'');fieldValue=/رسانه/.test(pos)?'رسانه':/فرهنگی/.test(pos)?'فرهنگی':/ورزشی/.test(pos)?'ورزشی':/مالی/.test(pos)?'مالی':'بدون واحد';}
-  const lockUnit=window.BASAAER_ROLE==='manager'&&!!window.BASAAER_UNIT&&((current==='reports'&&f[0]==='unit')||(current==='requests'&&f[0]==='from'));
-if(lockUnit)fieldValue=window.BASAAER_UNIT;
+  const lockUnit=['manager','finance'].includes(window.BASAAER_ROLE)&&!!window.BASAAER_UNIT&&((current==='reports'&&f[0]==='unit')||(current==='requests'&&f[0]==='from'));
+if(lockUnit&&!fieldValue)fieldValue=window.BASAAER_UNIT;
 const val=esc(fieldValue);
   // آرایه گزینه‌های select در خانه چهارم است؛ اجباری بودن select در خانه پنجم تعریف می‌شود.
   const req=f[2]==='select' ? f[4]===1 : f[3]===1;
@@ -2821,7 +2821,7 @@ const val=esc(fieldValue);
     :f[2]==='textarea'
     ?`<textarea name="${f[0]}" ${req?'required':''}>${val}</textarea>`
     :f[2]==='select'
-      ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${(lockUnit?[window.BASAAER_UNIT]:f[3]).map(o=>`<option value="${esc(o)}" ${fieldValue===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+      ?`<select name="${f[0]}" ${req?'required':''}><option value="">انتخاب کنید</option>${(lockUnit?[fieldValue]:f[3]).map(o=>`<option value="${esc(o)}" ${fieldValue===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
       :f[2]==='money'
         ?`<input name="${f[0]}" value="${fmtMoneyStr(r[f[0]])}" inputmode="numeric" autocomplete="off" data-money="1" placeholder="مثلاً 1,000,000" ${req?'required':''}>`
       :isJalaliDateField(f)
@@ -3883,8 +3883,8 @@ function renderAccessAdmin(){
   <div class="access-profile-grid"><label>نام نمایشی<input id="accessDisplayName" value="${esc(isGuidanceAccount?'راهبری':ACCESS_FORM.display_name)}" ${isGuidanceAccount?'disabled':''} onchange="accessProfileChange('display_name',this.value)"></label><label>نقش پایه<select id="accessRole" onchange="accessProfileChange('role',this.value)" ${isGuidanceAccount||isSelf?'disabled':''}>${isGuidanceAccount?`<option value="manager" selected>راهبری (نقش ذخیره‌شده حفظ می‌شود)</option>`:`<option value="viewer" ${ACCESS_FORM.role==='viewer'?'selected':''}>راهبری / مشاهده</option><option value="manager" ${ACCESS_FORM.role==='manager'?'selected':''}>مدیر واحد</option><option value="finance" ${ACCESS_FORM.role==='finance'?'selected':''}>مدیر مالی</option><option value="admin" ${ACCESS_FORM.role==='admin'?'selected':''}>دسترسی کامل</option>`}</select>${isGuidanceAccount?'<small>ایمیل، رمز و نقش ذخیره‌شده این حساب تغییر نمی‌کند.</small>':''}</label><label class="access-active"><input type="checkbox" ${ACCESS_FORM.is_active?'checked':''} ${isSelf||isGuidanceAccount?'disabled':''} onchange="accessProfileChange('is_active',this.checked)"> حساب فعال باشد</label></div>
   <div class="access-avatar-row"><div class="access-avatar-preview"><img id="accessAvatarPreview" alt="تصویر حساب" hidden><span id="accessAvatarFallback">ب</span></div><div class="access-avatar-controls"><b>تصویر حساب کاربری</b><small>تصویر در فضای ابری ذخیره می‌شود و برای کاربران سامانه قابل مشاهده است. فرمت JPG، PNG یا WebP · حداکثر ۲ مگابایت</small><input id="accessAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadAccessAvatar(this.files&&this.files[0])"><div class="actions"><button type="button" class="mini soft" onclick="removeAccessAvatar()" ${user.avatar_path?'':'disabled'}>حذف تصویر</button></div></div></div>
   <div class="access-section-title"><h2>مجوزهای بخش‌ها</h2><p>ثبت و ویرایش یک سطح مشترک است؛ حذف جداگانه کنترل می‌شود.</p></div>
-  <div class="tblbox access-table-wrap"><table class="tbl access-table"><thead><tr><th>بخش</th><th>مشاهده</th><th>ثبت و ویرایش</th><th>حذف</th></tr></thead><tbody>${ACCESS_SECTIONS.map(([k,label])=>`<tr><td><b>${label}</b></td>${['view','write','delete'].map(a=>`<td><input type="checkbox" aria-label="${label} ${a}" ${accessCurrentValue(k,a)?'checked':''} ${isSelf||isGuidanceAccount?'disabled':''} onchange="accessToggle('${k}','${a}',this.checked)"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <div class="actions access-actions"><button class="btn" onclick="resetAccessDefaults()" ${isSelf||isGuidanceAccount?'disabled':''}>بازگشت به پیش‌فرض نقش</button><button id="saveAccessBtn" class="btn primary" onclick="saveAccessChanges()" ${isGuidanceAccount?'disabled':''}>${isSelf?'ذخیره نام نمایشی':'ذخیره تغییرات دسترسی'}</button></div>
+  <div class="tblbox access-table-wrap"><table class="tbl access-table"><thead><tr><th>بخش</th><th>مشاهده</th><th>ثبت و ویرایش</th><th>حذف</th></tr></thead><tbody>${ACCESS_SECTIONS.map(([k,label])=>`<tr><td><b>${label}</b></td>${['view','write','delete'].map(a=>`<td><input type="checkbox" aria-label="${label} ${a}" ${accessCurrentValue(k,a)?'checked':''} ${isSelf||(isGuidanceAccount&&a!=='view')?'disabled':''} onchange="accessToggle('${k}','${a}',this.checked)"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="actions access-actions"><button class="btn" onclick="resetAccessDefaults()" ${isSelf||isGuidanceAccount?'disabled':''}>بازگشت به پیش‌فرض نقش</button><button id="saveAccessBtn" class="btn primary" onclick="saveAccessChanges()">${isSelf?'ذخیره نام نمایشی':'ذخیره تغییرات دسترسی'}</button></div>
   <p class="footnote">حساب اصلی مدیر سامانه از محدودیت‌های این جدول مستثناست. نام نمایشی حساب مدیر اصلی نیز از همین صفحه قابل تغییر است؛ نقش و دسترسی حساب خودتان از این بخش قابل تغییر نیست.</p>`;
   refreshAccessAvatarPreview();
 }
@@ -3937,7 +3937,19 @@ async function saveAccessChanges(){
   if(!requireSuperAdmin())return;
   const u=ACCESS_USERS.find(x=>x.user_id===ACCESS_SELECTED);if(!u)return;
   const isSelf=u.user_id===window.BASAAER_USER.id;
-  if(String(u.email||'').toLowerCase()==='mehman@basaeer.ir'){toast('عنوان راهبری فقط نمایشی است؛ اطلاعات و نقش ذخیره‌شده این حساب حفظ می‌شود.');return}
+  if(String(u.email||'').toLowerCase()==='mehman@basaeer.ir'){
+const gBtn=document.getElementById('saveAccessBtn');if(gBtn?.classList.contains('btn-loading'))return;
+const gLabel=gBtn?.textContent||'ذخیره تغییرات دسترسی';
+if(gBtn){gBtn.disabled=true;gBtn.classList.add('btn-loading');gBtn.textContent='در حال ذخیره…'}
+try{
+const gRows=ACCESS_SECTIONS.map(([section])=>{const d=ACCESS_DRAFT[section];const view=(d&&d.can_view!==undefined)?!!d.can_view:!!accessCurrentValue(section,'view');return{user_id:u.user_id,section:window.permKey(section),can_view:view,can_write:false,can_delete:false,updated_at:new Date().toISOString(),updated_by:window.BASAAER_USER.id}});
+const {error:gErr}=await sb.from('basaeer_permissions').upsert(gRows,{onConflict:'user_id,section'});if(gErr)throw gErr;
+const gAt=new Date();
+await sb.from('basaeer_audit').insert({data:{at:gAt.toLocaleString('fa-IR'),atIso:gAt.toISOString(),action:'تغییر دسترسی مشاهده حساب راهبری',kind:'access',title:'راهبری',id:u.user_id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه',changes:[]},actor:window.BASAAER_USER.id,actor_name:window.BASAAER_DISPLAY_NAME||'مدیر سامانه'});
+ACCESS_DRAFT={};toast('دسترسی مشاهده‌ی حساب راهبری ذخیره شد. ویرایش و حذف برای این حساب همچنان بسته است.');await loadAccessAdmin();
+}catch(e){toast('ذخیره ناموفق بود: '+(e.message||'خطای ارتباط'))}
+finally{if(gBtn){gBtn.disabled=false;gBtn.classList.remove('btn-loading');gBtn.textContent=gLabel}}
+return}
   const isGuidanceAccount=String(u.email||'').toLowerCase()==='mehman@basaeer.ir';
   const cleanName=String(ACCESS_FORM.display_name||'').trim();
   if(!cleanName){toast('نام نمایشی نمی‌تواند خالی باشد.');return}
