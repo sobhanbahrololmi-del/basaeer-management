@@ -347,6 +347,8 @@ body.menu-open main{pointer-events:none;user-select:none}
           mask-position:center;
 }
 .avatar::before{inset:9%}
+.avatar.has-profile::before{display:none}
+.avatar .profile-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 .brand:hover .mark{transform:scale(1.07) rotate(-4deg);box-shadow:0 0 0 2px rgb(var(--a1)/.9),0 10px 24px rgb(0 0 0/.3)}
 .avatar:hover{transform:scale(1.1)}
 .brand b{font-size:17px;font-weight:800;letter-spacing:-.3px;color:#f2fffc}
@@ -1554,18 +1556,26 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   }
   adminMode.addEventListener('click',()=>setLoginType('admin'));
   guestMode.addEventListener('click',()=>setLoginType('guest'));
-  let sidebarAvatarObjectUrl=null;
+  let topbarAvatarObjectUrl=null;
   window.BASAAER_REFRESH_AVATAR=async function(path){
-    const mark=document.getElementById('sidebarBrandMark'),img=document.getElementById('sidebarProfileAvatar');
-    if(!mark||!img)return;
-    if(!path){img.removeAttribute('src');img.hidden=true;mark.classList.remove('has-profile');if(sidebarAvatarObjectUrl){URL.revokeObjectURL(sidebarAvatarObjectUrl);sidebarAvatarObjectUrl=null}return}
+    const avatar=document.getElementById('topbarProfileAvatar');
+    const img=document.getElementById('topbarProfileAvatarImage');
+    if(!avatar||!img)return;
+    const clearAvatar=()=>{
+      img.removeAttribute('src');
+      avatar.classList.remove('has-profile');
+      if(topbarAvatarObjectUrl){URL.revokeObjectURL(topbarAvatarObjectUrl);topbarAvatarObjectUrl=null}
+    };
+    if(!path){clearAvatar();return}
     try{
       const {data,error}=await sb.storage.from('basaeer-files').download(path);
       if(error||!data)throw error||new Error('تصویر دریافت نشد');
       const nextUrl=URL.createObjectURL(data);
-      if(sidebarAvatarObjectUrl)URL.revokeObjectURL(sidebarAvatarObjectUrl);
-      sidebarAvatarObjectUrl=nextUrl;img.src=nextUrl;img.hidden=false;mark.classList.add('has-profile');
-    }catch(e){img.removeAttribute('src');img.hidden=true;mark.classList.remove('has-profile');console.warn('Profile image unavailable',e)}
+      if(topbarAvatarObjectUrl)URL.revokeObjectURL(topbarAvatarObjectUrl);
+      topbarAvatarObjectUrl=nextUrl;
+      img.src=nextUrl;
+      avatar.classList.add('has-profile');
+    }catch(e){clearAvatar();console.warn('Profile image unavailable',e)}
   };
   function activate(role,user){
     window.BASAAER_ROLE=role;
@@ -1749,7 +1759,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 <div class="app" style="display:none">
 <aside class="side" id="side">
   <div class="brand">
-    <div class="mark" id="sidebarBrandMark" role="img" aria-label="لوگوی بصائر"><img id="sidebarProfileAvatar" alt="" hidden></div>
+    <div class="mark" id="sidebarBrandMark" role="img" aria-label="لوگوی بصائر"></div>
     <div><b>بصائر</b><small>سامانه مدیریت شورای مجموعه</small></div>
     <button type="button" class="side-close" id="sideClose" aria-label="بستن منو">×</button>
   </div>
@@ -1861,7 +1871,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
         </div>
       </div>
       <span class="sync-status" id="syncStatus" role="status" aria-live="polite">محلی</span>
-      <div class="avatar" role="img" aria-label="لوگوی بصائر"></div>
+      <div class="avatar" id="topbarProfileAvatar" role="img" aria-label="تصویر پروفایل حساب کاربری"><img class="profile-photo" id="topbarProfileAvatarImage" alt="" aria-hidden="true"></div>
     </div>
   </header>
   <div class="wrap" id="view"></div>
