@@ -1562,6 +1562,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
     const img=document.getElementById('topbarProfileAvatarImage');
     if(!avatar||!img)return;
     const clearAvatar=()=>{
+      img.hidden=true;
       img.removeAttribute('src');
       avatar.classList.remove('has-profile');
       if(topbarAvatarObjectUrl){URL.revokeObjectURL(topbarAvatarObjectUrl);topbarAvatarObjectUrl=null}
@@ -1574,6 +1575,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
       if(topbarAvatarObjectUrl)URL.revokeObjectURL(topbarAvatarObjectUrl);
       topbarAvatarObjectUrl=nextUrl;
       img.src=nextUrl;
+      img.hidden=false;
       avatar.classList.add('has-profile');
     }catch(e){clearAvatar();console.warn('Profile image unavailable',e)}
   };
@@ -5897,3 +5899,15 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
 </body>
 
 </html>
+
+<style id="basaeer-avatar-sync-pill-fix">
+/* وقتی تصویری وجود ندارد، فقط ماسک لوگو دیده شود و آیکون تصویرِ خالی مرورگر پنهان بماند. */
+#topbarProfileAvatarImage[hidden]{display:none!important}
+/* فضای کافی برای متن وضعیت ذخیره‌سازی، بدون تغییر اندازه یا چیدمان سایر اجزای سربرگ. */
+@media(max-width:640px){
+  .topright .sync-status{max-width:none;min-width:max-content;flex:0 0 auto;overflow:visible;text-overflow:clip;padding:4px 9px;font-size:9px;gap:5px}
+}
+@media(max-width:390px){
+  .topright .sync-status{max-width:none;min-width:max-content;font-size:9px;padding:4px 8px;gap:5px}
+}
+</style>
