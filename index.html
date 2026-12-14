@@ -1693,7 +1693,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   window.canView=function(k){
     if(!window.BASAAER_ROLE) return false;
     if(k==='access') return !!window.BASAAER_IS_SUPER;
-    if(k==='yearly') return true; // دسترسی هر سند را همان بخش خودش (و RLS) تعیین می‌کند
+    if(k==='yearly') return effectivePermission(k,'view');
     if(k==='inbox') return ['followup','tasks','requests','disputes','guidance','proposals','reports'].some(x=>effectivePermission(x,'view'));
     return effectivePermission(k,'view');
   };
@@ -1839,7 +1839,7 @@ button,.mini,input,select,textarea{touch-action:manipulation}
   <header class="top">
     <div style="display:flex;align-items:center;gap:12px">
       <button class="hamb" id="hamb">☰</button>
-      <div class="crumb"><span class="crumb-brand">بصائر</span><b id="crumb">داشبورد</b></div>
+      <div class="crumb"><span class="crumb-brand">بصائر</span><span class="crumb-sep" aria-hidden="true">/</span><b id="crumb">داشبورد</b></div>
     </div>
     <div class="topright">
       <div class="gsearch">
@@ -4062,8 +4062,10 @@ function settingsPage(){
 
 
 const ACCESS_SECTIONS=[
-  ['home','داشبورد'],['meetings','جلسات'],['proposals','پیشنهادها'],['decisions','دفتر مصوبات'],['disputes','اختلافات و ارجاع‌ها'],['reports','گزارش‌های واحدها'],['requests','درخواست‌های بین‌واحدی'],['people','افراد و جایگاه‌ها'],['cases','تغییر مسئولیت‌ها'],['guidance','گزارش به راهبری'],['evaluation','ارزیابی عملکرد'],['archive','بایگانی اسناد'],['structure','اسناد ساختاری'],['finance','امور مالی'],['incidents','رخدادها و تصمیم فوری'],['tasks','کارها و پیگیری‌ها'],['calendar','تقویم و موعدها'],['followup','مرکز پیگیری'],['units','واحدها'],['analytics','گزارش تحلیلی'],['workflow','گردش کار'],['ref','مرجع سریع سند'],['settings','تنظیمات و پشتیبان'],['conflicts','تعارض‌های ذخیره'],['trash','سطل زباله'],['audit','تاریخچه تغییرات']
+  ['home','داشبورد'],['meetings','جلسات'],['proposals','پیشنهادها'],['decisions','دفتر مصوبات'],['disputes','اختلافات و ارجاع‌ها'],['reports','گزارش‌های واحدها'],['requests','درخواست‌های بین‌واحدی'],['people','افراد و جایگاه‌ها'],['cases','تغییر مسئولیت‌ها'],['guidance','گزارش به راهبری'],['evaluation','ارزیابی عملکرد'],['archive','بایگانی اسناد'],['structure','اسناد ساختاری'],['finance','امور مالی'],['incidents','رخدادها و تصمیم فوری'],['tasks','کارها و پیگیری‌ها'],['calendar','تقویم و موعدها'],['followup','مرکز پیگیری'],['units','واحدها'],['analytics','گزارش تحلیلی'],['workflow','گردش کار'],['ref','مرجع سریع سند'],['settings','تنظیمات و پشتیبان'],['conflicts','تعارض‌های ذخیره'],['trash','سطل زباله'],['audit','تاریخچه تغییرات'],['yearly','بایگانی سالانه']
 ];
+// هر ماژول تازه‌ای که به سامانه اضافه شود، بدون نیاز به ویرایش این فهرست در مدیریت دسترسی ظاهر می‌شود.
+Object.keys(modules).forEach(k=>{if(!ACCESS_SECTIONS.some(([key])=>key===k))ACCESS_SECTIONS.push([k,modules[k]?.title||k])});
 let ACCESS_USERS=[],ACCESS_ROWS=[],ACCESS_SELECTED='',ACCESS_FORM={role:'viewer',display_name:'',is_active:true,avatar_path:null},ACCESS_DRAFT={};
 function accessPage(){return head('مدیریت دسترسی کاربران','کنترل مستقل مشاهده، ثبت و ویرایش، حذف و فعال‌بودن هر حساب')+`<div id="accessManager" class="card panel"><div class="empty">در حال بارگذاری حساب‌ها و مجوزها…</div></div>`}
 async function loadAccessAdmin(){
@@ -5929,6 +5931,7 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
     white-space:normal;overflow-wrap:anywhere;letter-spacing:0;
   }
   .top .crumb-brand{font-size:11px;font-weight:800;color:var(--ink);line-height:1.35}
+  .top .crumb-sep{display:block;font-size:8px;line-height:1;color:var(--muted);margin-inline-start:1px;margin-block:-1px}
   .top .crumb b{
     display:block;max-width:100%;font-size:9px;font-weight:600;line-height:1.35;
     white-space:normal;overflow-wrap:anywhere;color:var(--muted);
