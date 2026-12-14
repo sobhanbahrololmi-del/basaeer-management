@@ -4453,39 +4453,72 @@ function yearlyFilter(){
     return true;
   }).sort((a,b)=>YR_FAM.indexOf(a.k)-YR_FAM.indexOf(b.k)||String(a.r.code||'').localeCompare(String(b.r.code||''),'fa',{numeric:true}));
 }
+function yrDocFacts(k,r){
+  let fields=modules[k].fields||[];
+  if(k==='finance'&&typeof financeFieldsFor==='function')fields=financeFieldsFor(r.direction||'پرداخت');
+  const skip=new Set(['title','status','state']),facts=[];let excerpt='';
+  for(const f of fields){
+    const key=f[0];if(skip.has(key))continue;
+    let v=key==='ownerPersonId'?(r.owner||''):r[key];
+    if(v==null||v===''||typeof v==='object')continue;
+    v=String(v);
+    if(f[2]==='textarea'||v.length>48){if(!excerpt&&v.length>20)excerpt=v;continue}
+    if(facts.length>=4)continue;
+    if(/amount/i.test(key)&&parseMoney(v)>0)v=fmtMoney(parseMoney(v))+' تومان';
+    facts.push([f[1],v]);
+  }
+  return {facts,excerpt};
+}
+function yrCountText(){return faNum(yearlyFilter().length)+' سند از '+faNum(yearItems(YR.year).length)}
 function yearlyRowsHtml(){
   const items=yearlyFilter();
-  if(!items.length)return `<div class="empty"><b>سندی با این فیلتر پیدا نشد.</b></div>`;
-  let html='',last='';
-  items.forEach(i=>{
-    if(i.k!==last){last=i.k;html+=`<h3 class="yr-grp">${esc(modules[i.k].title)} <small>${faNum(items.filter(x=>x.k===i.k).length)}</small></h3>`}
-    const r=i.r,st=r.status||r.state||'',key=i.k+'|'+r.id;
-    html+=`<div class="yr-row"><input type="checkbox" aria-label="انتخاب برای چاپ" ${YR.sel.has(key)?'checked':''} onchange="yearlyToggle(${jsArg(i.k)},${jsArg(r.id)},this.checked)">
-      <span class="chip">${esc(r.code||'بدون شناسه')}</span>
-      <span class="yr-main"><b>${esc(r.title||'بدون عنوان')}</b><small>${esc(r.date||r.created||'')}${r.owner?' · '+esc(r.owner):''}</small></span>
-      <span class="pill ${statusClass(st)}">${esc(st||'—')}</span>
-      <span class="yr-state ${i.arch?'a':i.closed?'c':'o'}">${i.arch?'بایگانی‌شده':i.closed?'مختومه':'باز · در صفحه‌ی عملیاتی'}</span>
-      <span class="yr-act"><button class="mini" onclick="yearlyView(${jsArg(i.k)},${jsArg(r.id)})">مشاهده</button><button class="mini" onclick="printRecord(${jsArg(i.k)},${jsArg(r.id)})">چاپ</button></span></div>`;
-  });
-  return html;
+  if(!items.length)return `<section class="card"><div class="empty"><b>سندی با این فیلتر پیدا نشد.</b></div></section>`;
+  const groups=[];items.forEach(i=>{let g=groups.find(x=>x.k===i.k);if(!g)groups.push(g={k:i.k,list:[]});g.list.push(i)});
+  return groups.map(g=>`<section class="card panel archive-group"><div class="panelhead"><h2>${esc(modules[g.k].title)}</h2><span class="pill teal">${faNum(g.list.length)} سند</span></div><div class="yr-docs">${g.list.map(i=>{
+    const r=i.r,st=r.status||r.state||'',key=i.k+'|'+r.id,{facts,excerpt}=yrDocFacts(i.k,r);
+    const reg=String(r.created||'').split(',')[0].trim();
+    const stateTxt=i.arch?'بایگانی‌شده'+(r.archivedAt?' · '+new Date(r.archivedAt).toLocaleDateString('fa-IR'):''):i.closed?'مختومه · در انتظار بایگانی':'باز · در صفحه‌ی عملیاتی';
+    return `<article class="yr-doc ${i.arch?'a':i.closed?'c':'o'} ${YR.sel.has(key)?'sel':''}">
+      <header class="yr-doc-top"><label class="yr-pick" title="انتخاب برای چاپ"><input type="checkbox" aria-label="انتخاب برای چاپ" ${YR.sel.has(key)?'checked':''} onchange="yearlyToggle(${jsArg(i.k)},${jsArg(r.id)},this.checked,this)"></label><span class="yr-code">${esc(r.code||'بدون شناسه')}</span><span class="pill ${statusClass(st)}">${esc(st||'—')}</span></header>
+      <h4 class="yr-doc-title">${esc(r.title||'بدون عنوان')}</h4>
+      ${facts.length?`<dl class="yr-facts">${facts.map(f=>`<div><dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>`:''}
+      ${excerpt?`<p class="yr-excerpt">${esc(excerpt)}</p>`:''}
+      <footer class="yr-doc-foot"><span class="yr-state">${esc(stateTxt)}${reg?`<small>ثبت: ${esc(reg)}</small>`:''}</span><span class="yr-act"><button class="mini" onclick="yearlyView(${jsArg(i.k)},${jsArg(r.id)})">مشاهده</button><button class="mini" onclick="printRecord(${jsArg(i.k)},${jsArg(r.id)})">چاپ</button></span></footer>
+    </article>`}).join('')}</div></section>`).join('');
 }
 function yearlyYearView(){
-  const y=YR.year,all=yearItems(y),arch=all.filter(i=>i.arch).length,open=all.filter(i=>!i.arch&&!i.closed).length;
+  const y=YR.year,all=yearItems(y),arch=all.filter(i=>i.arch).length,open=all.filter(i=>!i.arch&&!i.closed).length,pend=all.length-arch-open;
   const cnt={};all.forEach(i=>cnt[i.k]=(cnt[i.k]||0)+1);
   const sup=!!window.BASAAER_IS_SUPER,cur=todayJ().y;
+  const fin=(()=>{const f=all.filter(i=>i.k==='finance'&&!i.r.voided);if(!f.length)return '';let p=0,c=0;f.forEach(i=>{finIsReceipt(i.r)?c+=finMoney(i.r):p+=finMoney(i.r)});return `<div class="yr-fin"><span>جمع مالی این سال (اسناد غیرباطل)</span><b>پرداخت ${fmtMoney(p)} تومان</b><b>دریافت ${fmtMoney(c)} تومان</b></div>`})();
+  const kpi=(t,n,s,ico)=>`<div class="card stat"><div><label>${t}</label><strong>${faNum(n)}</strong><small>${s}</small></div><i>${ico}</i></div>`;
   return head('بایگانی سال '+yrYearLabel(y),`${faNum(all.length)} سند · ${faNum(arch)} بایگانی‌شده · ${faNum(open)} باز`,
     `<div class="actions"><button class="btn" onclick="yearlyBackHome()">همه‌ی سال‌ها</button>${sup&&y&&y<=cur?`<button class="btn soft" onclick="yearlyManualArchive(${y})">بایگانی دستی سال</button>`:''}</div>`)+
-  `<section class="card panel"><div class="yr-cats">${YR_FAM.filter(k=>cnt[k]).map(k=>`<button class="yr-cat ${YR.type===k?'on':''}" onclick="yearlySetType(${jsArg(k)})"><b>${faNum(cnt[k])}</b><span>${esc(modules[k].title)}</span></button>`).join('')}</div>
-   ${(()=>{const f=all.filter(i=>i.k==='finance'&&!i.r.voided);if(!f.length)return '';let p=0,c=0;f.forEach(i=>{finIsReceipt(i.r)?c+=finMoney(i.r):p+=finMoney(i.r)});return `<p class="footnote">جمع مالی این سال (اسناد غیرباطل): پرداخت ${fmtMoney(p)} تومان · دریافت ${fmtMoney(c)} تومان</p>`})()}
-   <div class="yr-tools"><input id="yrQ" type="search" placeholder="جست‌وجو در عنوان، شناسه، مسئول…" value="${esc(YR.q)}" oninput="YR.q=this.value;yearlyRefresh()">
-   <select id="yrSt" onchange="YR.st=this.value;yearlyRefresh()"><option value="">همه‌ی وضعیت‌ها</option><option value="archived" ${YR.st==='archived'?'selected':''}>بایگانی‌شده</option><option value="open" ${YR.st==='open'?'selected':''}>باز و در جریان</option><option value="closed" ${YR.st==='closed'?'selected':''}>مختومه‌ی بایگانی‌نشده</option></select></div>
-   <div class="actions yr-print"><button class="btn primary" onclick="yearlyPrint('year')">چاپ تمام اسناد سال</button><button class="btn" onclick="yearlyPrint('type')" ${YR.type?'':'disabled'}>چاپ ${YR.type?esc(modules[YR.type].title):'بر اساس نوع'}</button><button class="btn" id="yrSelBtn" onclick="yearlyPrint('selected')">چاپ انتخاب‌شده‌ها (${faNum(YR.sel.size)})</button></div>
-   <p class="footnote">برای چاپ بر اساس نوع، یک دسته را از بالا انتخاب کنید. برای چاپ چند سند دلخواه، آن‌ها را تیک بزنید.</p></section>
-   <section class="card panel" style="margin-top:14px"><div id="yrList">${yearlyRowsHtml()}</div></section>`;
+  `<div class="grid yr-kpis">${kpi('کل اسناد سال',all.length,'باز و مختومه','▦')}${kpi('بایگانی‌شده',arch,'فقط‌خواندنی','▣')}${kpi('باز و در جریان',open,'در صفحات عملیاتی','◉')}${kpi('مختومه‌ی بایگانی‌نشده',pend,'در انتظار بایگانی','◷')}</div>
+  <section class="card panel yr-filter">
+    <div class="panelhead"><h2>دسته‌بندی و جست‌وجو</h2><span class="pill" id="yrCount">${yrCountText()}</span></div>
+    <div class="yr-cats" role="group" aria-label="دسته‌بندی اسناد">${YR_FAM.filter(k=>cnt[k]).map(k=>`<button type="button" class="yr-cat ${YR.type===k?'on':''}" onclick="yearlySetType(${jsArg(k)})"><span>${esc(modules[k].title)}</span><b>${faNum(cnt[k])}</b></button>`).join('')}</div>
+    <div class="toolbar">
+      <div class="search"><input id="yrQ" placeholder="جست‌وجو در عنوان، شناسه، مسئول…" value="${esc(YR.q)}" oninput="YR.q=this.value;yearlyRefresh()"></div>
+      <select id="yrSt" onchange="YR.st=this.value;yearlyRefresh()"><option value="">همه‌ی وضعیت‌ها</option><option value="archived" ${YR.st==='archived'?'selected':''}>بایگانی‌شده</option><option value="open" ${YR.st==='open'?'selected':''}>باز و در جریان</option><option value="closed" ${YR.st==='closed'?'selected':''}>مختومه‌ی بایگانی‌نشده</option></select>
+    </div>
+    <div class="toolbar yr-print">
+      <button class="btn primary" onclick="yearlyPrint('year')">چاپ تمام اسناد سال</button>
+      <button class="btn soft" onclick="yearlyPrint('type')" ${YR.type?'':'disabled'}>چاپ ${YR.type?esc(modules[YR.type].title):'بر اساس نوع'}</button>
+      <button class="btn soft" id="yrSelBtn" onclick="yearlyPrint('selected')">چاپ انتخاب‌شده‌ها (${faNum(YR.sel.size)})</button>
+      <button class="btn" onclick="yearlySelectAll(true)">انتخاب همه‌ی نتایج</button>
+      <button class="btn" onclick="yearlySelectAll(false)">پاک‌کردن انتخاب</button>
+    </div>
+    ${fin}
+    <p class="footnote">برای چاپ بر اساس نوع، یک دسته را از بالا انتخاب کنید؛ برای چاپ چند سند دلخواه، آن‌ها را تیک بزنید.</p>
+  </section>
+  <div id="yrList">${yearlyRowsHtml()}</div>`;
 }
-function yearlyRefresh(){const el=document.getElementById('yrList');if(el)el.innerHTML=yearlyRowsHtml()}
+function yearlyRefresh(){const el=document.getElementById('yrList');if(el)el.innerHTML=yearlyRowsHtml();const c=document.getElementById('yrCount');if(c)c.textContent=yrCountText()}
 function yearlySetType(k){YR.type=YR.type===k?'':k;go('yearly')}
-function yearlyToggle(k,id,on){const key=k+'|'+id;on?YR.sel.add(key):YR.sel.delete(key);const b=document.getElementById('yrSelBtn');if(b)b.textContent='چاپ انتخاب‌شده‌ها ('+faNum(YR.sel.size)+')'}
+function yrSelCount(){const b=document.getElementById('yrSelBtn');if(b)b.textContent='چاپ انتخاب‌شده‌ها ('+faNum(YR.sel.size)+')'}
+function yearlyToggle(k,id,on,el){const key=k+'|'+id;on?YR.sel.add(key):YR.sel.delete(key);const d=el&&el.closest?el.closest('.yr-doc'):null;if(d)d.classList.toggle('sel',!!on);yrSelCount()}
+function yearlySelectAll(on){yearlyFilter().forEach(i=>{const key=i.k+'|'+i.r.id;on?YR.sel.add(key):YR.sel.delete(key)});if(!on)YR.sel.clear();yearlyRefresh();yrSelCount()}
 function yearlyView(k,id){window.__yrFrom=true;detail(k,id)}
 var YR_PRINT_CSS='.pcover{break-after:page}.pdoc{break-before:page}table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr,.signs,.chips,.endnote{break-inside:avoid}.doc-title{break-after:avoid}';
 function yearlyPrint(mode){
@@ -5805,23 +5838,51 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
 .yr-fam{display:flex;flex-wrap:wrap;gap:6px}
 .yr-run{padding:9px 0;border-bottom:1px solid var(--line);display:grid;gap:2px}
 .yr-run small{opacity:.7}
-.yr-cats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.yr-cat{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
-.yr-cat.on{border-color:rgb(var(--a1));background:rgb(var(--a1)/.12)}
-.yr-cat b{font-size:13px}
-.yr-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.yr-tools input,.yr-tools select{flex:1 1 200px;min-width:0}
-.yr-print{margin-top:6px}
-.yr-grp{margin:16px 0 6px;font-size:14px}
-.yr-grp small{opacity:.6;margin-inline-start:6px}
-.yr-row{display:grid;grid-template-columns:auto auto 1fr auto auto;gap:8px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.yr-main{display:grid;gap:1px;min-width:0}
-.yr-main b{overflow-wrap:anywhere}
-.yr-main small{opacity:.7}
-.yr-state{font-size:11px;opacity:.85}
-.yr-state.a{color:#0f766e}.yr-state.o{color:#b7791f}
-.yr-act{display:flex;gap:6px}
-@media(max-width:700px){.yr-row{grid-template-columns:auto 1fr;}.yr-row .chip,.yr-row .pill,.yr-state,.yr-act{grid-column:2}.yr-act{justify-content:flex-start}}
+.yr-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 16px}
+.yr-filter{margin:0 0 16px}
+.yr-cats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.yr-cat{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;transition:border-color .15s,background .15s}
+.yr-cat b{min-width:20px;padding:1px 6px;border-radius:6px;background:var(--neutral-soft);color:var(--neutral-ink);font-size:10px;text-align:center}
+.yr-cat:hover{border-color:rgb(var(--a1)/.5)}
+.yr-cat.on{border-color:rgb(var(--a1)/.65);background:var(--primary-soft);color:var(--ptext)}
+.yr-cat.on b{background:rgb(var(--a1));color:#fff}
+.yr-print{margin:12px 0 0}
+.yr-print .btn[disabled]{opacity:.5;cursor:not-allowed}
+.yr-fin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;font-size:11.5px;color:var(--muted)}
+.yr-fin b{color:var(--ink);font-size:12px}
+.yr-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+.yr-doc{display:flex;flex-direction:column;gap:10px;min-width:0;padding:13px 14px;border:1px solid var(--line);border-inline-start:3px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+.yr-doc.a{border-inline-start-color:rgb(var(--a1))}
+.yr-doc.c{border-inline-start-color:rgb(217 119 6/.7)}
+.yr-doc.o{border-inline-start-color:rgb(var(--info))}
+.yr-doc:hover{border-color:rgb(var(--a1)/.45)}
+.yr-doc.sel{box-shadow:0 0 0 2px rgb(var(--a1)/.35)}
+.yr-doc-top{display:flex;align-items:center;gap:8px;min-width:0}
+.yr-doc-top .pill{margin-inline-start:auto;flex:0 0 auto}
+.yr-pick{display:inline-flex;align-items:center;padding:2px;cursor:pointer}
+.yr-pick input{width:16px;height:16px;margin:0;accent-color:rgb(var(--a1))}
+.yr-code{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.2px;direction:ltr;unicode-bidi:plaintext;overflow-wrap:anywhere}
+.yr-doc-title{margin:0;font-size:13.5px;font-weight:800;line-height:1.75;overflow-wrap:anywhere}
+.yr-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:0;padding:10px 0 0;border-top:1px solid var(--line)}
+.yr-facts div{min-width:0}
+.yr-facts dt{font-size:10.5px;color:var(--muted);font-weight:600;margin:0 0 2px}
+.yr-facts dd{margin:0;font-size:12.5px;line-height:1.7;overflow-wrap:anywhere}
+.yr-excerpt{margin:0;font-size:11.5px;line-height:1.85;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.yr-doc-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+.yr-state{display:flex;flex-direction:column;gap:1px;font-size:11px;font-weight:700;min-width:0}
+.yr-state small{font-size:10px;font-weight:500;color:var(--muted)}
+.yr-doc.a .yr-state{color:var(--ptext)}
+.yr-doc.c .yr-state{color:var(--gold-ink)}
+.yr-act{display:flex;gap:6px;flex:0 0 auto}
+@media(max-width:900px){.yr-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media(max-width:700px){
+  .yr-docs{grid-template-columns:minmax(0,1fr)}
+  .yr-cats{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;margin-inline:-2px}
+  .yr-cat{flex:0 0 auto}
+  .yr-print .btn{flex:1 1 calc(50% - 6px)}
+  .yr-doc-foot{flex-direction:column;align-items:stretch}
+  .yr-act .mini{flex:1}
+}
 </style>
 </body>
 
