@@ -5912,8 +5912,9 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
   try{
     var KEY='basair_pwa_dismissed',WEEK=7*864e5;
     function standalone(){try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){return false}}
-    if(standalone())return;
-    try{var t=+localStorage.getItem(KEY);if(t&&Date.now()-t<WEEK)return}catch(e){}
+    var force=/pwa-check/.test(location.hash);
+    if(standalone()&&!force)return;
+    try{var t=+localStorage.getItem(KEY);if(t&&Date.now()-t<WEEK&&!force)return}catch(e){}
     var ua=navigator.userAgent||'',isIOS=/iphone|ipad|ipod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),
         isMobile=isIOS||/android|mobile/i.test(ua),deferred=null,box=null,shown=false;
     var css='#bpwa{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:calc(100% - 24px);max-width:460px;z-index:2000000000;'
@@ -5928,11 +5929,43 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
       +'#bpwa .h{margin:10px 0 0;padding:9px 11px;background:rgba(255,255,255,.07);border-radius:11px;color:#e8ecf8;font-size:12px}';
     function dismiss(){try{localStorage.setItem(KEY,String(Date.now()))}catch(e){}hide()}
     function hide(){if(box&&box.parentNode)box.parentNode.removeChild(box);box=null}
+    function diag(){
+      var L=[],ok='✅ ',bad='❌ ';
+      var chain=Promise.resolve();
+      function add(good,txt){L.push((good?ok:bad)+txt)}
+      var inapp=/FBAN|FBAV|Instagram|Telegram|Line\/|; wv\)|Twitter|Bale|Eitaa|Soroush|Rubika|GAP/i.test(ua);
+      var isChrome=/Chrome\/|CriOS/.test(ua)&&!/Edg|OPR|SamsungBrowser|Firefox/.test(ua);
+      add(!inapp,inapp?'این صفحه داخل مرورگر درون‌برنامه‌ای (پیام‌رسان) باز شده؛ لینک را در Chrome باز کن':'مرورگر درون‌برنامه‌ای نیست');
+      add(isChrome||isIOS,isChrome?'مرورگر Chrome است':(isIOS?'iOS: نصب فقط از Safari و با Add to Home Screen انجام می‌شود':'مرورگر Chrome نیست؛ نصب را با Chrome امتحان کن'));
+      add(window.isSecureContext,window.isSecureContext?'اتصال امن (HTTPS) است':'اتصال HTTPS نیست؛ باید از آدرس https باز شود');
+      var ml=document.querySelector('link[rel="manifest"]');
+      if(!ml){add(false,'تگ manifest در صفحه نیست؛ یعنی index.html جدید روی سایت آپلود نشده (یا کش قدیمی است)');return Promise.resolve(L)}
+      return fetch(ml.href,{cache:'no-store'}).then(function(r){
+        if(!r.ok){add(false,'فایل manifest.json پیدا نشد (کد '+r.status+')؛ مطمئن شو کنار index.html آپلود شده');return null}
+        return r.json().then(function(j){add(true,'manifest.json سالم است');return j},function(){add(false,'manifest.json خراب است');return null})
+      }).catch(function(){add(false,'دریافت manifest ممکن نشد');return null}).then(function(j){
+        if(!j)return;
+        var ic=(j.icons||[]).filter(function(i){return /512/.test(i.sizes)})[0]||(j.icons||[])[0];
+        if(!ic)return add(false,'آیکونی در manifest تعریف نشده');
+        return fetch(new URL(ic.src,ml.href).href,{cache:'no-store'}).then(function(r){add(r.ok,r.ok?'آیکون‌ها در دسترس‌اند':'فایل آیکون پیدا نشد (کد '+r.status+')؛ پوشه‌ی icons را آپلود کن')}).catch(function(){add(false,'دریافت آیکون ممکن نشد')});
+      }).then(function(){
+        if(!('serviceWorker' in navigator)){add(false,'مرورگر از Service Worker پشتیبانی نمی‌کند');return}
+        return navigator.serviceWorker.getRegistration().then(function(g){
+          if(!g)add(false,'Service Worker ثبت نشده؛ فایل sw.js را کنار index.html آپلود کن و صفحه را دوباره باز کن');
+          else add(!!g.active,g.active?'Service Worker فعال است':'Service Worker هنوز فعال نشده؛ صفحه را یک‌بار ببند و دوباره باز کن');
+        }).catch(function(){add(false,'بررسی Service Worker ممکن نشد')});
+      }).then(function(){
+        add(!!deferred,deferred?'مرورگر اجازه‌ی نصب را اعلام کرده':'مرورگر هنوز پیام «قابل نصب» نداده (ممکن است قبلاً نصب شده باشد، یا باید صفحه را یک‌بار ببندی و دوباره باز کنی)');
+        if(navigator.getInstalledRelatedApps)return navigator.getInstalledRelatedApps().then(function(a){if(a&&a.length)add(false,'اپ از قبل نصب شده است؛ از لیست اپ‌های گوشی بازش کن')}).catch(function(){});
+      }).then(function(){return L});
+    }
     function help(){
       var h=box&&box.querySelector('.h');if(!h)return;
-      h.style.display='block';
-      h.textContent=isIOS?'در Safari روی دکمه‌ی اشتراک‌گذاری (مربع با فلش رو به بالا) بزن، سپس «Add to Home Screen» (افزودن به صفحه‌ی اصلی) را انتخاب کن.'
-        :'از منوی ⋮ بالای مرورگر گزینه‌ی «Install app» یا «Add to Home screen» را بزن. اگر نبود، سایت را با Chrome و از آدرس اصلی باز کن.';
+      h.style.display='block';h.style.whiteSpace='pre-line';
+      var base=isIOS?'در Safari روی دکمه‌ی اشتراک‌گذاری (مربع با فلش رو به بالا) بزن، سپس «Add to Home Screen» را انتخاب کن.'
+        :'از منوی ⋮ بالای Chrome گزینه‌ی «Install app» یا «Add to Home screen» را بزن.';
+      h.textContent=base+'\n\nدر حال بررسی…';
+      diag().then(function(L){h.textContent=base+'\n\nنتیجه‌ی بررسی:\n'+L.join('\n')}).catch(function(){h.textContent=base});
     }
     function install(){
       if(deferred){
@@ -5956,7 +5989,7 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
       if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show);else show()});
     window.addEventListener('appinstalled',function(){try{localStorage.setItem(KEY,String(Date.now()+365*864e5))}catch(e){}hide()});
     /* iOS یا مرورگری که رویداد نصب نمی‌فرستد: بعد از چند ثانیه راهنمای دستی نشان بده */
-    window.addEventListener('load',function(){setTimeout(function(){if(!shown&&isMobile)show()},isIOS?2500:6000)});
+    window.addEventListener('load',function(){setTimeout(function(){if(!shown&&(isMobile||force))show()},force?800:(isIOS?2500:6000))});
   }catch(e){}
 })();
 </script>
