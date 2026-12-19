@@ -5910,11 +5910,12 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
 /* PWA: بنر پیشنهاد نصب سامانه به‌عنوان اپلیکیشن — مستقل از منطق برنامه، همه‌چیز با پیشوند bpwa */
 (function(){
   try{
-    var KEY='basair_pwa_dismissed',WEEK=7*864e5;
+    var KEY='basair_pwa_dismissed_v2',INST='basair_pwa_installed_v2';
     function standalone(){try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){return false}}
-    var force=/pwa-check/.test(location.hash);
+    var force=/pwa-check/.test(location.hash+location.search);
     if(standalone()&&!force)return;
-    try{var t=+localStorage.getItem(KEY);if(t&&Date.now()-t<WEEK&&!force)return}catch(e){}
+    try{if(localStorage.getItem(INST)&&!force)return}catch(e){}
+    var dismissed=false;try{dismissed=!!sessionStorage.getItem(KEY)&&!force}catch(e){}
     var ua=navigator.userAgent||'',isIOS=/iphone|ipad|ipod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),
         isMobile=isIOS||/android|mobile/i.test(ua),deferred=null,box=null,shown=false;
     var css='#bpwa{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:calc(100% - 24px);max-width:460px;z-index:2000000000;'
@@ -5926,8 +5927,18 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
       +'#bpwa b{display:block;font-size:14px;font-weight:700}#bpwa p{margin:0;color:#aab4d0;font-size:12px}'
       +'#bpwa .a{display:flex;gap:8px;margin-top:10px}#bpwa button{font:inherit;font-weight:700;border:0;border-radius:11px;padding:8px 14px;cursor:pointer}'
       +'#bpwa .go{flex:1;background:#0d9488;color:#fff}#bpwa .no{background:rgba(255,255,255,.1);color:#e8ecf8}'
+      +'#bpwa-chip{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2000000000;background:#0f172a;color:#e8ecf8;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px;font:700 12px Vazirmatn,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer;direction:rtl}'
       +'#bpwa .h{margin:10px 0 0;padding:9px 11px;background:rgba(255,255,255,.07);border-radius:11px;color:#e8ecf8;font-size:12px}';
-    function dismiss(){try{localStorage.setItem(KEY,String(Date.now()))}catch(e){}hide()}
+    function dismiss(){try{sessionStorage.setItem(KEY,'1')}catch(e){}hide();chip()}
+    function css_(){if(document.getElementById('bpwa-css'))return;var st=document.createElement('style');st.id='bpwa-css';st.textContent=css;document.head.appendChild(st)}
+    function rmchip(){var c=document.getElementById('bpwa-chip');if(c&&c.parentNode)c.parentNode.removeChild(c)}
+    function chip(){
+      if(!document.body||document.getElementById('bpwa-chip')||box)return;shown=true;css_();
+      var c=document.createElement('button');c.id='bpwa-chip';c.type='button';c.textContent='📲 نصب اپلیکیشن';
+      c.addEventListener('click',function(){rmchip();show();setTimeout(function(){if(!deferred)help()},0)});
+      document.body.appendChild(c);
+    }
+    function auto(){if(dismissed)chip();else show()}
     function hide(){if(box&&box.parentNode)box.parentNode.removeChild(box);box=null}
     function diag(){
       var L=[],ok='✅ ',bad='❌ ';
@@ -5974,8 +5985,7 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
       }else help();
     }
     function show(){
-      if(shown||!document.body)return;shown=true;
-      var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+      if(box||!document.body)return;shown=true;rmchip();css_();
       box=document.createElement('div');box.id='bpwa';box.setAttribute('role','dialog');box.setAttribute('aria-label','نصب اپلیکیشن');
       box.innerHTML='<div class="r"><img src="icons/icon-192.png" alt=""><div><b>سامانه را روی گوشی نصب کن</b>'
         +'<p>مثل یک اپلیکیشن روی صفحه‌ی اصلی گوشی‌ات می‌نشیند، تمام‌صفحه و سریع‌تر باز می‌شود.</p></div></div>'
@@ -5986,10 +5996,10 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
       document.body.appendChild(box);
     }
     window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;
-      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show);else show()});
-    window.addEventListener('appinstalled',function(){try{localStorage.setItem(KEY,String(Date.now()+365*864e5))}catch(e){}hide()});
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',auto);else auto()});
+    window.addEventListener('appinstalled',function(){try{localStorage.setItem(INST,'1')}catch(e){}hide();rmchip()});
     /* iOS یا مرورگری که رویداد نصب نمی‌فرستد: بعد از چند ثانیه راهنمای دستی نشان بده */
-    window.addEventListener('load',function(){setTimeout(function(){if(!shown&&(isMobile||force))show()},force?800:(isIOS?2500:6000))});
+    window.addEventListener('load',function(){setTimeout(function(){if(!shown&&(isMobile||force))auto()},force?800:(isIOS?2500:6000))});
   }catch(e){}
 })();
 </script>
