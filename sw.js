@@ -6,7 +6,7 @@ const CORE = 'basair-core-' + VERSION;
 const RUNTIME = 'basair-runtime-' + VERSION;
 const SHELL = new URL('./index.html', self.location).href;
 const PRECACHE = [
-  './index.html', './manifest.webmanifest',
+  './index.html', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png',
   './icons/maskable-192.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon-48.png', './icons/favicon-32.png'
@@ -98,7 +98,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
     if (req.mode === 'navigate') { event.respondWith(navigate(req)); return; }
-    if (url.pathname.includes('/icons/') || url.pathname.endsWith('/manifest.webmanifest')) {
+    if (url.pathname.includes('/icons/') || url.pathname.endsWith('/manifest.json')) {
       event.respondWith(cacheFirst(req));
     }
     return;

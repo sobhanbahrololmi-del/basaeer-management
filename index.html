@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="بصائر">
@@ -5906,6 +5906,60 @@ html[data-fx="lite"] .toast{transition-duration:.22s,.28s!important}
   .yr-act .mini{flex:1}
 }
 </style>
+<script>
+/* PWA: بنر پیشنهاد نصب سامانه به‌عنوان اپلیکیشن — مستقل از منطق برنامه، همه‌چیز با پیشوند bpwa */
+(function(){
+  try{
+    var KEY='basair_pwa_dismissed',WEEK=7*864e5;
+    function standalone(){try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){return false}}
+    if(standalone())return;
+    try{var t=+localStorage.getItem(KEY);if(t&&Date.now()-t<WEEK)return}catch(e){}
+    var ua=navigator.userAgent||'',isIOS=/iphone|ipad|ipod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),
+        isMobile=isIOS||/android|mobile/i.test(ua),deferred=null,box=null,shown=false;
+    var css='#bpwa{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:calc(100% - 24px);max-width:460px;z-index:2000000000;'
+      +'background:#0f172a;color:#e8ecf8;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.45);'
+      +'font:500 13px/1.7 Vazirmatn,system-ui,sans-serif;direction:rtl;text-align:right;animation:bpwaIn .35s ease both}'
+      +'@keyframes bpwaIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}'
+      +'@media (prefers-reduced-motion:reduce){#bpwa{animation:none}}'
+      +'#bpwa .r{display:flex;align-items:center;gap:11px}#bpwa img{width:44px;height:44px;border-radius:11px;flex:0 0 44px}'
+      +'#bpwa b{display:block;font-size:14px;font-weight:700}#bpwa p{margin:0;color:#aab4d0;font-size:12px}'
+      +'#bpwa .a{display:flex;gap:8px;margin-top:10px}#bpwa button{font:inherit;font-weight:700;border:0;border-radius:11px;padding:8px 14px;cursor:pointer}'
+      +'#bpwa .go{flex:1;background:#0d9488;color:#fff}#bpwa .no{background:rgba(255,255,255,.1);color:#e8ecf8}'
+      +'#bpwa .h{margin:10px 0 0;padding:9px 11px;background:rgba(255,255,255,.07);border-radius:11px;color:#e8ecf8;font-size:12px}';
+    function dismiss(){try{localStorage.setItem(KEY,String(Date.now()))}catch(e){}hide()}
+    function hide(){if(box&&box.parentNode)box.parentNode.removeChild(box);box=null}
+    function help(){
+      var h=box&&box.querySelector('.h');if(!h)return;
+      h.style.display='block';
+      h.textContent=isIOS?'در Safari روی دکمه‌ی اشتراک‌گذاری (مربع با فلش رو به بالا) بزن، سپس «Add to Home Screen» (افزودن به صفحه‌ی اصلی) را انتخاب کن.'
+        :'از منوی ⋮ بالای مرورگر گزینه‌ی «Install app» یا «Add to Home screen» را بزن. اگر نبود، سایت را با Chrome و از آدرس اصلی باز کن.';
+    }
+    function install(){
+      if(deferred){
+        var d=deferred;deferred=null;
+        try{d.prompt();d.userChoice.then(function(r){if(r&&r.outcome==='accepted')hide();else dismiss()}).catch(function(){})}catch(e){help()}
+      }else help();
+    }
+    function show(){
+      if(shown||!document.body)return;shown=true;
+      var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+      box=document.createElement('div');box.id='bpwa';box.setAttribute('role','dialog');box.setAttribute('aria-label','نصب اپلیکیشن');
+      box.innerHTML='<div class="r"><img src="icons/icon-192.png" alt=""><div><b>سامانه را روی گوشی نصب کن</b>'
+        +'<p>مثل یک اپلیکیشن روی صفحه‌ی اصلی گوشی‌ات می‌نشیند، تمام‌صفحه و سریع‌تر باز می‌شود.</p></div></div>'
+        +'<div class="a"><button type="button" class="go">'+(isIOS?'راهنمای نصب':'نصب اپلیکیشن')+'</button><button type="button" class="no">بعداً</button></div>'
+        +'<div class="h" style="display:none"></div>';
+      box.querySelector('.go').addEventListener('click',install);
+      box.querySelector('.no').addEventListener('click',dismiss);
+      document.body.appendChild(box);
+    }
+    window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show);else show()});
+    window.addEventListener('appinstalled',function(){try{localStorage.setItem(KEY,String(Date.now()+365*864e5))}catch(e){}hide()});
+    /* iOS یا مرورگری که رویداد نصب نمی‌فرستد: بعد از چند ثانیه راهنمای دستی نشان بده */
+    window.addEventListener('load',function(){setTimeout(function(){if(!shown&&isMobile)show()},isIOS?2500:6000)});
+  }catch(e){}
+})();
+</script>
 <script>
 /* PWA: ثبت Service Worker (فقط روی HTTPS یا localhost) — بدون تأثیر بر منطق برنامه */
 (function(){
