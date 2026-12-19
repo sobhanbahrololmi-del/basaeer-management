@@ -1475,6 +1475,15 @@ button,.mini,input,select,textarea{touch-action:manipulation}
 @keyframes portalDrift{to{transform:translate(12vw,8vh) scale(1.18)}}
 @media(prefers-reduced-motion:reduce){.portal-logo,.portal-loader-orb,.portal-progress i{animation:none!important}}
 </style>
+<style id="portal-loader-minimal">
+/* اوپنینگ مینیمال: فقط لوگو + نوار باریک؛ بدون تغییر در منطق */
+#portalLoader{background:var(--bgL,#f3f7f7)!important}
+#portalLoader .portal-loader-orb,#portalLoader .portal-subtitle{display:none!important}
+#portalLoader .portal-logo{width:clamp(72px,16vw,92px)!important;animation:none!important;filter:brightness(0)!important;opacity:.88}
+#portalLoader .portal-title{margin-top:18px!important;font-size:13px!important;font-weight:600!important;letter-spacing:0!important;opacity:.55}
+#portalLoader .portal-progress{width:96px!important;height:2px!important;margin-top:22px!important;background:rgb(0 0 0/.08)!important}
+#portalLoader .portal-progress i{background:#000!important;opacity:.7}
+</style>
 <script>
 (function(){
   const SUPABASE_URL='https://dunyyxkujpxmfmtihdor.supabase.co';

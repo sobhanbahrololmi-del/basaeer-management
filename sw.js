@@ -1,7 +1,7 @@
 /* Service Worker — سامانه مدیریت بصائر
    فقط کش پوسته‌ی برنامه و کتابخانه‌ها؛ هیچ درخواست API (Supabase) و هیچ درخواست غیر GET را دستکاری نمی‌کند.
    برای انتشار نسخه‌ی جدید فایل‌ها، عدد VERSION را یکی زیاد کنید. */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CORE = 'basair-core-' + VERSION;
 const RUNTIME = 'basair-runtime-' + VERSION;
 const SHELL = new URL('./index.html', self.location).href;
