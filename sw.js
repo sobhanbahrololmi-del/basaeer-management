@@ -1,16 +1,11 @@
 /* Service Worker — سامانه مدیریت بصائر
    فقط کش پوسته‌ی برنامه و کتابخانه‌ها؛ هیچ درخواست API (Supabase) و هیچ درخواست غیر GET را دستکاری نمی‌کند.
    برای انتشار نسخه‌ی جدید فایل‌ها، عدد VERSION را یکی زیاد کنید. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CORE = 'basair-core-' + VERSION;
 const RUNTIME = 'basair-runtime-' + VERSION;
 const SHELL = new URL('./index.html', self.location).href;
-const PRECACHE = [
-  './index.html', './manifest.json',
-  './icons/icon-192.png', './icons/icon-512.png',
-  './icons/maskable-192.png', './icons/maskable-512.png',
-  './icons/apple-touch-icon.png', './icons/favicon-48.png', './icons/favicon-32.png'
-];
+const PRECACHE = ['./index.html', './manifest.json'];
 const CDN_PRECACHE = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.js'];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
